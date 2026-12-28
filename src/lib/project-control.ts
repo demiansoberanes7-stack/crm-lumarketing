@@ -12,6 +12,8 @@ export const SURVEY_QUESTIONS = [
 ] as const;
 export const EXPENSE_KINDS = ["Materiales", "Mano de obra", "Servicios externos", "Viáticos", "Gastos adicionales", "Otros costos"] as const;
 
+export const INCOME_METHODS = ["Transferencia", "Efectivo", "Tarjeta", "Depósito"] as const;
+
 const id = z.string().min(1).max(255);
 const cents = z.number().int().min(0).max(100_000_000_000);
 /** Más de un día seguido es un cronómetro olvidado, no trabajo. */
@@ -28,10 +30,12 @@ export const controlActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("time.add"), taskId: id.nullable(), minutes: z.number().int().min(1).max(MAX_ENTRY_MINUTES), date: z.string().datetime(), note: z.string().trim().max(255).optional() }).strict(),
   z.object({ action: z.literal("time.remove"), id }).strict(),
   z.object({ action: z.literal("budget.set"), amountCents: cents.nullable(), minutes: z.number().int().min(0).max(10_000_000).nullable(), hourlyCostCents: cents.nullable() }).strict(),
-  z.object({ action: z.literal("expense.add"), description: z.string().trim().min(1).max(120), kind: z.enum(EXPENSE_KINDS), amountCents: cents.min(1) }).strict(),
+  z.object({ action: z.literal("expense.add"), description: z.string().trim().min(1).max(120), kind: z.enum(EXPENSE_KINDS), amountCents: cents.min(1), date: z.string().datetime().optional() }).strict(),
+  z.object({ action: z.literal("expense.remove"), id }).strict(),
+  z.object({ action: z.literal("income.add"), description: z.string().trim().min(1).max(120), method: z.enum(INCOME_METHODS), amountCents: cents.min(1), date: z.string().datetime().optional(), chargeId: id.nullable() }).strict(),
+  z.object({ action: z.literal("income.remove"), id }).strict(),
   z.object({ action: z.literal("delivery.add"), title: z.string().trim().min(1).max(255), note: z.string().trim().max(2000).optional(), link: z.string().trim().max(1024).url().refine((url) => /^https?:/i.test(url), "Usa un enlace que empiece con https://").optional() }).strict(),
   z.object({ action: z.literal("share.set"), active: z.boolean() }).strict(),
-  z.object({ action: z.literal("share.tasks"), show: z.boolean() }).strict(),
   z.object({ action: z.literal("note.remove"), id }).strict(),
   z.object({ action: z.literal("delivery.respond"), id, status: z.enum(["aceptada", "correcciones"]), comment: z.string().trim().max(2000).optional() }).strict(),
 ]);
@@ -84,10 +88,13 @@ export function tasksProgress(tasks: { id: string; estado: string }[], subtasks:
 export function projectFinance(input: { agreedCents: number; collectedCents: number; expenseCents: number; minutes: number; hourlyCostCents: number | null; budgetCents: number | null }) {
   const laborCents = Math.round((input.minutes / 60) * (input.hourlyCostCents ?? 0));
   const costCents = input.expenseCents + laborCents;
-  const profitCents = input.agreedCents - costCents;
+  // Lo cobrado puede pasar de lo acordado: hay ingresos sin cotización. Se toma el mayor, nunca la suma.
+  const incomeCents = Math.max(input.agreedCents, input.collectedCents);
+  const profitCents = incomeCents - costCents;
   return {
     ...input, laborCents, costCents, profitCents,
-    marginPercent: input.agreedCents > 0 ? Math.round((profitCents / input.agreedCents) * 1000) / 10 : null,
+    balanceCents: input.collectedCents - input.expenseCents,
+    marginPercent: incomeCents > 0 ? Math.round((profitCents / incomeCents) * 1000) / 10 : null,
     availableCents: input.budgetCents === null ? null : input.budgetCents - costCents,
   };
 }

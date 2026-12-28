@@ -45,8 +45,8 @@ function dueDateLabel(value: string): string {
 export type TaskStep = { key: string; label: string };
 
 /** Alta de una tarea. Las que ya existen se corrigen dato por dato en `TaskRow`. */
-export function TaskForm({ projectId, members, steps = [], onSaved }: {
-  projectId: string | null; members: CrmMember[]; steps?: TaskStep[]; onSaved: () => void;
+export function TaskForm({ projectId, members, steps = [], defaultStep = "", onSaved }: {
+  projectId: string | null; members: CrmMember[]; steps?: TaskStep[]; /** Etapa que sale elegida mientras no se escoja otra. */ defaultStep?: string; onSaved: (stepKey: string | null) => void;
 }) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -57,7 +57,8 @@ export function TaskForm({ projectId, members, steps = [], onSaved }: {
   const [dueDate, setDueDate] = useState("");
   const [startAt, setStartAt] = useState("");
   const [endAt, setEndAt] = useState("");
-  const [stepKey, setStepKey] = useState("");
+  const [chosenStep, setStepKey] = useState<string | null>(null);
+  const stepKey = chosenStep !== null && (chosenStep === "" || steps.some((step) => step.key === chosenStep)) ? chosenStep : defaultStep;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState("");
@@ -85,13 +86,14 @@ export function TaskForm({ projectId, members, steps = [], onSaved }: {
       });
       setTitle(""); setDescription(""); setParty(null); setDueDate(""); setStartAt(""); setEndAt("");
       setSaved(title.trim()); setMore(false);
-      onSaved();
+      onSaved(stepKey || null);
     } catch (e) { setError(e instanceof Error ? e.message : "No se pudo guardar la tarea"); }
     finally { setBusy(false); }
   }}>
     <fieldset disabled={busy} className="space-y-3">
       <legend className="mb-3 text-base font-bold">Agregar tarea</legend>
       <label className="block text-sm">Título<LimitedInput required limit={PDF_TEXT_LIMITS.taskTitle} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
+      {projectId && steps.length > 0 && <label className="block text-sm">Etapa<select className="mt-1 w-full rounded border bg-background p-2 text-base max-md:h-11 md:text-sm" value={stepKey} onChange={(e) => setStepKey(e.target.value)}><option value="">Sin etapa</option>{steps.map((step) => <option key={step.key} value={step.key}>{step.label}</option>)}</select></label>}
       {/* Con el título basta; lo demás se abre solo si hace falta. */}
       <details className="rounded-md border px-3" open={more} onToggle={(event) => setMore(event.currentTarget.open)}>
       <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 text-sm font-semibold">Más datos (opcional)<ChevronDown className={`h-4 w-4 shrink-0 text-text-3 transition-transform ${more ? "rotate-180" : ""}`} aria-hidden /></summary>
@@ -119,7 +121,6 @@ export function TaskForm({ projectId, members, steps = [], onSaved }: {
           ]}
           className="mt-1 w-full rounded border bg-background p-2"
         /></div>
-        {projectId && <label className="block text-sm">Etapa<select className="mt-1 w-full rounded border bg-background p-2" value={stepKey} onChange={(e) => setStepKey(e.target.value)}><option value="">Sin etapa</option>{steps.map((step) => <option key={step.key} value={step.key}>{step.label}</option>)}</select></label>}
         <label className="block text-sm">Fecha límite<Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} /></label>
         <label className="block text-sm">Inicio<Input type="datetime-local" value={startAt} onChange={(e) => setStartAt(e.target.value)} /></label>
         <label className="block text-sm">Fin<Input type="datetime-local" value={endAt} min={startAt || undefined} onChange={(e) => setEndAt(e.target.value)} /></label>

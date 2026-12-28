@@ -61,6 +61,7 @@ interface Pago {
   metodo: string;
   referencia: string | null;
   contactName: string | null;
+  projectName: string | null;
   fecha: string;
 }
 
@@ -70,6 +71,7 @@ interface Gasto {
   categoria: string;
   proveedor: string | null;
   expedienteTitle: string | null;
+  projectName: string | null;
   monto: number;
   metodo: string;
   fecha: string;
@@ -229,13 +231,13 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
 
   const timezone = data?.timezone ?? "America/Tijuana";
   const accounts = (data?.cuentasPorCobrar ?? []).filter((item) => matchesAllTerms(query, { text: [item.concept, item.contactName] }));
-  const payments = (data?.pagosRecientes ?? []).filter((item) => matchesAllTerms(query, { text: ["pago", item.contactName, item.metodo, item.referencia] }));
-  const expenses = (data?.gastosRecientes ?? []).filter((item) => matchesAllTerms(query, { text: ["gasto", item.descripcion, item.categoria, item.proveedor, item.expedienteTitle, item.metodo] }));
+  const payments = (data?.pagosRecientes ?? []).filter((item) => matchesAllTerms(query, { text: ["pago", item.contactName, item.metodo, item.referencia, item.projectName] }));
+  const expenses = (data?.gastosRecientes ?? []).filter((item) => matchesAllTerms(query, { text: ["gasto", item.descripcion, item.categoria, item.proveedor, item.expedienteTitle, item.projectName, item.metodo] }));
   const none = (empty: string) => query.trim() ? `Nada coincide con «${query.trim()}».` : empty;
   /** Entradas y salidas juntas, de la más reciente a la más antigua. */
   const movements = [
-    ...payments.map((item) => ({ id: item.id, kind: "payment" as const, title: item.contactName ?? "Pago", date: item.fecha, amount: item.monto, detail: [{ label: "Método", value: item.metodo }, { label: "Referencia", value: item.referencia }] })),
-    ...expenses.map((item) => ({ id: item.id, kind: "expense" as const, title: item.descripcion, date: item.fecha, amount: item.monto, detail: [{ label: "Método", value: item.metodo }, { label: "Categoría", value: item.categoria }, { label: "Proveedor", value: item.proveedor }, { label: "Expediente", value: item.expedienteTitle }] })),
+    ...payments.map((item) => ({ id: item.id, kind: "payment" as const, title: item.contactName ?? "Pago", date: item.fecha, amount: item.monto, detail: [{ label: "Método", value: item.metodo }, { label: "Referencia", value: item.referencia }, { label: "Proyecto", value: item.projectName }] })),
+    ...expenses.map((item) => ({ id: item.id, kind: "expense" as const, title: item.descripcion, date: item.fecha, amount: item.monto, detail: [{ label: "Método", value: item.metodo }, { label: "Categoría", value: item.categoria }, { label: "Proveedor", value: item.proveedor }, { label: "Expediente", value: item.expedienteTitle }, { label: "Proyecto", value: item.projectName }] })),
   ].sort((a, b) => b.date.localeCompare(a.date));
 
   const registerProps = {
@@ -419,6 +421,7 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
                   {pago.referencia && (
                     <span className="text-xs text-muted-foreground">{pago.referencia}</span>
                   )}
+                  {pago.projectName && <span className="text-xs text-muted-foreground">Proyecto: {pago.projectName}</span>}
                   {data?.canManageRecords && <Button
                     type="button"
                     size="icon"
@@ -455,6 +458,7 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
                       { label: "Categoría", value: gasto.categoria },
                       gasto.proveedor && { label: "Proveedor", value: gasto.proveedor },
                       gasto.expedienteTitle && { label: "Expediente", value: gasto.expedienteTitle },
+                      gasto.projectName && { label: "Proyecto", value: gasto.projectName },
                     ]} />
                   </div>
                   <span className="text-sm font-semibold text-danger-text">

@@ -12,7 +12,7 @@ import {
   GENERAL_STEP,
   PROJECT_STATUS_BADGE,
   PROJECT_STATUS_LABELS,
-  projectTypeLabel,
+  projectTypeBadge,
   stepZodSchema,
   type ProjectFieldDef,
   type ProjectStatus,
@@ -270,7 +270,7 @@ export function ProjectWizard({
     );
   }
 
-  const typeLabel = projectTypeLabel(project);
+  const typeLabel = projectTypeBadge(project);
   const isSummary = current >= steps.length;
   const completedCount = steps.filter((s) => s.status === "completado").length;
   const lastStep = steps.length - 1;
@@ -290,7 +290,7 @@ export function ProjectWizard({
         </Button>
         <div className="min-w-0 flex-1">
           <p className="text-[11px] text-muted-foreground">
-            {project.code} · {typeLabel}{isSummary ? "" : ` · Paso ${current + 1} de ${steps.length}`}
+            {project.code}{typeLabel ? ` · ${typeLabel}` : ""}{isSummary ? "" : ` · Paso ${current + 1} de ${steps.length}`}
           </p>
           <h3 className="truncate text-sm font-bold">{project.name}</h3>
         </div>
@@ -336,7 +336,7 @@ export function ProjectWizard({
                   <Badge variant={PROJECT_STATUS_BADGE[status] ?? "secondary"}>
                     {PROJECT_STATUS_LABELS[status] ?? status}
                   </Badge>
-                  <span className="text-sm text-muted-foreground">{typeLabel}</span>
+                  {typeLabel && <span className="text-sm text-muted-foreground">{typeLabel}</span>}
                 </div>
                 <p className="text-sm">
                   El expediente quedó guardado. Puedes descargar el PDF o volver al detalle para

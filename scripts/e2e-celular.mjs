@@ -156,10 +156,10 @@ try {
   await page.getByRole("button", { name: /Acabados/ }).waitFor();
   check("la etapa nueva se puede elegir en la tarea", (await newTask.getByLabel("Etapa").locator("option", { hasText: "Acabados" }).count()) === 1);
   check("las etapas ya no llevan el botón de expediente", (await page.getByRole("button", { name: /(Continuar|Revisar) expediente/ }).count()) === 0);
+  await page.getByLabel("Nueva tarea en Acabados").waitFor();
+  check("la etapa nueva nace activa, abierta y elegida para la siguiente tarea", (await page.locator("[data-stage-status=en_proceso]").getByText("Acabados").count()) > 0 && (await newTask.getByLabel("Etapa").locator("option:checked").innerText()) === "Acabados");
   await page.getByRole("button", { name: /Acabados/ }).tap();
-  await page.getByRole("button", { name: "Salir del expediente" }).tap();
-  await page.locator("[data-project-status]").waitFor();
-  check("tocar una etapa abre sus datos y se puede salir", true);
+  check("tocar otra vez la etapa la cierra", (await page.locator("[data-stage-panel]").count()) === 0);
   const status = page.locator("[data-project-status]");
   const setStatus = async (id) => { await status.tap(); await page.locator(`[data-register-option=${id}]`).tap(); };
   const statusIs = (value) => page.locator(`[data-project-status=${value}]`).waitFor();
@@ -186,6 +186,14 @@ try {
   await row.getByText("Fecha límite", { exact: true }).waitFor();
   await page.waitForTimeout(500);
   check("un enlace a una tarea llega hasta ella", await row.evaluate((node) => { const { top } = node.getBoundingClientRect(); return top >= 0 && top < window.innerHeight; }));
+
+  const process = await call("/api/projects", "POST", { name: "Con proceso", projectType: "marketing" });
+  await page.goto(`/projects?projectId=${process.projectId}`);
+  await page.locator("[data-project-stages] button[aria-expanded]").first().tap();
+  await page.getByRole("button", { name: "Datos de la etapa" }).tap();
+  await page.getByRole("button", { name: "Salir del expediente" }).tap();
+  await page.locator("[data-project-status]").waitFor();
+  check("una etapa con datos todavía se puede llenar", true);
 
   await header("/suppliers", /Buscar proveedor/, "Agregar proveedor", false);
   const filterBox = await page.locator("[data-category-filter]").boundingBox();

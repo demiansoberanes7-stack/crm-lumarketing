@@ -18,27 +18,21 @@ const MARK = {
 } as const;
 const markOf = (status: string): Mark => (status === "completado" || status === "terminado" ? "hecho" : status === "en_proceso" ? "en_curso" : "pendiente");
 
-function Progress({ title, items }: { title: string; items: { id: string; label: string; status: string }[] }) {
-  const done = items.filter((item) => markOf(item.status) === "hecho").length;
+type Item = { id: string; label: string; status: string };
+const countDone = (items: { status: string }[]) => `${items.filter((item) => markOf(item.status) === "hecho").length} de ${items.length} ${items.length === 1 ? "terminada" : "terminadas"}`;
+
+function Line({ item, small = false }: { item: Item; small?: boolean }) {
+  const mark = MARK[markOf(item.status)];
   return (
-    <section aria-label={title}>
-      <h2 className="text-lg font-bold">{title}</h2>
-      <p className="text-sm text-text-2">{done} de {items.length} {items.length === 1 ? "terminada" : "terminadas"}</p>
-      <ul className="mt-2 divide-y">
-        {items.map((item) => {
-          const mark = MARK[markOf(item.status)];
-          return (
-            <li key={item.id} className="flex items-start gap-3 py-3">
-              <mark.icon className={`mt-0.5 h-5 w-5 shrink-0 ${mark.className}`} aria-hidden />
-              <span className="min-w-0 flex-1 break-words">{item.label}</span>
-              <span className="shrink-0 text-sm text-text-2">{mark.label}</span>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
+    <div className={`flex items-start gap-3 ${small ? "py-2 text-sm" : ""}`}>
+      <mark.icon className={`shrink-0 ${small ? "h-4 w-4 translate-y-0.5" : "mt-0.5 h-5 w-5"} ${mark.className}`} aria-hidden />
+      <span className={`min-w-0 flex-1 break-words ${small ? "" : "font-semibold"}`}>{item.label}</span>
+      <span className="shrink-0 text-sm text-text-2">{mark.label}</span>
+    </div>
   );
 }
+
+const TaskLines = ({ tasks }: { tasks: { id: string; title: string; status: string }[] }) => tasks.map((task) => <li key={task.id}><Line small item={{ id: task.id, label: task.title, status: task.status }} /></li>);
 
 /** Página del cliente: cómo va su proyecto y dónde deja sus notas y dudas. */
 export default async function ProgressPage({ params }: { params: Promise<{ token: string }> }) {
@@ -46,7 +40,7 @@ export default async function ProgressPage({ params }: { params: Promise<{ token
   const { token } = await params;
   const progress = await publicProgress(token);
   if (!progress) notFound();
-  const status = progress.status as ProjectStatus;
+  const status: ProjectStatus = progress.status;
   return (
     <main className="min-h-dvh bg-app px-4 py-8 sm:py-12">
       <article className="mx-auto max-w-lg space-y-7 rounded-xl border bg-card p-5 sm:p-8">
@@ -59,8 +53,27 @@ export default async function ProgressPage({ params }: { params: Promise<{ token
             <span className="font-semibold tabular-nums">{progress.avance}%</span>
           </div>
         </header>
-        {progress.steps.length > 0 && <Progress title="Etapas" items={progress.steps.map((step) => ({ id: step.key, label: step.label, status: step.status }))} />}
-        {progress.tasks.length > 0 && <Progress title="Tareas" items={progress.tasks.map((task) => ({ id: task.id, label: task.title, status: task.estado }))} />}
+        {progress.steps.length > 0 && (
+          <section aria-label="Etapas">
+            <h2 className="text-lg font-bold">Etapas</h2>
+            <p className="text-sm text-text-2">{countDone(progress.steps)}</p>
+            <ul className="mt-2 divide-y">
+              {progress.steps.map((step) => (
+                <li key={step.key} className="py-3">
+                  <Line item={{ id: step.key, label: step.label, status: step.status }} />
+                  {step.tasks.length > 0 && <ul aria-label={`Tareas de ${step.label}`} className="ml-2.5 mt-1 border-l pl-5"><TaskLines tasks={step.tasks} /></ul>}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {progress.otherTasks.length > 0 && (
+          <section aria-label="Tareas">
+            <h2 className="text-lg font-bold">{progress.steps.length ? "Otras tareas" : "Tareas"}</h2>
+            <p className="text-sm text-text-2">{countDone(progress.otherTasks)}</p>
+            <ul className="mt-2 divide-y"><TaskLines tasks={progress.otherTasks} /></ul>
+          </section>
+        )}
         <ProgressNotes token={token} initial={progress.notes.map((note) => ({ ...note, createdAt: note.createdAt.toISOString() }))} />
       </article>
     </main>

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DataFields } from "@/components/ui/data-fields";
-import { Archive, ArchiveRestore, ArrowLeft, CheckCircle2, Circle, FolderKanban, Plus } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowLeft, FolderKanban, Plus } from "lucide-react";
 import { LimitedInput } from "@/components/ui/limited-field";
 import { PDF_TEXT_LIMITS } from "@/lib/pdf-text-limits";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useIsPhone } from "@/components/use-is-phone";
 import { ProjectRecordFields } from "./project-record-fields";
+import { ProjectStages, type Stage } from "./project-stages";
 import { ProjectStatusButton } from "./project-status-button";
 import { TaskForm, TaskRow, type Task, type TaskStep } from "@/components/tasks/task-panel";
 import { ProjectTaskBoard } from "./project-task-board";
@@ -23,7 +24,7 @@ import { PdfActions } from "@/components/pdf-actions";
 import {
   PROJECT_STATUS_BADGE,
   PROJECT_STATUS_LABELS,
-  projectTypeLabel,
+  projectTypeBadge,
   type ProjectStatus,
 } from "@/lib/project-types";
 
@@ -39,23 +40,6 @@ interface Report {
   supplier: { id: string; name: string } | null;
   stageHistory: { id: string; fromStageName: string | null; toStageName: string; source: string; createdAt: string }[];
 }
-interface StepView {
-  key: string;
-  label: string;
-  description: string | null;
-  kind: "project" | "data";
-  position: number;
-  status: "pendiente" | "en_proceso" | "completado";
-  data: Record<string, unknown>;
-  completedAt: string | null;
-}
-
-const STEP_LABEL: Record<StepView["status"], string> = {
-  pendiente: "Pendiente",
-  en_proceso: "Borrador",
-  completado: "Completado",
-};
-
 export function ProjectDetail({
   projectId,
   taskId,
@@ -71,7 +55,7 @@ export function ProjectDetail({
 }) {
   const phone = useIsPhone();
   const [project, setProject] = useState<Project | null>(null);
-  const [steps, setSteps] = useState<StepView[]>([]);
+  const [steps, setSteps] = useState<Stage[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [members, setMembers] = useState<CrmMember[]>([]);
   const [report, setReport] = useState<Report | null>(null);
@@ -80,26 +64,31 @@ export function ProjectDetail({
   const [error, setError] = useState("");
   const [newStepLabel, setNewStepLabel] = useState("");
   const [addingStep, setAddingStep] = useState(false);
+  const [openStage, setOpenStage] = useState<string | null>(null);
   const [taskView, setTaskView] = useState<"etapas" | "estados">("etapas");
 
   const refetch = useCallback(async () => {
     try {
       const [p, s, t, r, m] = await Promise.all([
         taskRequest<{ project: Project }>(`/api/projects/${projectId}`),
-        taskRequest<{ steps: StepView[] }>(`/api/projects/${projectId}/steps`),
+        taskRequest<{ steps: Stage[]; avance: number; status: ProjectStatus }>(`/api/projects/${projectId}/steps`),
         taskRequest<{ tasks: Task[] }>(`/api/projects/${projectId}/tasks`),
         taskRequest<{ report: Report }>(`/api/projects/${projectId}/report`),
         taskRequest<{ members: CrmMember[] }>("/api/members"),
       ]);
-      setProject(p.project); setSteps(s.steps); setTasks(t.tasks); setReport(r.report); setMembers(m.members);
+      setProject({ ...p.project, avance: s.avance, status: s.status }); setSteps(s.steps); setTasks(t.tasks); setReport(r.report); setMembers(m.members);
     } catch (e) { setError(e instanceof Error ? e.message : "No se pudo cargar el proyecto"); }
   }, [projectId]);
   useEffect(() => { void refetch(); const refresh = () => void refetch(); window.addEventListener("focus", refresh); return () => window.removeEventListener("focus", refresh); }, [refetch]);
 
+  // Un enlace a una tarea abre la etapa donde está.
+  const linkedStage = tasks.find((task) => task.id === taskId)?.stepKey ?? null;
+  useEffect(() => { if (phone && linkedStage) setOpenStage(linkedStage); }, [phone, linkedStage]);
+
   // Un enlace a una tarea llega directo a ella: las tareas ya no están hasta arriba.
   const tasksRef = useRef<HTMLDivElement>(null);
   const linkedTaskReady = Boolean(project && taskId && tasks.some((task) => task.id === taskId));
-  useEffect(() => { if (linkedTaskReady) tasksRef.current?.scrollIntoView({ block: "start" }); }, [linkedTaskReady, taskId]);
+  useEffect(() => { if (linkedTaskReady && !(phone && linkedStage)) tasksRef.current?.scrollIntoView({ block: "start" }); }, [linkedTaskReady, taskId, phone, linkedStage]);
 
   async function handleArchive(archive: boolean) {
     if (!project) return;
@@ -119,18 +108,20 @@ export function ProjectDetail({
     if (!label) return;
     setAddingStep(true); setError("");
     try {
-      await taskRequest(`/api/projects/${projectId}/steps`, {
+      const { stepKey } = await taskRequest<{ stepKey: string }>(`/api/projects/${projectId}/steps`, {
         method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ label }),
       });
       setNewStepLabel("");
-      await refetch();
+      await refetch(); onUpdated();
+      setOpenStage(stepKey);
     } catch (e) { setError(e instanceof Error ? e.message : "No se pudo agregar la etapa"); }
     finally { setAddingStep(false); }
   }
 
   if (!project) return <div className="space-y-3 p-6"><Button variant="outline" onClick={onBack}>Volver a proyectos</Button>{error ? <><p role="alert" className="text-destructive">{error}</p><Button onClick={() => void refetch()}>Reintentar</Button></> : <p role="status">Cargando proyecto…</p>}</div>;
 
-  const typeLabel = projectTypeLabel(project);
+  const typeLabel = projectTypeBadge(project);
+  const changed = () => { void refetch(); onUpdated(); };
   const completedSteps = steps.filter((s) => s.status === "completado").length;
   const completedTasks = tasks.filter((t) => t.estado === "terminado").length;
   const dateFmt = (v: string | null) => (v ? new Date(v).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" }) : "—");
@@ -138,6 +129,9 @@ export function ProjectDetail({
     : project.endDate ? `Hasta el ${dateFmt(project.endDate)}`
       : project.startDate ? `Desde el ${dateFmt(project.startDate)}` : "Sin definir";
   const taskSteps: TaskStep[] = steps.map((step) => ({ key: step.key, label: step.label }));
+  // Lo que se captura casi siempre es de la etapa en la que se está trabajando.
+  const activeStage = steps.filter((step) => step.status === "en_proceso").at(-1)?.key;
+  const looseTasks = tasks.filter((task) => !steps.some((step) => step.key === task.stepKey));
 
   // En el teléfono van al final: arriba empujaban lo que se usa a diario.
   const fileActions = (
@@ -158,7 +152,7 @@ export function ProjectDetail({
         <Button variant="ghost" size="icon" className="-ml-2 shrink-0" aria-label="Volver a proyectos" onClick={onBack}><ArrowLeft className="h-4 w-4" /></Button>
         <p className="shrink-0 text-xs text-muted-foreground">{project.code}</p>
         <div className="ml-auto flex min-w-0 items-center justify-end gap-1.5">
-          <Badge variant="outline" className="min-w-0"><span className="truncate">{typeLabel}</span></Badge>
+          {typeLabel && <Badge variant="outline" className="min-w-0"><span className="truncate">{typeLabel}</span></Badge>}
           {project.archivedAt
             ? <Badge variant={PROJECT_STATUS_BADGE[project.status] ?? "secondary"}>{PROJECT_STATUS_LABELS[project.status] ?? project.status}</Badge>
             : <ProjectStatusButton projectId={projectId} status={project.status} pendingSteps={steps.length - completedSteps} onChanged={(label) => { setError(""); setNotice(`Proyecto en estado: ${label}`); void refetch(); onUpdated(); }} />}
@@ -182,7 +176,7 @@ export function ProjectDetail({
       {/* Orden de lectura: qué hacer (tarea, etapas, tareas), cómo va (avance),
           dinero y, al final, los datos de consulta. */}
       {/* 1. Agregar tarea */}
-      <Card id="nueva-tarea" className="scroll-mt-4"><CardContent className="pt-5"><TaskForm projectId={projectId} members={members} steps={taskSteps} onSaved={() => void refetch()} /></CardContent></Card>
+      <Card id="nueva-tarea" className="scroll-mt-4"><CardContent className="pt-5"><TaskForm projectId={projectId} members={members} steps={taskSteps} defaultStep={activeStage} onSaved={(stepKey) => { void refetch(); if (stepKey) setOpenStage(stepKey); }} /></CardContent></Card>
 
       {/* 2. Etapas del proyecto */}
       <Card>
@@ -197,25 +191,15 @@ export function ProjectDetail({
             <LimitedInput wrapperClassName="flex-1" limit={PDF_TEXT_LIMITS.stepLabel} value={newStepLabel} onChange={(event) => setNewStepLabel(event.target.value)} aria-label="Nueva etapa" placeholder="Nueva etapa" />
             <Button type="submit" variant="outline" disabled={!newStepLabel.trim() || addingStep}><Plus className="mr-1.5 h-4 w-4" /> Agregar etapa</Button>
           </form>
-          <ol className="space-y-2">
-            {steps.map((step, i) => {
-              const active = step.status === "en_proceso";
-              const done = step.status === "completado";
-              return <li key={step.key}><button type="button" disabled={busy} aria-current={active ? "step" : undefined} onClick={() => onOpenWizard?.(i)} className={`flex w-full items-center gap-2 rounded-md border px-3 py-2 text-left text-sm hover:bg-accent disabled:cursor-default ${done ? "border-success-soft bg-success-tint/50" : active ? "border-info-soft bg-info-tint font-semibold" : ""}`}>
-                {done ? <CheckCircle2 className="h-4 w-4 text-success-text" /> : <Circle className={`h-4 w-4 ${active ? "text-info" : "text-muted-foreground"}`} />}
-                <span className="flex-1">{i + 1}. {step.label}</span>
-                <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${done ? "bg-success-tint text-success-text" : active ? "bg-info-tint text-info" : "bg-subtle text-text-3"}`}>{STEP_LABEL[step.status]}</span>
-              </button></li>;
-            })}
-          </ol>
-          {!steps.length && <p className="text-sm text-muted-foreground">Sin etapas todavía</p>}
+          <ProjectStages projectId={projectId} stages={steps} tasks={tasks} members={members} taskSteps={taskSteps} open={openStage} onOpen={setOpenStage} focusTaskId={phone ? taskId : null} locked={Boolean(project.archivedAt)} onOpenData={onOpenWizard} onChanged={changed} />
         </CardContent>
       </Card>
 
-      {/* 3. Tareas: lista en el teléfono, tablero en pantallas grandes */}
-      <div ref={tasksRef} className="scroll-mt-4">{phone ? <section aria-label="Tareas del proyecto" className="space-y-3">
-        <h2 className="text-base font-bold">Tareas del proyecto</h2>
-        {tasks.length ? <ul data-task-list>{tasks.map((task) => <TaskRow key={task.id} task={task} members={members} steps={taskSteps} initialExpanded={task.id === taskId} onUpdated={() => void refetch()} />)}</ul> : <p className="text-sm text-muted-foreground">Sin tareas todavía</p>}
+      {/* 3. Tareas: en el teléfono viven dentro de su etapa y aquí solo quedan las
+          sueltas; en pantallas grandes, el tablero completo. */}
+      <div ref={tasksRef} className="scroll-mt-4">{phone ? (looseTasks.length > 0 || !steps.length) && <section aria-label="Tareas sin etapa" className="space-y-3">
+        <h2 className="text-base font-bold">{steps.length ? "Tareas sin etapa" : "Tareas del proyecto"}</h2>
+        {looseTasks.length ? <ul data-task-list>{looseTasks.map((task) => <TaskRow key={task.id} task={task} members={members} steps={taskSteps} initialExpanded={task.id === taskId} onUpdated={() => void refetch()} />)}</ul> : <p className="text-sm text-muted-foreground">Sin tareas todavía</p>}
       </section> : <Card><CardHeader className="flex-row flex-wrap items-center justify-between gap-3">
         <CardTitle className="text-sm">Kanban de tareas</CardTitle>
         <div className="flex gap-1 rounded-md border p-1" role="group" aria-label="Vista de tareas">

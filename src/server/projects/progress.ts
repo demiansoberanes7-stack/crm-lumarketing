@@ -35,7 +35,6 @@ export async function shareOf(organizationId: string, projectId: string) {
   ]);
   return {
     url: row?.active ? new URL(`/avance/${progressToken(projectId, row.version)}`, getEnv().APP_BASE_URL).toString() : null,
-    showTasks: row?.showTasks ?? false,
     notes,
   };
 }
@@ -52,10 +51,6 @@ export async function setShare(organizationId: string, projectId: string, userId
     .onConflictDoUpdate({ target: projectShare.projectId, set: { active: true, version: sql`${projectShare.version} + 1`, updatedAt: now }, setWhere: eq(projectShare.active, false) });
 }
 
-export async function setShareTasks(organizationId: string, projectId: string, showTasks: boolean): Promise<void> {
-  await getDb().update(projectShare).set({ showTasks, updatedAt: new Date() }).where(scoped(projectShare.organizationId, organizationId, eq(projectShare.projectId, projectId)));
-}
-
 export async function removeClientNote(organizationId: string, projectId: string, id: string): Promise<void> {
   const removed = await getDb().delete(projectClientNote).where(scoped(projectClientNote.organizationId, organizationId, and(eq(projectClientNote.id, id), eq(projectClientNote.projectId, projectId)))).returning({ id: projectClientNote.id });
   if (!removed.length) throw new ProjectError(404, "Esa nota ya no existe. Actualiza la pantalla.");
@@ -66,8 +61,8 @@ export async function sharedProject(token: string) {
   const [projectId = ""] = token.split(".");
   if (!projectId) return null;
   const [row] = await getDb().select({
-    id: project.id, organizationId: project.organizationId, name: project.name, status: project.status, avance: project.avance,
-    businessName: schema.organization.name, version: projectShare.version, showTasks: projectShare.showTasks,
+    id: project.id, organizationId: project.organizationId, name: project.name,
+    businessName: schema.organization.name, version: projectShare.version,
   }).from(projectShare).innerJoin(project, eq(project.id, projectShare.projectId)).innerJoin(schema.organization, eq(schema.organization.id, project.organizationId))
     .where(and(eq(projectShare.projectId, projectId), eq(projectShare.active, true), isNull(project.archivedAt))).limit(1);
   return row && progressTokenMatches(token, row.id, row.version) ? row : null;
@@ -77,20 +72,21 @@ export async function sharedProject(token: string) {
 export async function publicProgress(token: string) {
   const shared = await sharedProject(token);
   if (!shared) return null;
-  const [{ steps }, tasks, notes] = await Promise.all([
+  const [{ steps, avance, status }, tasks, notes] = await Promise.all([
     listProjectSteps(shared.organizationId, shared.id),
-    shared.showTasks
-      // Terminar una tarea desde su panel también la archiva: esa sí cuenta como hecha.
-      ? getDb().select({ id: projectTask.id, title: projectTask.title, estado: projectTask.estado }).from(projectTask)
-        .where(scoped(projectTask.organizationId, shared.organizationId, and(eq(projectTask.projectId, shared.id), or(isNull(projectTask.archivedAt), eq(projectTask.estado, "terminado")))))
-        .orderBy(asc(projectTask.createdAt))
-      : [],
+    // Terminar una tarea desde su panel también la archiva: esa sí cuenta como hecha.
+    getDb().select({ id: projectTask.id, title: projectTask.title, estado: projectTask.estado, stepKey: projectTask.stepKey }).from(projectTask)
+      .where(scoped(projectTask.organizationId, shared.organizationId, and(eq(projectTask.projectId, shared.id), or(isNull(projectTask.archivedAt), eq(projectTask.estado, "terminado")))))
+      .orderBy(asc(projectTask.createdAt)),
     notesOf(shared.organizationId, shared.id),
   ]);
+  const keys = new Set(steps.map((step) => step.key));
+  const visible = (rows: typeof tasks) => rows.map((task) => ({ id: task.id, title: task.title, status: task.estado }));
   return {
-    businessName: shared.businessName, name: shared.name, status: shared.status, avance: shared.avance,
-    steps: steps.map((step) => ({ key: step.key, label: step.label, status: step.status })),
-    tasks, notes,
+    businessName: shared.businessName, name: shared.name, status, avance,
+    steps: steps.map((step) => ({ key: step.key, label: step.label, status: step.status, tasks: visible(tasks.filter((task) => task.stepKey === step.key)) })),
+    otherTasks: visible(tasks.filter((task) => !task.stepKey || !keys.has(task.stepKey))),
+    notes,
   };
 }
 

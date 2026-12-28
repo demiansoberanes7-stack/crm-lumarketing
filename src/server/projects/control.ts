@@ -1,6 +1,6 @@
 import { notifySoon } from "@/server/notifications/events";
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
@@ -8,9 +8,10 @@ import { getEnv } from "@/lib/env";
 import type { SessionContext } from "@/lib/auth/session";
 import { canManageTeam } from "@/lib/auth/team-roles";
 import { closesCycle, MAX_ENTRY_MINUTES, projectFinance, type ControlAction, type DeliveryStatus } from "@/lib/project-control";
-import { createExpense } from "@/server/finances/service";
+import { businessToday } from "@/server/business-settings";
+import { createExpense, createPayment, deleteExpense, deletePayment } from "@/server/finances/service";
 import { ProjectError } from "./errors";
-import { removeClientNote, setShare, setShareTasks, shareOf } from "./progress";
+import { removeClientNote, setShare, shareOf } from "./progress";
 
 const { projectSubtask, projectTaskDependency, projectTimeEntry, projectBudget, projectDelivery, projectSurvey, projectTask, project, expense } = schema;
 
@@ -68,33 +69,49 @@ export async function getControl(session: SessionContext, projectId: string) {
   };
 }
 
+/** Las cuentas por cobrar de las cotizaciones en pesos ligadas al proyecto. */
+const linkedCharges = (org: string, projectId: string) => getDb()
+  .select({ id: schema.charge.id, concept: schema.charge.concept, status: schema.charge.status, totalCents: schema.charge.totalAmount, paidCents: schema.charge.paidAmount }).from(schema.charge)
+  .innerJoin(schema.quote, and(eq(schema.quote.id, schema.charge.quoteId), eq(schema.quote.currency, "MXN")))
+  .innerJoin(schema.projectQuote, and(eq(schema.projectQuote.quoteId, schema.quote.id), eq(schema.projectQuote.organizationId, org), eq(schema.projectQuote.projectId, projectId)))
+  .where(scoped(schema.charge.organizationId, org));
+
 async function financeOf(org: string, projectId: string) {
   const db = getDb();
+  const { payment } = schema;
   const quotes = db.select({ id: schema.projectQuote.quoteId }).from(schema.projectQuote).where(scoped(schema.projectQuote.organizationId, org, eq(schema.projectQuote.projectId, projectId)));
-  const sum = (column: unknown) => sql<number>`coalesce(sum(${column}), 0)`.mapWith(Number);
-  const [[agreed], [collected], expenses, [time], [budget]] = await Promise.all([
+  const charges = await linkedCharges(org, projectId);
+  const chargeIds = charges.map((row) => row.id);
+  const [[agreed], incomes, expenses, [time], [budget]] = await Promise.all([
     db.select({
       cents: sql<number>`coalesce(sum(${schema.quote.total}) filter (where ${schema.quote.currency} = 'MXN'), 0)`.mapWith(Number),
       foreign: sql<number>`count(*) filter (where ${schema.quote.currency} <> 'MXN')`.mapWith(Number),
     }).from(schema.quote).where(scoped(schema.quote.organizationId, org, and(inArray(schema.quote.id, quotes), eq(schema.quote.status, "accepted")))),
-    db.select({ cents: sum(schema.charge.paidAmount) }).from(schema.charge)
-      .innerJoin(schema.quote, and(eq(schema.quote.id, schema.charge.quoteId), eq(schema.quote.currency, "MXN")))
-      .where(scoped(schema.charge.organizationId, org, inArray(schema.charge.quoteId, quotes))),
+    db.select({ id: payment.id, chargeId: payment.chargeId, projectId: payment.projectId, description: payment.referencia, method: payment.metodo, amountCents: payment.monto, at: payment.fecha }).from(payment)
+      .where(scoped(payment.organizationId, org, or(eq(payment.projectId, projectId), chargeIds.length ? inArray(payment.chargeId, chargeIds) : undefined))).orderBy(desc(payment.fecha)),
     db.select({ id: expense.id, description: expense.descripcion, kind: expense.categoria, amountCents: expense.monto, at: expense.fecha }).from(expense)
       .where(scoped(expense.organizationId, org, eq(expense.projectId, projectId))).orderBy(desc(expense.fecha)),
-    db.select({ minutes: sum(projectTimeEntry.minutes) }).from(projectTimeEntry).where(scoped(projectTimeEntry.organizationId, org, eq(projectTimeEntry.projectId, projectId))),
+    db.select({ minutes: sql<number>`coalesce(sum(${projectTimeEntry.minutes}), 0)`.mapWith(Number) }).from(projectTimeEntry).where(scoped(projectTimeEntry.organizationId, org, eq(projectTimeEntry.projectId, projectId))),
     db.select().from(projectBudget).where(scoped(projectBudget.organizationId, org, eq(projectBudget.projectId, projectId))).limit(1),
   ]);
+  // El abono a una cotización ligada ya está en lo pagado de su cuenta: solo se suma aparte lo que no pasó por ella.
+  const direct = incomes.filter((row) => !row.chargeId || !chargeIds.includes(row.chargeId));
+  const total = (values: number[]) => values.reduce((sum, value) => sum + Number(value), 0);
   return {
     ...projectFinance({
-      agreedCents: agreed!.cents, collectedCents: collected!.cents, expenseCents: expenses.reduce((total, row) => total + Number(row.amountCents), 0),
+      agreedCents: agreed!.cents, collectedCents: total(charges.map((row) => row.paidCents)) + total(direct.map((row) => row.amountCents)), expenseCents: total(expenses.map((row) => row.amountCents)),
       minutes: time!.minutes, hourlyCostCents: budget?.hourlyCostCents ?? null, budgetCents: budget?.amountCents ?? null,
     }),
     budgetMinutes: budget?.minutes ?? null, foreignQuotes: agreed!.foreign, expenses,
+    incomes: incomes.map((row) => ({ id: row.id, description: row.description || charges.find((charge) => charge.id === row.chargeId)?.concept || "Pago", method: row.method, amountCents: Number(row.amountCents), at: row.at, own: row.projectId === projectId })),
+    openCharges: charges.filter((row) => row.status !== "cancelado" && row.totalCents > row.paidCents).map((row) => ({ id: row.id, concept: row.concept, pendingCents: row.totalCents - row.paidCents })),
   };
 }
 
-const MANAGER_ONLY = new Set<ControlAction["action"]>(["budget.set", "expense.add"]);
+/** Sin día elegido es hoy en el día del negocio: de noche, el día UTC ya es mañana y caería en otro mes del balance. */
+const movementDate = async (org: string, date?: string) => new Date(date ?? `${await businessToday(org)}T12:00:00Z`);
+
+const MANAGER_ONLY = new Set<ControlAction["action"]>(["budget.set", "expense.add", "expense.remove", "income.add", "income.remove"]);
 
 export async function runControl(session: SessionContext, projectId: string, input: ControlAction): Promise<void> {
   const db = getDb();
@@ -161,16 +178,38 @@ export async function runControl(session: SessionContext, projectId: string, inp
     }
     case "expense.add":
       // Un solo gasto: el mismo que ve Crédito y Balance.
-      await createExpense(org, { descripcion: input.description, categoria: input.kind, monto: input.amountCents, metodo: "Sin especificar", projectId }, session.userId);
+      await createExpense(org, { descripcion: input.description, categoria: input.kind, monto: input.amountCents, metodo: "Sin especificar", projectId, fecha: await movementDate(org, input.date) }, session.userId);
       return;
+    case "expense.remove": {
+      found(await db.select({ id: expense.id }).from(expense).where(scoped(expense.organizationId, org, and(eq(expense.id, input.id), eq(expense.projectId, projectId)))));
+      await deleteExpense(org, input.id);
+      return;
+    }
+    case "income.add": {
+      // Un solo pago: el mismo que suma el balance general.
+      const [owner] = await db.select({ contactId: project.contactId, supplierId: project.supplierId }).from(project).where(scoped(project.organizationId, org, eq(project.id, projectId))).limit(1);
+      if (input.chargeId) {
+        const charge = (await linkedCharges(org, projectId)).find((row) => row.id === input.chargeId);
+        if (!charge || charge.status === "cancelado") throw new ProjectError(422, "Esa cotización ya no tiene saldo por cobrar.");
+        if (input.amountCents > charge.totalCents - charge.paidCents) throw new ProjectError(422, "El ingreso es mayor que lo que falta por cobrar de esa cotización.");
+      }
+      await createPayment(org, {
+        chargeId: input.chargeId ?? undefined, contactId: owner?.contactId ?? undefined, supplierId: owner?.contactId ? undefined : owner?.supplierId ?? undefined,
+        monto: input.amountCents, metodo: input.method, referencia: input.description, projectId, fecha: await movementDate(org, input.date),
+      }, session.userId);
+      return;
+    }
+    case "income.remove": {
+      const { payment } = schema;
+      found(await db.select({ id: payment.id }).from(payment).where(scoped(payment.organizationId, org, and(eq(payment.id, input.id), eq(payment.projectId, projectId)))));
+      await deletePayment(org, input.id);
+      return;
+    }
     case "delivery.add":
       await db.insert(projectDelivery).values({ id: newId("projectDelivery"), organizationId: org, projectId, title: input.title, note: input.note || null, link: input.link || null, createdBy: session.userId, createdAt: now });
       return;
     case "share.set":
       await setShare(org, projectId, session.userId, input.active);
-      return;
-    case "share.tasks":
-      await setShareTasks(org, projectId, input.show);
       return;
     case "note.remove":
       if (!manager) throw new ProjectError(403, "Solo administración puede borrar una nota del cliente.");
