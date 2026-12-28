@@ -106,15 +106,18 @@ try {
 
   const page = await context.newPage();
   const errors = [];
-  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("pageerror", (error) => errors.push(`${new URL(page.url()).pathname}: ${error.message}`));
   const paths = ["/dashboard", "/inicio", "/inbox", "/pipeline", "/prospectos", "/contacts", "/bookings", "/tareas", "/projects", "/catalog", "/quotes", "/balance", "/expedientes", "/contratos",
     "/suppliers", "/branches", "/modulo-insumos", "/ofertas", "/volantes", "/broadcasts", "/segmentos", "/hojas", "/notificaciones", "/agent", "/automations", "/cuenta", "/settings", "/settings/team", "/settings/business", ...["activity", "agent", "branding", "calendar", "connections", "data-cleanup", "email", "google", "intel", "marketing", "modules", "notifications", "pipelines", "plan", "roles", "security", "sessions", "suppliers", "whatsapp", "zernio"].map((name) => `/settings/${name}`), "/settings/integrations"];
   for (const width of [390, 360]) {
     await page.setViewportSize({ width, height: 844 });
     for (const path of paths) {
+      const before = errors.length;
       await page.goto(path, { waitUntil: "domcontentloaded" });
       await page.waitForLoadState("networkidle", { timeout: 6000 }).catch(() => undefined);
       await page.waitForTimeout(500);
+      // Un módulo apagado contesta «no existe» a media carga y Next lo reporta como error 419 de React. En cualquier otra pantalla sí cuenta.
+      if (await page.getByRole("heading", { name: "404", exact: true }).count()) errors.push(...errors.splice(before).filter((message) => !message.includes("#419")));
       const tabs = page.locator('main [role="tablist"]').first().locator('[role="tab"]');
       const names = await tabs.allInnerTexts().catch(() => []);
       for (let i = 0; i < Math.max(names.length, 1); i += 1) {
@@ -145,7 +148,9 @@ try {
       await menu.waitFor();
       const shown = await menu.evaluate((node) => {
         const box = node.getBoundingClientRect();
-        const covered = [[box.left + 6, box.top + 8], [box.right - 6, box.top + 8], [box.left + 6, box.bottom - 8], [box.right - 6, box.bottom - 8]].filter(([x, y]) => !node.contains(document.elementFromPoint(x, y)));
+        // Lo que recorta la esquina redonda no es del menú: se mira justo dentro de la curva.
+        const inset = Math.ceil(parseFloat(getComputedStyle(node).borderTopLeftRadius) * 0.3) + 4;
+        const covered = [[box.left + inset, box.top + inset], [box.right - inset, box.top + inset], [box.left + inset, box.bottom - inset], [box.right - inset, box.bottom - inset]].filter(([x, y]) => !node.contains(document.elementFromPoint(x, y)));
         return { left: Math.round(box.left), right: Math.round(box.right), covered: covered.length };
       });
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/menu-${path.slice(1)}-${i}.png` });
