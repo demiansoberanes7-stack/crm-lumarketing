@@ -40,10 +40,11 @@ export async function loadSubject(db: Executor, organizationId: string, type: st
       return row && !row.archivedAt ? { label: row.name, href: `/contacts?contact=${id}`, contactId: id, owners: people(row.assigned) } : null;
     }
     case "conversation": {
-      const [row] = await db.select({ ...contactJoin, contactId: conversation.contactId, isTest: conversation.isTest }).from(conversation)
+      const [row] = await db.select({ ...contactJoin, contactId: conversation.contactId, isTest: conversation.isTest,
+        said: sql<string | null>`(select left(coalesce(nullif(m.text, ''), 'Envió un archivo'), 160) from message m where m.organization_id = ${conversation.organizationId} and m.conversation_id = ${conversation.id} and m.direction = 'in' order by m.created_at desc limit 1)` }).from(conversation)
         .innerJoin(contact, eq(contact.id, conversation.contactId))
         .where(scoped(conversation.organizationId, organizationId, eq(conversation.id, id))).limit(1);
-      return row && !row.isTest ? { label: row.name, href: `/inbox?contact=${row.contactId}`, contactId: row.contactId, owners: people(row.assigned) } : null;
+      return row && !row.isTest ? { label: row.name, detail: row.said, href: `/inbox?contact=${row.contactId}`, contactId: row.contactId, owners: people(row.assigned) } : null;
     }
     case "quote": {
       const [row] = await db.select({ ...contactJoin, contactId: quote.contactId, number: quote.quoteNumber, total: quote.total, currency: quote.currency, createdBy: quote.createdBy }).from(quote)

@@ -1,3 +1,4 @@
+import type { FollowUp } from "@/lib/follow-ups";
 import type { ContractData } from "@/lib/contract-client-data";
 import type { FreeFlyer } from "@/lib/flyer/free";
 import type { SpreadsheetContent, SpreadsheetVisibility } from "@/lib/spreadsheet/model";
@@ -972,6 +973,8 @@ export const agentProfile = pgTable(
     activeInNewConversations: boolean("active_in_new_conversations").notNull().default(true),
     /** Canales donde la IA no responde; vacío = todos encendidos. */
     disabledChannels: jsonb("disabled_channels").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    /** Segundo y tercer mensaje si el cliente no contesta (`lib/follow-ups.ts`). */
+    followUps: jsonb("follow_ups").$type<FollowUp[]>().notNull().default(sql`'[]'::jsonb`),
     businessIndustry: varchar("business_industry", { length: 100 }),
     businessLocation: varchar("business_location", { length: 255 }),
     businessDescription: text("business_description"),
@@ -2718,6 +2721,8 @@ export const payment = pgTable(
       (): AnyPgColumn => supplier.id,
       { onDelete: "set null" }
     ),
+    /** El ingreso de una negociación cerrada: uno por expediente. */
+    expedienteId: varchar("expediente_id", { length: 255 }).references((): AnyPgColumn => expediente.id, { onDelete: "set null" }),
     fecha: timestamp("fecha").notNull().defaultNow(),
     monto:   money("monto").notNull(),
     metodo: varchar("metodo", { length: 50 }).notNull(),
@@ -2731,6 +2736,7 @@ export const payment = pgTable(
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (t) => [
+    uniqueIndex("payment_expediente_uq").on(t.expedienteId),
     index("payment_org_idx").on(t.organizationId),
     index("payment_charge_idx").on(t.chargeId),
     index("payment_fecha_idx").on(t.fecha),
@@ -4895,6 +4901,9 @@ export const alertRule = pgTable(
     windowMinutes: integer("window_minutes"),
     priority: varchar("priority", { length: 12 }).$type<Priority>().notNull(),
     recipients: jsonb("recipients").$type<RuleRecipients>().notNull(),
+    /** Texto propio; vacío = el del CRM. Acepta {nombre} y {detalle}. */
+    titleText: varchar("title_text", { length: 120 }),
+    bodyText: varchar("body_text", { length: 300 }),
     schedule: jsonb("schedule").$type<NotificationSchedule>(),
     /** Además de la campana, por dónde sale (migración 0176). */
     channels: jsonb("channels").$type<RuleChannel[]>().notNull().default(["email", "push"]),

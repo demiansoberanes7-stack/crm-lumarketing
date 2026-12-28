@@ -5,7 +5,7 @@ import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
-import { EVENT_TYPES, MODULES, OPERATORS, PRIORITIES, PRIORITY_LABELS, eventDefinition, operatorsFor, type EventType, type ModuleKey, type Operator, type RuleCondition } from "@/lib/notifications/catalog";
+import { TEXT_FIELDS, fillText, EVENT_TYPES, MODULES, OPERATORS, PRIORITIES, PRIORITY_LABELS, eventDefinition, operatorsFor, type EventType, type ModuleKey, type Operator, type RuleCondition } from "@/lib/notifications/catalog";
 import { request } from "./api";
 import { Check, DurationField, Field, ScheduleField, selectClass } from "./fields";
 import type { Overview, Rule } from "./notification-settings";
@@ -15,14 +15,36 @@ type Preview = { summary: string; recipients: string[]; includesResponsible: boo
 
 const NEW_RULE: Draft = {
   name: "", description: null, eventType: "lead.created", match: "all", conditions: [], thresholdMinutes: null, minCount: 1, windowMinutes: null,
-  priority: "media", recipients: { responsible: true, admins: false, groupIds: [], userIds: [] }, schedule: null, channels: ["email", "push"], cooldownMinutes: 30, maxPerDay: 20, active: true,
+  titleText: null, bodyText: null, priority: "media", recipients: { responsible: true, admins: false, groupIds: [], userIds: [] }, schedule: null, channels: ["email", "push"], cooldownMinutes: 30, maxPerDay: 20, active: true,
 };
+
+/** Ejemplos inventados para la vista previa. */
+const SAMPLES: Partial<Record<ModuleKey, { label: string; detail: string }>> = {
+  insumos: { label: "Harina de trigo", detail: "Quedan 1 kg y el mínimo es 2" },
+  finanzas: { label: "Ana López", detail: "$5,000.00" },
+  cotizaciones: { label: "COT-0012 de Ana López", detail: "$1,200,000.00" },
+  tareas: { label: "Llamar a Ana López", detail: "Vence hoy" },
+  calendario: { label: "Ana López", detail: "Mañana a las 10:00 a.m." },
+};
+
+function OwnText({ id, label, max, value, placeholder, onChange }: { id: string; label: string; max: number; value: string | null; placeholder: string; onChange: (value: string | null) => void }) {
+  return (
+    <div className="space-y-1.5">
+      <Field id={id} label={label}><Input id={id} maxLength={max} value={value ?? ""} placeholder={placeholder} onChange={(e) => onChange(e.target.value || null)} /></Field>
+      <div className="flex gap-2">
+        {Object.entries(TEXT_FIELDS).map(([key, name]) => (
+          <button key={key} type="button" aria-label={`Agregar ${name} al ${label.toLowerCase()}`} className="min-h-10 rounded-full border px-3 text-sm font-medium" onClick={() => onChange(`${value ?? ""}${value ? " " : ""}${key}`.slice(0, max))}>+ {name}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export function RuleForm({ rule, overview, onClose, onSaved }: { rule: Rule | null; overview: Overview; onClose: () => void; onSaved: () => Promise<void> }) {
   const [draft, setDraft] = useState<Draft>(() => {
     if (!rule) return NEW_RULE;
-    const { name, description, eventType, match, conditions, thresholdMinutes, minCount, windowMinutes, priority, recipients, schedule, channels, cooldownMinutes, maxPerDay, active } = rule;
-    return { name, description, eventType, match, conditions, thresholdMinutes, minCount, windowMinutes, priority, recipients, schedule, channels, cooldownMinutes, maxPerDay, active };
+    const { name, description, eventType, match, conditions, thresholdMinutes, minCount, windowMinutes, priority, recipients, titleText, bodyText, schedule, channels, cooldownMinutes, maxPerDay, active } = rule;
+    return { name, description, eventType, match, conditions, thresholdMinutes, minCount, windowMinutes, priority, recipients, titleText, bodyText, schedule, channels, cooldownMinutes, maxPerDay, active };
   });
   const [preview, setPreview] = useState<Preview | null>(null);
   const [error, setError] = useState("");
@@ -30,6 +52,7 @@ export function RuleForm({ rule, overview, onClose, onSaved }: { rule: Rule | nu
 
   const event = eventDefinition(draft.eventType);
   const fields = Object.entries(event.fields);
+  const sample = SAMPLES[event.module] ?? { label: "Ana López", detail: "Hola, me interesa la casa" };
   const platform = event.scope === "plataforma";
   const change = (next: Partial<Draft>) => { setDraft((current) => ({ ...current, ...next })); setPreview(null); };
   const recipients = (next: Partial<Draft["recipients"]>) => change({ recipients: { ...draft.recipients, ...next } });
@@ -125,6 +148,18 @@ export function RuleForm({ rule, overview, onClose, onSaved }: { rule: Rule | nu
         <div className="grid gap-3 sm:grid-cols-2">
           <Field id="rule-count" label="Veces que debe ocurrir"><NumberInput id="rule-count" decimals={0} min={1} max={1000} value={draft.minCount} onValueChange={(value) => { const minCount = Number(value || 0); change({ minCount, windowMinutes: minCount > 1 ? draft.windowMinutes ?? 60 : null }); }} /></Field>
           {draft.minCount > 1 && <DurationField id="rule-window" label="Dentro de" minutes={draft.windowMinutes ?? 60} onChange={(windowMinutes) => change({ windowMinutes })} />}
+        </div>
+      </fieldset>
+
+      <fieldset className="space-y-3">
+        <legend className="mb-1 text-sm font-semibold">Qué dice el aviso</legend>
+        <p className="text-sm text-text-2">Vacío, se usa el texto del CRM. Toca «Nombre» o «Detalle» para que el aviso ponga el cliente, el insumo y sus datos.</p>
+        <OwnText id="rule-title-text" label="Título" max={120} value={draft.titleText} placeholder={`${event.label}: {nombre}`} onChange={(titleText) => change({ titleText })} />
+        <OwnText id="rule-body-text" label="Mensaje" max={300} value={draft.bodyText} placeholder="{detalle}" onChange={(bodyText) => change({ bodyText })} />
+        <div className="rounded-xl border bg-subtle p-3" aria-label="Así se verá">
+          <p className="text-xs text-text-3">Así se verá</p>
+          <p className="mt-1 break-words text-sm font-semibold">{fillText(draft.titleText ?? `${event.label}: {nombre}`, sample)}</p>
+          <p className="break-words text-sm text-text-2">{fillText(draft.bodyText ?? "{detalle}", sample)}</p>
         </div>
       </fieldset>
 

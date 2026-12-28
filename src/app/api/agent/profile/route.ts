@@ -8,6 +8,8 @@ import { normalizeAgentFichaFields, normalizeAgentRules, AGENT_FICHA_KEY_PATTERN
 import { CHANNEL_ORDER, isAgentCapableChannel, isChannel } from "@/lib/channels";
 import { enabledChannels } from "@/server/channels/enabled";
 import { agendaEnabled } from "@/server/agenda/flag";
+import { followUpsSchema, normalizeFollowUps } from "@/lib/follow-ups";
+import { dropQueuedFollowUps } from "@/server/ai/follow-ups";
 import { normalizeDisabledChannels } from "@/server/ai/channel-policy";
 
 export const dynamic = "force-dynamic";
@@ -40,6 +42,7 @@ export const GET = withOwner(async (session) => {
       reactWithEmoji: p.reactWithEmoji,
       activeInNewConversations: p.activeInNewConversations,
       disabledChannels: normalizeDisabledChannels(p.disabledChannels),
+      followUps: normalizeFollowUps(p.followUps),
       businessIndustry: p.businessIndustry,
       businessLocation: p.businessLocation,
       businessDescription: p.businessDescription,
@@ -87,6 +90,7 @@ const putSchema = z.object({
     .array(z.string().refine(isChannel, "Canal desconocido"))
     .max(CHANNEL_ORDER.length)
     .optional(),
+  followUps: followUpsSchema.optional(),
   businessIndustry: z.string().trim().max(100).nullable().optional(),
   businessLocation: z.string().trim().max(255).nullable().optional(),
   businessDescription: z.string().trim().max(2000).nullable().optional(),
@@ -116,5 +120,6 @@ export const PUT = withOwner(async (session, req: Request) => {
     .update(schema.agentProfile)
     .set(patch)
     .where(scoped(schema.agentProfile.organizationId, session.organizationId));
+  if (body.data.followUps) await dropQueuedFollowUps(session.organizationId);
   return Response.json({ ok: true });
 });

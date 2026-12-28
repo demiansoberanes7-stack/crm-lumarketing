@@ -120,7 +120,13 @@ let res = must("contabilidad", await owner("/api/finances/balance"));
 check("los egresos cuentan cada gasto una sola vez", res.balance.egresos === 450_000 + 1_000_000 + 150_025, res.balance);
 check("Contabilidad dice de qué expediente es cada gasto",
   res.gastosRecientes.find((row) => row.id === previo)?.expedienteTitle === TITLE && res.gastosRecientes.find((row) => row.id === general)?.expedienteTitle === null, res.gastosRecientes);
-check("la ganancia esperada no se suma como ingreso", res.balance.ingresos === 0, res.balance);
+const ganado = res.balance.ingresos;
+check("al cerrar, la ganancia entra como ingreso una sola vez", ganado > 0, res.balance);
+must("reabrir", await owner(url, "PATCH", { status: "abierto" }));
+check("al reabrir se retira", must("contabilidad", await owner("/api/finances/balance")).balance.ingresos === 0);
+must("cerrar", await owner(url, "PATCH", { status: "cerrado" }));
+must("cerrar otra vez", await owner(url, "PATCH", { status: "cerrado" }));
+check("cerrar dos veces no duplica el ingreso", must("contabilidad", await owner("/api/finances/balance")).balance.ingresos === ganado);
 
 // ── Reglas ──
 const segundo = must("segundo", await owner("/api/expedientes", "POST", { title: `Terreno ${run}` })).id;
@@ -128,6 +134,8 @@ res = await owner(`/api/expedientes/${segundo}/balance/gastos`, "POST", { expens
 check("un gasto no se cuenta en dos expedientes", res.status === 409, res);
 res = await owner(url, "PATCH", { gananciaCents: -1 });
 check("rechaza una ganancia negativa", res.status === 422, res);
+res = await owner(`/api/expedientes/${segundo}/balance`, "PATCH", { status: "cerrado" });
+check("sin ganancia no se cierra y dice por qué", res.status === 422, res);
 await owner(`/api/expedientes/${segundo}/balance`, "PATCH", { gananciaCents: 9_000_000_000 });
 res = await owner(`/api/expedientes/${segundo}/balance`);
 check("acepta una ganancia de 90 millones", res.json.utilidadCents === 9_000_000_000, res);

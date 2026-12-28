@@ -27,8 +27,10 @@ export function Pill({ tone = "neutral", children }: { tone?: PillTone; children
  * número que importa. `action` queda fuera del renglón para tener su propio
  * toque; `children` aparece debajo, cuando el renglón se despliega.
  */
-export function PhoneRow({ icon: Icon, lead, title, sub, fields, pills, value, valueNote, valueTone, label, expanded, onOpen, href, action, children }: {
+export function PhoneRow({ icon: Icon, iconTone, lead, title, sub, fields, pills, value, valueNote, valueTone, label, expanded, onOpen, href, action, children }: {
   icon?: LucideIcon;
+  /** Color del icono y su fondo. */
+  iconTone?: string;
   /** En lugar del icono, por ejemplo un avatar. */
   lead?: ReactNode;
   title: ReactNode;
@@ -49,7 +51,7 @@ export function PhoneRow({ icon: Icon, lead, title, sub, fields, pills, value, v
 }) {
   const body = (
     <>
-      {lead ?? (Icon ? <span className={cn("grid h-[42px] w-[42px] shrink-0 place-items-center rounded-[12px] bg-accent text-text-2", fields && "self-start")}><Icon className="h-5 w-5" strokeWidth={1.8} aria-hidden /></span> : null)}
+      {lead ?? (Icon ? <span className={cn("grid h-[42px] w-[42px] shrink-0 place-items-center rounded-[12px] bg-accent text-text-2", iconTone, fields && "self-start")}><Icon className="h-5 w-5" strokeWidth={1.8} aria-hidden /></span> : null)}
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-3">
           <span className="min-w-0 flex-1">
