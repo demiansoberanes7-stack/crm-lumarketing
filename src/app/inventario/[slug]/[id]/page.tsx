@@ -7,6 +7,7 @@ import { findLandingItem, resolveLandingBusiness } from "@/server/catalog/invent
 import { landingWhatsappUrl } from "@/lib/inventory-landing";
 import { sharedPath, withAdvisor } from "@/lib/landing-metrics";
 import { assignedCodes, resolveLandingAdvisor } from "@/server/catalog/landing-metrics";
+import { getDistribution } from "@/server/distribution/settings";
 import { itemShortPaths } from "@/server/catalog/short-links";
 import { LandingTracker } from "../landing-tracker";
 import { WhatsappButton } from "../whatsapp-button";
@@ -15,7 +16,7 @@ import styles from "../inventory.module.css";
 
 export const dynamic = "force-dynamic";
 
-type Props = { params: Promise<{ slug: string; id: string }>; searchParams: Promise<{ a?: string | string[] }> };
+type Props = { params: Promise<{ slug: string; id: string }>; searchParams: Promise<{ a?: string | string[]; utm_campaign?: string | string[]; utm_source?: string | string[] }> };
 
 async function load({ params }: Props) {
   const { slug, id } = await params;
@@ -29,6 +30,15 @@ const shortPath = cache(async (organizationId: string, item: { id: string; title
   const [paths, assigned] = await Promise.all([itemShortPaths(organizationId, [item]), assignedCodes(organizationId, [item.id])]);
   return sharedPath(paths.get(item.id)!, code, assigned.get(item.id));
 });
+
+/** Lleva la propiedad, el asesor del enlace y la campaña de donde vino. */
+async function attentionPath(props: Props, path: string, id: string, code: string | null): Promise<string> {
+  const search = await props.searchParams;
+  const query = new URLSearchParams({ propiedad: id });
+  if (code) query.set("a", code);
+  for (const key of ["utm_campaign", "utm_source"] as const) if (typeof search[key] === "string") query.set(key, search[key].slice(0, 120));
+  return `${path}/asesor?${query}`;
+}
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const data = await load(props);
@@ -54,6 +64,7 @@ export default async function InventoryItemPage(props: Props) {
   const { business, item } = data;
   const advisor = await resolveLandingAdvisor(business.organizationId, (await props.searchParams).a);
   const code = advisor?.code ?? null;
+  const attention = (await getDistribution(business.organizationId)).page.enabled ? await attentionPath(props, business.path, item.id, code) : null;
   const short = await shortPath(business.organizationId, item, code);
   return (
     <LandingShell business={business} code={code}>
@@ -79,6 +90,7 @@ export default async function InventoryItemPage(props: Props) {
             about={item.title}
             product={item.id}
           />
+          {attention && <Link href={attention} className={styles.attend}>¿Quieres ser atendido por un asesor?</Link>}
           {item.specs.length > 0 && (
             <dl className={styles.specs}>
               {item.specs.map((spec) => <div key={spec.label}><dt>{spec.label}</dt><dd>{spec.value}</dd></div>)}

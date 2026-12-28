@@ -345,6 +345,7 @@ export async function recordDeclaredTouch(input: {
   source?: string | null;
   medium?: string | null;
   channelId?: string | null;
+  campaignName?: string | null;
   occurredAt?: Date;
 }): Promise<void> {
   if (!input.source && !input.medium) return;
@@ -358,6 +359,7 @@ export async function recordDeclaredTouch(input: {
       channelId: input.channelId ?? null,
       source: input.source ?? null,
       medium: input.medium ?? null,
+      campaignName: input.campaignName ?? null,
       occurredAt: input.occurredAt,
     });
   } catch (err) {

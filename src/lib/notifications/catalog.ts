@@ -82,6 +82,7 @@ export const EVENTS = {
   "backup.failed": { label: "Falló un respaldo", module: "sistema", category: "aplicacion", scope: "plataforma", priority: "critica", fields: {}, threshold: { label: "Minutos después", defaultMinutes: 0 } },
   "property.submitted": { label: "Propiedad por aprobar", module: "inventario", category: "negocio", scope: "empresa", priority: "alta", fields: {} },
   "contact.assigned": { label: "Contacto asignado a un asesor", module: "prospectos", category: "negocio", scope: "empresa", priority: "media", fields: {} },
+  "contact.request": { label: "Un contacto que ya tiene asesor pidió atención", module: "prospectos", category: "negocio", scope: "empresa", priority: "alta", fields: {} },
   "lead.created": { label: "Prospecto nuevo", module: "prospectos", category: "negocio", scope: "empresa", priority: "media", fields: {} },
   "lead.priority_changed": { label: "Cambió la prioridad de un prospecto", module: "prospectos", category: "negocio", scope: "empresa", priority: "baja", fields: { to: LEAD_PRIORITY } },
   "lead.amount_changed": { label: "Cambió el monto de un prospecto", module: "prospectos", category: "negocio", scope: "empresa", priority: "baja", fields: { to: { ...amount, label: "Monto nuevo" } } },

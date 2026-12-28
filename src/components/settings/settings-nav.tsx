@@ -66,6 +66,7 @@ export function settingsSections({ role, agenda, notifications, audit, globalCha
     ] },
     { label: "Equipo y permisos", tabs: [
       { href: "/settings/roles", label: "Roles y Permisos" },
+      { href: "/settings/reparto", label: "Reparto de prospectos" },
       { href: "/settings/consents", label: "Consentimientos" },
       ...when(audit, "/settings/activity", "Actividad"),
       ...when(audit, "/settings/sessions", "Sesiones"),

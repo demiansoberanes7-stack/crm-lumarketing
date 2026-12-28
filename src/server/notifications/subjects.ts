@@ -257,6 +257,7 @@ const TITLES: Record<EventType, string> = {
   "team.login": "Entró al CRM",
   "backup.failed": "Falló un respaldo",
   "contact.assigned": "Te asignaron a",
+  "contact.request": "Pidió atención",
   "contact.at_risk": "Cliente en riesgo",
   "lead.created": "Prospecto nuevo",
   "lead.priority_changed": "Cambió la prioridad",

@@ -10,6 +10,7 @@ import {
   readOrganizationMetadata,
   updateOrganizationMetadata,
 } from "@/server/organization-metadata";
+import { budgetCents } from "@/lib/lead-questions";
 import { matchesSegment, type SegmentDefinition, type SegmentRow } from "@/lib/segments";
 
 const KEY = "savedSegments";
@@ -70,6 +71,16 @@ export async function deleteSegment(organizationId: string, id: string, actor: A
   });
 }
 
+/** Lo que el prospecto contestó, de la ficha: se lee al calcular, así el segmento siempre está al día. */
+function fichaFacts(ficha: unknown) {
+  const data = (ficha && typeof ficha === "object" ? ficha : {}) as Record<string, unknown>;
+  const text = (key: string) => (typeof data[key] === "string" && data[key] ? (data[key] as string) : null);
+  return {
+    operacion: text("operacion"), tipoInmueble: text("tipo_inmueble"), zona: text("zona_interes"), presupuesto: budgetCents(data.presupuesto),
+    formaPago: text("forma_pago"), tipoCredito: text("tipo_credito"), plazo: text("plazo"), campana: text("campaña"),
+  };
+}
+
 export async function listSegmentRows(organizationId: string, entity: SegmentDefinition["entity"], advisorId: string | null = null): Promise<SegmentRow[]> {
   const db = getDb();
   const leads = await db
@@ -89,6 +100,11 @@ export async function listSegmentRows(organizationId: string, entity: SegmentDef
     .from(schema.contact)
     .where(scoped(schema.contact.organizationId, organizationId, advisorId ? mine.contact(advisorId) : undefined));
 
+  const visits = await db.selectDistinct({ contactId: schema.booking.contactId }).from(schema.booking)
+    .where(scoped(schema.booking.organizationId, organizationId, eq(schema.booking.status, "realizada"), eq(schema.booking.isTest, false)));
+  const visited = new Set(visits.map((row) => row.contactId));
+  const answers = (contact: { id: string; ficha: unknown }) => ({ ...fichaFacts(contact.ficha), visited: visited.has(contact.id) });
+
   if (entity === "contacts") {
     return contacts.map((contact) => {
       const lead = byContact.get(contact.id);
@@ -106,6 +122,7 @@ export async function listSegmentRows(organizationId: string, entity: SegmentDef
         assignedUserId: contact.assignedUserId,
         archived: Boolean(contact.archivedAt),
         isDraft: Boolean(contact.isDraft),
+        ...answers(contact),
       };
     });
   }
@@ -127,6 +144,7 @@ export async function listSegmentRows(organizationId: string, entity: SegmentDef
       assignedUserId: contact.assignedUserId,
       archived: false,
       isDraft: Boolean(contact.isDraft),
+      ...answers(contact),
     }];
   });
 }

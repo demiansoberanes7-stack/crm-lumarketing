@@ -17,6 +17,8 @@ import {
   type SegmentOperator,
   type SegmentRule,
 } from "@/lib/segments";
+import { CREDITS, OPERATIONS, PAYMENTS, TIMELINES } from "@/lib/lead-questions";
+import { SUBMISSION_KINDS } from "@/lib/property-submission";
 import { cn } from "@/lib/utils";
 import { contactTypeOptions } from "@/lib/contact-type-labels";
 import { useContactTypeLabels } from "@/components/contacts/use-contact-type-labels";
@@ -26,11 +28,14 @@ const FIELD_LABELS: Record<SegmentField, string> = {
   name: "Nombre", phone: "Teléfono", estado: "Tipo", customerStatus: "Estado cliente",
   source: "Fuente", medium: "Medio", priority: "Prioridad", stageName: "Etapa",
   amountCents: "Monto (MXN)", assignedUserId: "Responsable", archived: "Archivado", isDraft: "Borrador",
+  operacion: "Comprar o rentar", tipoInmueble: "Tipo de propiedad", zona: "Zona de interés", presupuesto: "Presupuesto (MXN)",
+  formaPago: "Forma de pago", tipoCredito: "Tipo de crédito", plazo: "Para cuándo", campana: "Campaña", visited: "Ya visitó una propiedad",
 };
 const OPERATOR_LABELS: Record<SegmentOperator, string> = {
   contains: "contiene", equals: "es igual a", not_equals: "es diferente de",
   gt: "mayor que", lt: "menor que", is_empty: "está vacío", is_not_empty: "no está vacío",
 };
+const plain = (values: readonly string[]) => values.map((value) => ({ value, label: value }));
 const FIELD_OPTIONS: Partial<Record<SegmentField, { value: string; label: string }[]>> = {
   customerStatus: [
     { value: "activo", label: "Activo" }, { value: "pausado", label: "Pausado" },
@@ -39,16 +44,29 @@ const FIELD_OPTIONS: Partial<Record<SegmentField, { value: string; label: string
   source: [
     { value: "referido", label: "Referido" }, { value: "organico", label: "Orgánico" },
     { value: "anuncio", label: "Anuncio" }, { value: "conocido", label: "Conocido" },
-    { value: "compra", label: "Compra" }, { value: "otro", label: "Otro" },
+    { value: "compra", label: "Compra" }, { value: "landing", label: "Landing web" }, { value: "otro", label: "Otro" },
   ],
   medium: [
     { value: "red_social", label: "Red social" }, { value: "llamada", label: "Llamada" },
-    { value: "correo", label: "Correo" }, { value: "presencial", label: "Presencial" },
+    { value: "correo", label: "Correo" }, { value: "presencial", label: "Presencial" }, { value: "sitio_web", label: "Sitio web" },
   ],
   priority: [{ value: "alta", label: "Alta" }, { value: "media", label: "Media" }, { value: "baja", label: "Baja" }],
   archived: [{ value: "false", label: "No" }, { value: "true", label: "Sí" }],
   isDraft: [{ value: "false", label: "No" }, { value: "true", label: "Sí" }],
+  visited: [{ value: "true", label: "Sí" }, { value: "false", label: "No" }],
+  operacion: plain(OPERATIONS), tipoInmueble: plain(SUBMISSION_KINDS), formaPago: plain(PAYMENTS), tipoCredito: plain(CREDITS), plazo: plain(TIMELINES),
 };
+const IDEAS: { name: string; rules: Omit<SegmentRule, "id">[] }[] = [
+  { name: "Quieren comprar", rules: [{ field: "operacion", operator: "equals", value: "Comprar" }] },
+  { name: "Quieren rentar", rules: [{ field: "operacion", operator: "equals", value: "Rentar" }] },
+  { name: "Buscan terreno", rules: [{ field: "tipoInmueble", operator: "equals", value: "Terreno" }] },
+  { name: "Crédito Infonavit", rules: [{ field: "tipoCredito", operator: "contains", value: "Infonavit" }] },
+  { name: "Crédito FOVISSSTE", rules: [{ field: "tipoCredito", operator: "contains", value: "FOVISSSTE" }] },
+  { name: "Crédito bancario", rules: [{ field: "tipoCredito", operator: "contains", value: "Bancario" }] },
+  { name: "Presupuesto de 1 a 3 millones", rules: [{ field: "presupuesto", operator: "gt", value: "999999.99" }, { field: "presupuesto", operator: "lt", value: "3000000.01" }] },
+  { name: "Ya visitaron una propiedad", rules: [{ field: "visited", operator: "equals", value: "true" }] },
+  { name: "La necesitan este mes", rules: [{ field: "plazo", operator: "equals", value: "Este mes" }] },
+];
 
 export function SegmentosClient() {
   const contactTypeLabels = useContactTypeLabels();
@@ -203,7 +221,7 @@ export function SegmentosClient() {
                         <option value="">Elige valor…</option>
                         {optionsFor(rule.field).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                       </select>
-                    ) : rule.field === "amountCents" ? (
+                    ) : rule.field === "amountCents" || rule.field === "presupuesto" ? (
                       <NumberInput aria-label={`Regla ${index + 1}: monto`} value={String(rule.value ?? "")} onValueChange={(value) => updateRule(rule.id, { value })} placeholder="MXN" />
                     ) : (
                       <Input
@@ -236,6 +254,15 @@ export function SegmentosClient() {
           </Card>
 
           <div className="space-y-4">
+            <Card>
+              <CardHeader className="pb-2"><CardTitle className="text-sm">Segmentos listos para usar</CardTitle></CardHeader>
+              <CardContent className="flex flex-wrap gap-2">
+                {IDEAS.map((idea) => (
+                  <button key={idea.name} type="button" onClick={() => { setName(idea.name); setEntity("contacts"); setMatch("all"); setPreview(null); setRules(idea.rules.map((rule, index) => ({ ...rule, id: `idea_${index}` }))); }}
+                    className="min-h-10 rounded-full border border-border-strong px-3 text-xs text-text-2 hover:bg-accent hover:text-foreground">{idea.name}</button>
+                ))}
+              </CardContent>
+            </Card>
             <Card>
               <CardHeader className="pb-2"><CardTitle className="text-sm">Segmentos guardados</CardTitle></CardHeader>
               <CardContent className="space-y-2">

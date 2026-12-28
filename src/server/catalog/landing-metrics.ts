@@ -42,7 +42,7 @@ export async function assignedCodes(organizationId: string, productIds: string[]
   }));
 }
 
-async function advisorCode(organizationId: string, userId: string): Promise<{ code: string; whatsapp: string }> {
+export async function advisorCode(organizationId: string, userId: string): Promise<{ code: string; whatsapp: string }> {
   const find = () => getDb().select({ code: A.code, whatsapp: A.whatsapp }).from(A).where(scoped(A.organizationId, organizationId, eq(A.userId, userId))).limit(1);
   const [mine] = await find();
   if (mine) return mine;
@@ -55,6 +55,8 @@ async function advisorCode(organizationId: string, userId: string): Promise<{ co
 export async function saveMyLandingWhatsapp(organizationId: string, userId: string, whatsapp: string) {
   await advisorCode(organizationId, userId);
   await getDb().update(A).set({ whatsapp }).where(scoped(A.organizationId, organizationId, eq(A.userId, userId)));
+  // Un solo WhatsApp por persona: el mismo sale en su perfil, volantes y web.
+  if (whatsapp) await getDb().update(schema.advisorPortal).set({ whatsappNumber: whatsapp, updatedAt: new Date() }).where(scoped(schema.advisorPortal.organizationId, organizationId, eq(schema.advisorPortal.userId, userId)));
   return myLandingLink(organizationId, userId);
 }
 

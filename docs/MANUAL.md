@@ -142,6 +142,7 @@ suspende o reactiva.
 | --- | --- | --- |
 | Web de asesor | `/[asesor]`, `/l/[negocio]/[asesor]` y `/c/[enlace]` | Propiedades publicadas de un asesor, con WhatsApp y formulario |
 | Inventario del negocio | `/inventario/[negocio]` | Logo y propiedades publicadas, sin datos internos. Apagada por defecto: se enciende en Inventario → «Compartir inventario», donde también se pone el WhatsApp de contacto |
+| Pedir un asesor | `/inventario/[negocio]/asesor` | Elegir asesor y contestar unas preguntas; llega a Prospectos ya asignado. Apagada por defecto: se enciende en Ajustes → Equipo y permisos → Reparto de prospectos. Ver [reparto-prospectos](reparto-prospectos.md) |
 | Publicar mi propiedad | `/inventario/[negocio]/publicar` | Formulario con hasta 10 fotos para que otras personas propongan una propiedad. Se enciende aparte. Llega como borrador y administración la aprueba o rechaza; los datos de contacto nunca salen en la página |
 | Entrega de proyecto | `/entrega/[enlace]` | El cliente acepta o pide cambios y contesta una encuesta. Necesita `proyectos` |
 | Avance de proyecto | `/avance/[enlace]` | El cliente ve el estado, el avance y las etapas de su proyecto con sus tareas, y deja notas y dudas. La liga se crea y se desactiva en el proyecto, en «Entregas al cliente»; nunca enseña dinero, horas ni personas del equipo. Necesita `proyectos` |
@@ -240,7 +241,8 @@ lo permite. Detalle en [notas-de-voz.md](notas-de-voz.md).
 ### Una solicitud desde la web
 
 El sitio envía el formulario al CRM, que valida los datos, descarta robots y crea al
-prospecto. Si la persona ya existía, agrega una nota y no cambia su ficha.
+prospecto. Si la persona ya existía, agrega una nota y no cambia su ficha. Con el reparto
+encendido en Ajustes, le toca a un asesor por turnos o por desempeño.
 
 ## 6. Base de datos
 
@@ -448,6 +450,7 @@ revisiones y únela. Si traía una migración, lee antes
 | [copia-en-el-dispositivo](copia-en-el-dispositivo.md) | Uso durante una caída | Vigente |
 | [plan-acceso-google](plan-acceso-google.md) | Entrar con Google y aprobar accesos | Plan, sin construir |
 | [notificaciones](notificaciones.md) | Eventos, reglas y avisos en el celular | Vigente |
+| [reparto-prospectos](reparto-prospectos.md) | A quién le toca cada prospecto, perfil del asesor y botón de atención | Vigente |
 | [google](google.md) | Analytics, Search Console y Calendar: conexión y errores | Vigente |
 | [capacidad-maxima](capacidad-maxima.md) | Cuántos negocios y personas aguanta, y cuándo crecer | Medición del 25 de diciembre |
 | [diagnostico-evolucion](diagnostico-evolucion.md) | Revisión previa a las funciones nuevas | Diagnóstico |

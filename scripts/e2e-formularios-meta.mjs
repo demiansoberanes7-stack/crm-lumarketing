@@ -111,6 +111,9 @@ try {
 
   await call("/api/auth/sign-up/email", "POST", { email: `formularios-${run}@e2e.test`, password: "password-e2e-123", name: "Dueña" });
   await call("/api/auth/organization", "POST", { name: `Formularios ${run}` });
+  // Reparto encendido con una sola persona: lo que llega del anuncio ya trae asesor.
+  const { members: [me] } = await call("/api/members");
+  await call("/api/settings/reparto", "PUT", { config: { enabled: true, advisors: { [me.userId]: { participates: true } } }, before: {} });
   // Ficha antigua, guardada sin lada: la misma persona llena un formulario después.
   const known = await call("/api/contacts", "POST", { name: `Conocida ${run}`, phone: phone(2), medium: "llamada" });
 
@@ -142,6 +145,9 @@ try {
   check("su ficha trae correo y campaña", ana?.ficha.email === `ana-${run}@correo.mx` && ana.ficha["campaña"] === "Casas de verano", ana?.ficha);
   const notes = JSON.stringify(await call(`/api/contacts/${ana.id}/notes`));
   check("la nota conserva sus respuestas", notes.includes("¿Qué zona te interesa?: Del Valle") && notes.includes("Casas de verano"), notes);
+  check("lo que contestó también queda como dato", ana.ficha.zona_interes === "Del Valle" && ana.ficha.anuncio === "Video 1", ana.ficha);
+  const { history } = await call("/api/settings/reparto");
+  check("el prospecto del anuncio se reparte y la prueba de Meta no", ana.assignedUserId === me.userId && history.some((row) => row.contact === `Ana ${run}` && row.reason === "auto") && !history.some((row) => row.contact === "Prueba de Meta"), history);
   const same = await people("prospecto", phone(2));
   check("quien ya existía no se duplica ni cambia de nombre", same.length === 1 && same[0].id === known.contact.id && same[0].name === `Conocida ${run}`, same);
   const [mailOnly] = await people("prospecto", `Solo Correo ${run}`);

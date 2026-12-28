@@ -1,3 +1,4 @@
+import { formAnswers } from "@/lib/lead-questions";
 import { normalizeLeadPhone } from "@/lib/global-channel/lead";
 
 /** Lo que responde Meta por cada envío de un formulario instantáneo. */
@@ -88,7 +89,9 @@ export function parseFormLead(answers: MetaAnswer[], context: FormLeadContext): 
 
   const ficha: [string, string | null][] = [
     ["email", email],
+    ...Object.entries(formAnswers(isTestLead(answers) ? [] : answers)),
     ["campaña", context.campaignName],
+    ["anuncio", context.adName],
     ["formulario", context.formName],
   ];
   return {
