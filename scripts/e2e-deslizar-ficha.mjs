@@ -58,6 +58,33 @@ try {
   };
   const menuOpen = () => page.locator("#menu-principal").evaluate((node) => node.getBoundingClientRect().left === 0 && getComputedStyle(node).visibility === "visible");
   const middle = async (locator) => { const box = await locator.boundingBox(); return box.y + box.height / 2; };
+
+  // ── Pestañas: deslizar la pantalla pasa a la de junto ──
+  const tabsAt = async (path, active, order) => {
+    await page.goto(path);
+    const current = page.locator(active).first();
+    await current.waitFor();
+    await page.waitForTimeout(900);
+    const seen = [await current.innerText()];
+    for (let i = 0; i < 2; i += 1) { await swipe(320, 90, 700); seen.push(await current.innerText()); }
+    await swipe(90, 320, 700);
+    seen.push(await current.innerText());
+    check(`en ${path} deslizar cambia de pestaña y regresa`, order.every((name, i) => seen[i]?.startsWith(name)) && !(await menuOpen()), seen);
+  };
+  await tabsAt("/modulo-insumos", 'main [role="tab"][aria-selected="true"]', ["Insumos", "Instructivos", "Elaboración", "Instructivos"]);
+  await tabsAt("/balance", 'main [role="tab"][aria-selected="true"]', ["Balance", "Crédito", "Deudas", "Crédito"]);
+  await page.goto("/pipeline");
+  const stage = page.locator('main [data-swipe-tabs] [aria-pressed="true"]');
+  await stage.waitFor();
+  await page.waitForTimeout(900);
+  const first = await stage.innerText();
+  await swipe(320, 90, 700);
+  check("en Pipeline deslizar pasa a la primera etapa", first.startsWith("Todas") && !(await stage.innerText()).startsWith("Todas"), [first, await stage.innerText()]);
+  await swipe(90, 320, 700);
+  check("y deslizar de regreso vuelve a «Todas» sin abrir el menú", (await stage.innerText()).startsWith("Todas") && !(await menuOpen()));
+  await shot("deslizar-pestanas");
+  await swipe(90, 330, 700);
+  check("en la primera pestaña, a la derecha sigue abriendo el menú", await menuOpen());
   const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
   for (const [path, name, slug] of [["/prospectos", "Ana Prueba", "prospectos"], ["/contacts", "Leo Cliente", "clientes"]]) {

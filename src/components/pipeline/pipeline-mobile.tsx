@@ -168,6 +168,7 @@ export function PipelineMobile({
           <div
             role="group"
             data-phone-extra
+            data-swipe-tabs
             aria-label="Etapas del pipeline"
             className="no-scrollbar sticky top-0 z-10 flex gap-2 overflow-x-auto overscroll-x-contain border-b bg-app px-4 py-2"
           >

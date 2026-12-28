@@ -85,7 +85,7 @@ export function ScheduleField({ id, value, onChange, always, limited }: {
 
 export function Tabs<T extends string>({ label, tabs, active, onChange }: { label: string; tabs: Record<T, string>; active: T; onChange: (tab: T) => void }) {
   return (
-    <div role="group" aria-label={label} className="flex gap-1 overflow-x-auto border-b">
+    <div role="group" data-swipe-tabs aria-label={label} className="flex gap-1 overflow-x-auto border-b">
       {(Object.keys(tabs) as T[]).map((tab) => (
         <button key={tab} type="button" aria-pressed={tab === active} onClick={() => onChange(tab)}
           className={cn("min-h-11 shrink-0 border-b-2 px-3 text-sm font-semibold", tab === active ? "border-brand text-foreground" : "border-transparent text-text-2 hover:text-foreground")}>

@@ -18,6 +18,7 @@ import { useUnreadCount } from "@/components/use-unread-count";
 import { useProjectTaskCounts } from "@/components/use-project-task-counts";
 import { installSoftFocus } from "@/lib/soft-focus";
 import { useSwipeMenu } from "@/lib/use-swipe-menu";
+import { returnsToTab, useSwipeTabs } from "@/lib/use-swipe-tabs";
 import { keyboardCovers, keyboardViewport } from "@/lib/keyboard-viewport";
 
 const NAV_COLLAPSE_KEY = "lumark.nav.collapsed";
@@ -182,7 +183,8 @@ export function AppShell({
   }, []);
 
   useEffect(() => installSoftFocus(document), []);
-  useSwipeMenu(navOpen, setNavOpen, "menu-principal");
+  useSwipeMenu(navOpen, setNavOpen, "menu-principal", returnsToTab);
+  useSwipeTabs();
 
   useCommandPaletteShortcut(useCallback(() => setSearchOpen((o) => !o), []));
 
