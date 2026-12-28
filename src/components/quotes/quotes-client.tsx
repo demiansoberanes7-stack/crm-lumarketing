@@ -206,7 +206,7 @@ export function QuotesClient() {
                           {q.contactName ?? "Sin contacto"} · {formatDate(q.createdAt)}
                         </p>
                       </div>
-                      <span className="shrink-0 text-sm font-semibold max-md:basis-full max-md:pl-9">{formatMXNCents(q.total)}</span>
+                      <span className="shrink-0 text-sm font-semibold tabular-nums max-md:basis-full max-md:pl-9">{formatMXNCents(q.total)}</span>
                     </button>
                     <div className="flex shrink-0 gap-1">
                       {activeTab === "active" ? (

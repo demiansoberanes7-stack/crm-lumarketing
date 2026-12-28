@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cache } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getEnv } from "@/lib/env";
@@ -6,6 +7,7 @@ import { findLandingItem, resolveLandingBusiness } from "@/server/catalog/invent
 import { landingWhatsappUrl } from "@/lib/inventory-landing";
 import { withAdvisor } from "@/lib/landing-metrics";
 import { resolveLandingAdvisor } from "@/server/catalog/landing-metrics";
+import { itemShortPaths } from "@/server/catalog/short-links";
 import { LandingTracker } from "../landing-tracker";
 import { WhatsappButton } from "../whatsapp-button";
 import { LandingShell } from "../landing-shell";
@@ -22,19 +24,22 @@ async function load({ params }: Props) {
   return business && item ? { business, item } : null;
 }
 
+const shortPath = cache(async (organizationId: string, item: { id: string; title: string }) => (await itemShortPaths(organizationId, [item])).get(item.id)!);
+
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const data = await load(props);
   if (!data) return { title: { absolute: "Inventario no disponible" }, robots: "noindex" };
   const { business, item } = data;
   const title = `${item.title} | ${business.name}`;
   const description = [item.price, item.kind, item.location].filter(Boolean).join(" · ");
-  const image = item.photos[0]?.url ?? business.logoUrl;
+  const image = item.photos[0] || business.logoUrl ? { url: `/api/public/inventario/${encodeURIComponent((await props.params).slug)}/foto/${encodeURIComponent(item.id)}`, width: 1200, height: 630, type: "image/jpeg", alt: item.title } : null;
   return {
     metadataBase: new URL(getEnv().APP_BASE_URL),
     title: { absolute: title },
     description,
     ...(business.logoUrl ? { icons: { icon: business.logoUrl } } : {}),
-    openGraph: { title, description, url: `${business.path}/${encodeURIComponent(item.id)}`, images: image ? [image] : [] },
+    openGraph: { title, description, url: await shortPath(business.organizationId, item), images: image ? [image] : [] },
+    twitter: { card: "summary_large_image", title, description, images: image ? [image.url] : [] },
   };
 }
 
@@ -44,6 +49,7 @@ export default async function InventoryItemPage(props: Props) {
   const { business, item } = data;
   const advisor = await resolveLandingAdvisor(business.organizationId, (await props.searchParams).a);
   const code = advisor?.code ?? null;
+  const short = await shortPath(business.organizationId, item);
   return (
     <LandingShell business={business} code={code}>
       <LandingTracker slug={(await props.params).slug} advisor={code} product={item.id} />
@@ -64,7 +70,7 @@ export default async function InventoryItemPage(props: Props) {
           <strong className={styles.detailPrice}>{item.price ?? "Precio a consultar"}</strong>
           {item.reserved && <p><b className={styles.reserved}>Reservado</b></p>}
           <WhatsappButton
-            url={landingWhatsappUrl(advisor?.whatsapp || business.whatsapp, item, new URL(withAdvisor(`${business.path}/${encodeURIComponent(item.id)}`, code), getEnv().APP_BASE_URL).href)}
+            url={landingWhatsappUrl(advisor?.whatsapp || business.whatsapp, item, new URL(short, getEnv().APP_BASE_URL).href)}
             about={item.title}
             product={item.id}
           />

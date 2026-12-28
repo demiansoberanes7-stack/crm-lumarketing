@@ -1,3 +1,4 @@
+import { catalogShortPath } from "@/server/catalog/short-links";
 import { cache } from "react";
 import { desc, eq, inArray, notInArray, or, type SQL } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
@@ -44,10 +45,13 @@ function whatsappOf(metadata: Record<string, unknown> | null): string {
 export async function getInventoryLanding(organizationId: string): Promise<InventoryLanding> {
   const [metadata, rows] = await Promise.all([
     readOrganizationMetadata(organizationId),
-    getDb().select({ slug: schema.organization.slug }).from(schema.organization)
+    getDb().select({ slug: schema.organization.slug, name: schema.organization.name }).from(schema.organization)
       .where(eq(schema.organization.id, organizationId)).limit(1),
   ]);
-  return { enabled: isEnabled(metadata), submissions: acceptsSubmissions(metadata), whatsapp: whatsappOf(metadata), path: inventoryLandingPath(rows[0]?.slug || organizationId) };
+  const enabled = isEnabled(metadata);
+  const path = inventoryLandingPath(rows[0]?.slug || organizationId);
+  const name = enabled ? (await getBusinessSettings(organizationId)).companyName || (metadata?.branding as { name?: string } | undefined)?.name?.trim() || rows[0]?.name || "catalogo" : "";
+  return { enabled, short: enabled ? await catalogShortPath(organizationId, name) : path, submissions: acceptsSubmissions(metadata), whatsapp: whatsappOf(metadata), path };
 }
 
 export async function saveInventoryLanding(organizationId: string, change: { enabled?: boolean; submissions?: boolean; whatsapp?: string }): Promise<void> {

@@ -1,5 +1,7 @@
 "use client";
 
+import { FollowUpsCard } from "@/components/agent/follow-ups-card";
+import type { FollowUp } from "@/lib/follow-ups";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Package, Plus, Trash2, Clock, Globe, Building2, GripVertical, ArrowUp, ArrowDown } from "lucide-react";
@@ -96,6 +98,7 @@ type Profile = {
   reactWithEmoji: boolean;
   activeInNewConversations: boolean;
   disabledChannels: Channel[];
+  followUps: FollowUp[];
   businessIndustry: string | null;
   businessLocation: string | null;
   businessDescription: string | null;
@@ -358,6 +361,7 @@ export function AgentClient() {
                   profile={profile}
                   onSave={saveProfile}
                 />
+                <FollowUpsCard value={profile.followUps} onSave={(followUps) => saveProfile({ followUps })} />
                 <AgentRulesSection rules={profile.rules} onSave={saveProfile} />
                 <FichaFieldsSection fields={profile.fichaFields} onSave={saveProfile} />
               </div>

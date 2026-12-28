@@ -161,6 +161,12 @@ export const RULE_CHANNELS = ["email", "push"] as const;
 export type RuleChannel = (typeof RULE_CHANNELS)[number];
 
 const minutes = (max: number, min = 1) => z.number().int().min(min).max(max);
+/** Texto propio de un aviso; vacío = el que trae el CRM. */
+const ownText = (max: number) => z.string().trim().max(max).nullish().transform((value) => value || null);
+/** Lo que se puede poner dentro del texto. */
+export const TEXT_FIELDS = { "{nombre}": "Nombre", "{detalle}": "Detalle" } as const;
+export const fillText = (text: string, subject: { label: string; detail?: string | null }) =>
+  text.replaceAll("{nombre}", subject.label).replaceAll("{detalle}", (subject.detail ?? "").replace(/\.$/, "")).replace(/\s+/g, " ").trim();
 export const ruleSchema = z
   .object({
     name: z.string().trim().min(3, "Escribe un nombre").max(120),
@@ -173,6 +179,8 @@ export const ruleSchema = z
     windowMinutes: minutes(1440).nullish().transform((value) => value ?? null),
     priority: z.enum(PRIORITIES),
     recipients: recipientsSchema,
+    titleText: ownText(120),
+    bodyText: ownText(300),
     schedule: scheduleSchema.nullish().transform((value) => value ?? null),
     channels: z.array(z.enum(RULE_CHANNELS)).max(2).default([...RULE_CHANNELS]),
     cooldownMinutes: z.number().int().min(0).max(10_080).default(30),

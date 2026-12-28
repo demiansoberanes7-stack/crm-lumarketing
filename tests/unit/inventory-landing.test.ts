@@ -86,10 +86,10 @@ describe("botón de WhatsApp", () => {
   });
 
   it("sin número no hay enlace; con número dice qué propiedad es", () => {
-    const item = { title: "Casa & jardín | Tijuana", code: "LMK-1" };
+    const item = { title: "Casa & jardín | Tijuana" };
     expect(landingWhatsappUrl("", item, "https://crm.test/x")).toBeNull();
     const url = new URL(landingWhatsappUrl("526645550140", item, "https://crm.test/x")!);
     expect(url.origin + url.pathname).toBe("https://wa.me/526645550140");
-    expect(url.searchParams.get("text")).toBe("Hola, me interesa: Casa & jardín | Tijuana (LMK-1)\nhttps://crm.test/x");
+    expect(url.searchParams.get("text")).toBe("Hola, me interesa: Casa & jardín | Tijuana\nhttps://crm.test/x");
   });
 });

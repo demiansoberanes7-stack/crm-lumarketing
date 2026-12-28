@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { parseBody, withAuth } from "@/lib/api";
-import { listModuloInstructives, setModuloInstructionActive, updateModuloInstruction } from "@/server/modulo-insumos/service";
+import { deleteModuloInstruction, listModuloInstructives, setModuloInstructionActive, updateModuloInstruction } from "@/server/modulo-insumos/service";
 import { moduloInsumosErrorResponse } from "@/server/modulo-insumos/http";
 import { ensureModuloInsumosSchema } from "@/server/modulo-insumos/schema";
 
@@ -52,6 +52,15 @@ export const PATCH = withAuth(async (session, request: Request, { params }: Para
   try {
     await setModuloInstructionActive(session.organizationId, id, body.data.active);
     return Response.json({ ok: true });
+  } catch (error) {
+    return moduloInsumosErrorResponse(error);
+  }
+});
+
+export const DELETE = withAuth(async (session, _request: Request, { params }: Params) => {
+  await ensureModuloInsumosSchema();
+  try {
+    return Response.json({ ok: true, ...(await deleteModuloInstruction(session.organizationId, (await params).id)) });
   } catch (error) {
     return moduloInsumosErrorResponse(error);
   }

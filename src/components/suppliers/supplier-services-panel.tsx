@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { NumberInput } from "@/components/ui/number-input";
 import { SUPPLY_UNITS, unitName, type SupplierOfferKind } from "@/lib/supplier-offer";
 import { cn } from "@/lib/utils";
@@ -156,7 +157,20 @@ export function SupplierServicesPanel({ supplierId, canManage }: { supplierId: s
       ) : (
         <ul className="space-y-2">
           {services.map((service) => (
-            <li key={service.id} className={`rounded-xl border bg-card p-3 ${service.active ? "" : "opacity-60"}`}>
+            <li key={service.id} className={`rounded-xl border bg-card ${service.active ? "" : "opacity-60"}`}>
+              {/* A la vista: nombre, costo y lo que ganamos. Lo demás se abre al tocar. */}
+              <details className="group">
+                <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 p-3 [&::-webkit-details-marker]:hidden">
+                  <span className="min-w-0 flex-1">
+                    <span className="block break-words text-sm font-bold">{service.title}</span>
+                    <span className="mt-0.5 flex flex-wrap gap-x-4 text-sm tabular-nums text-text-2">
+                      {service.costCents != null && <span>Costo <strong className="text-foreground">{money(service.costCents, service.currency)}{service.kind === "insumo" ? ` por ${unitName(service.unit)}` : ""}</strong></span>}
+                      {canManage && service.kind !== "insumo" && service.profitCents != null && <span>Ganamos <strong className="text-success-text">{money(service.profitCents, service.currency)}</strong></span>}
+                    </span>
+                  </span>
+                  <ChevronDown className="h-4 w-4 shrink-0 text-text-2 transition-transform group-open:rotate-180" aria-hidden />
+                </summary>
+                <div className="border-t p-3">
               <div className="flex gap-1.5">
                 <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", service.kind === "insumo" ? "bg-warning-tint text-warning-text" : "bg-info-tint text-info-text")}>{service.kind === "insumo" ? "Insumo" : "Servicio"}</span>
                 {!service.active && <span className="rounded-full bg-subtle px-2 py-0.5 text-[11px] font-semibold text-text-2">Inactivo</span>}
@@ -202,6 +216,8 @@ export function SupplierServicesPanel({ supplierId, canManage }: { supplierId: s
                   <Button size="sm" variant="ghost" className="text-danger-text" onClick={() => void remove(service)}>Eliminar</Button>
                 </div>
               )}
+                </div>
+              </details>
             </li>
           ))}
         </ul>
