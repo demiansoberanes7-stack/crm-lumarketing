@@ -155,9 +155,21 @@ export function SettingsTabs(access: SettingsAccess) {
     const strip = link?.parentElement;
     if (link && strip) strip.scrollLeft = link.offsetLeft - (strip.clientWidth - link.clientWidth) / 2;
   }, [current]);
-  if (tabs.length < 2) return null;
+  const index = sections.findIndex((section) => section.tabs === tabs);
+  const before = sections[index - 1]?.tabs.at(-1);
+  const after = index < 0 ? undefined : sections[index + 1]?.tabs[0];
+  // Deslizar en la orilla del apartado pasa al de junto; no se ven ni se leen.
+  const beyond = (
+    <div className="hidden" aria-hidden>
+      {before && <Link href={before.href} data-swipe-beyond="-1" tabIndex={-1}>{before.label}</Link>}
+      {after && <Link href={after.href} data-swipe-beyond="1" tabIndex={-1}>{after.label}</Link>}
+    </div>
+  );
+  if (tabs.length < 2) return beyond;
   return (
-    <nav aria-label="Pantallas de la sección" className="settings-chrome relative -mx-4 mb-4 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6">
+    <>
+    {beyond}
+    <nav data-swipe-tabs aria-label="Pantallas de la sección" className="settings-chrome relative -mx-4 mb-4 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6">
       {tabs.map((tab) => (
         <Link
           key={tab.href}
@@ -174,5 +186,6 @@ export function SettingsTabs(access: SettingsAccess) {
         </Link>
       ))}
     </nav>
+    </>
   );
 }

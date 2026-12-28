@@ -11,6 +11,9 @@ export const LANDING_PAGE_SIZE = 24;
 /** Lo que el CRM necesita para el botón «Compartir inventario». */
 export type InventoryLanding = { enabled: boolean; path: string; /** El público puede mandar propiedades para que se revisen. */ submissions: boolean; /** Número que abre el botón de WhatsApp, con lada de país. Vacío: sin botón. */ whatsapp: string };
 
+/** El enlace propio de quien comparte. */
+export type MyLanding = { code: string; /** Vacío: abre el del negocio. */ whatsapp: string };
+
 /** Deja el número como lo pide WhatsApp: solo dígitos y con país. Diez dígitos son de México; vacío si no es un teléfono. */
 export function landingWhatsapp(value: unknown): string {
   if (typeof value !== "string" || !/^\+?[\d\s().-]+$/.test(value.trim())) return "";

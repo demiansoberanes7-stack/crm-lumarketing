@@ -1,14 +1,13 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 /**
  * Un dato que se lee y se corrige en el mismo sitio.
  *
- * El lápiz cambia ESE renglón por su editor; guardar manda solo ese dato. Así
+ * Tocarlo cambia ESE renglón por su editor; guardar manda solo ese dato. Así
  * la ficha no necesita repetir debajo un formulario con todo lo que ya se lee.
  */
 export function EditableField<T>({
@@ -91,21 +90,18 @@ export function EditableField<T>({
   }
 
   return (
-    <div className={cn("flex items-start gap-2", className)}>
-      <div className="min-w-0 flex-1">
-        {!hideLabel && <p className={cn("text-xs font-medium text-text-2", labelClassName)}>{label}</p>}
-        <div className="break-words text-sm">{display}</div>
-      </div>
+    <div className={cn("relative rounded-lg [&_a]:relative [&_a]:z-10", className)}>
+      {!hideLabel && <p className={cn("text-xs font-medium text-text-2", labelClassName)}>{label}</p>}
+      <div className="break-words text-sm underline decoration-border-strong decoration-dotted underline-offset-4 max-md:min-h-9 max-md:py-1.5">{display}</div>
+      {/* Cubre todo el renglón; un enlace dentro del dato queda encima y sigue funcionando. */}
       <button
         type="button"
         onClick={open}
         disabled={disabled}
         aria-label={editLabel ?? `Editar ${label.toLowerCase()}`}
         title={editLabel ?? `Editar ${label.toLowerCase()}`}
-        className="-my-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-text-2 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-      >
-        <Pencil className="h-4 w-4" strokeWidth={1.8} aria-hidden />
-      </button>
+        className="absolute -inset-x-1.5 -inset-y-0.5 rounded-lg hover:bg-foreground/5 active:bg-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed"
+      />
     </div>
   );
 }

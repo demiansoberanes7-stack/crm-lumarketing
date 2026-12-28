@@ -4,7 +4,7 @@
 .publish { display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; font-weight: 600; border: 1px solid var(--landing-accent); border-radius: 12px; color: #16181d; background: #fff; }
 .publish:hover { background: var(--landing-accent); color: var(--landing-on-accent); }
 .brand { font-size: 22px; font-weight: 700; text-align: center; overflow-wrap: anywhere; }
-.logo { display: block; height: 72px; width: auto; max-width: min(320px, 80vw); object-fit: contain; }
+.logo { display: block; width: min(280px, 68vw); height: auto; max-height: 128px; object-fit: contain; }
 .main { max-width: 1200px; margin: 0 auto; padding: 24px 20px max(48px, env(safe-area-inset-bottom)); }
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 

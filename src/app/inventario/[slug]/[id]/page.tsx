@@ -4,13 +4,16 @@ import { notFound } from "next/navigation";
 import { getEnv } from "@/lib/env";
 import { findLandingItem, resolveLandingBusiness } from "@/server/catalog/inventory-landing";
 import { landingWhatsappUrl } from "@/lib/inventory-landing";
+import { withAdvisor } from "@/lib/landing-metrics";
+import { resolveLandingAdvisor } from "@/server/catalog/landing-metrics";
+import { LandingTracker } from "../landing-tracker";
 import { WhatsappButton } from "../whatsapp-button";
 import { LandingShell } from "../landing-shell";
 import styles from "../inventory.module.css";
 
 export const dynamic = "force-dynamic";
 
-type Props = { params: Promise<{ slug: string; id: string }> };
+type Props = { params: Promise<{ slug: string; id: string }>; searchParams: Promise<{ a?: string | string[] }> };
 
 async function load({ params }: Props) {
   const { slug, id } = await params;
@@ -39,9 +42,12 @@ export default async function InventoryItemPage(props: Props) {
   const data = await load(props);
   if (!data) notFound();
   const { business, item } = data;
+  const advisor = await resolveLandingAdvisor(business.organizationId, (await props.searchParams).a);
+  const code = advisor?.code ?? null;
   return (
-    <LandingShell business={business}>
-      <Link href={business.path} className={styles.back}>← Ver todo el inventario</Link>
+    <LandingShell business={business} code={code}>
+      <LandingTracker slug={(await props.params).slug} advisor={code} product={item.id} />
+      <Link href={withAdvisor(business.path, code)} className={styles.back}>← Ver todo el inventario</Link>
       <article className={styles.detail}>
         {item.photos.length > 0 ? (
           <div className={styles.gallery} tabIndex={item.photos.length > 1 ? 0 : undefined} role="group" aria-label={`Fotos (${item.photos.length})`}>
@@ -58,8 +64,9 @@ export default async function InventoryItemPage(props: Props) {
           <strong className={styles.detailPrice}>{item.price ?? "Precio a consultar"}</strong>
           {item.reserved && <p><b className={styles.reserved}>Reservado</b></p>}
           <WhatsappButton
-            url={landingWhatsappUrl(business.whatsapp, item, new URL(`${business.path}/${encodeURIComponent(item.id)}`, getEnv().APP_BASE_URL).href)}
+            url={landingWhatsappUrl(advisor?.whatsapp || business.whatsapp, item, new URL(withAdvisor(`${business.path}/${encodeURIComponent(item.id)}`, code), getEnv().APP_BASE_URL).href)}
             about={item.title}
+            product={item.id}
           />
           {item.specs.length > 0 && (
             <dl className={styles.specs}>

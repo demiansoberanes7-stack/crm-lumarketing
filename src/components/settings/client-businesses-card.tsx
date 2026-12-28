@@ -34,7 +34,7 @@ type BusinessStats = {
   projects: number;
 };
 
-type Business = {
+export type ClientBusiness = {
   id: string;
   name: string;
   slug: string | null;
@@ -46,10 +46,10 @@ type Business = {
   stats: BusinessStats;
 };
 
-type ClientsResponse = {
+export type ClientsResponse = {
   viewerUserId: string;
   viewerOrganizationId: string;
-  organizations: Business[];
+  organizations: ClientBusiness[];
 };
 
 const PASSWORD_ALPHABET =
@@ -77,7 +77,7 @@ function plural(n: number, one: string, many: string): string {
  * ver. Los demás owners siguen usando «Equipo» para su propio negocio.
  */
 export function ClientBusinessesCard() {
-  const [businesses, setBusinesses] = useState<Business[] | null>(null);
+  const [businesses, setBusinesses] = useState<ClientBusiness[] | null>(null);
   const [viewerUserId, setViewerUserId] = useState<string | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [businessName, setBusinessName] = useState("");
@@ -258,7 +258,7 @@ function BusinessRow({
   active,
   onDeleted,
 }: {
-  business: Business;
+  business: ClientBusiness;
   active: boolean;
   viewerUserId: string | null;
   onDeleted: (notice: string) => void;
@@ -266,6 +266,57 @@ function BusinessRow({
   const [open, setOpen] = useState(false);
   const [entering, setEntering] = useState(false);
   const [enterError, setEnterError] = useState<string | null>(null);
+  return (
+    <div className="rounded-lg border bg-card">
+      <div className="flex items-center gap-2 pr-3">
+      <button
+        type="button"
+        className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-4 py-3 text-left transition-colors hover:bg-muted/50"
+        aria-expanded={open}
+        aria-controls={`business-${business.id}`}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <div className="min-w-0 flex-1">
+          <p className="flex items-center gap-2 truncate text-sm font-medium">
+            {business.name}
+            {business.isPrincipal && <Badge variant="secondary">Principal</Badge>}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {plural(business.members, "cuenta", "cuentas")} ·{" "}
+            {new Date(business.createdAt).toLocaleDateString("es-MX")}
+          </p>
+        </div>
+        {open ? (
+          <ChevronUp className="h-4 w-4 shrink-0 text-muted-foreground" />
+        ) : (
+          <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+        )}
+      </button>
+      {active ? <Badge variant="secondary">Estás aquí</Badge> : (
+        <Button
+          size="sm"
+          className="min-h-11 md:min-h-8"
+          disabled={entering}
+          aria-label={`Entrar a ${business.name}`}
+          onClick={async () => { setEntering(true); setEnterError(await switchBusiness(business.id)); setEntering(false); }}
+        >
+          <LogIn className="h-4 w-4" />{entering ? "Entrando…" : "Entrar"}
+        </Button>
+      )}
+      </div>
+      {enterError && <p role="alert" className="px-4 pb-3 text-sm text-destructive">{enterError}</p>}
+
+      {open && (
+        <div id={`business-${business.id}`} className="space-y-5 border-t px-4 py-4">
+          <BusinessAccounts business={business} viewerUserId={viewerUserId} onDeleted={onDeleted} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Contraseñas de sus cuentas y borrado definitivo. También lo usa el Panel SaaS. */
+export function BusinessAccounts({ business, viewerUserId, onDeleted }: { business: ClientBusiness; viewerUserId: string | null; onDeleted: (notice: string) => void }) {
   const [selectedUserId, setSelectedUserId] = useState(
     business.people.find((p) => p.role === "owner")?.userId ??
       business.people[0]?.userId ??
@@ -356,47 +407,7 @@ function BusinessRow({
       : null;
 
   return (
-    <div className="rounded-lg border bg-card">
-      <div className="flex items-center gap-2 pr-3">
-      <button
-        type="button"
-        className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-4 py-3 text-left transition-colors hover:bg-muted/50"
-        aria-expanded={open}
-        aria-controls={`business-${business.id}`}
-        onClick={() => setOpen((v) => !v)}
-      >
-        <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-2 truncate text-sm font-medium">
-            {business.name}
-            {business.isPrincipal && <Badge variant="secondary">Principal</Badge>}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            {plural(business.members, "cuenta", "cuentas")} ·{" "}
-            {new Date(business.createdAt).toLocaleDateString("es-MX")}
-          </p>
-        </div>
-        {open ? (
-          <ChevronUp className="h-4 w-4 shrink-0 text-muted-foreground" />
-        ) : (
-          <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
-        )}
-      </button>
-      {active ? <Badge variant="secondary">Estás aquí</Badge> : (
-        <Button
-          size="sm"
-          className="min-h-11 md:min-h-8"
-          disabled={entering}
-          aria-label={`Entrar a ${business.name}`}
-          onClick={async () => { setEntering(true); setEnterError(await switchBusiness(business.id)); setEntering(false); }}
-        >
-          <LogIn className="h-4 w-4" />{entering ? "Entrando…" : "Entrar"}
-        </Button>
-      )}
-      </div>
-      {enterError && <p role="alert" className="px-4 pb-3 text-sm text-destructive">{enterError}</p>}
-
-      {open && (
-        <div id={`business-${business.id}`} className="space-y-5 border-t px-4 py-4">
+    <>
           <section className="space-y-3">
             <div className="flex items-center gap-2">
               <KeyRound className="h-4 w-4 text-muted-foreground" />
@@ -450,6 +461,7 @@ function BusinessRow({
                   placeholder="mínimo 8 caracteres"
                 />
                 <Button
+              type="button"
                   variant="outline"
                   onClick={() => setNewPassword(generatePassword())}
                 >
@@ -472,6 +484,7 @@ function BusinessRow({
             )}
 
             <Button
+              type="button"
               disabled={!selectedPerson || newPassword.length < 8 || resetting}
               onClick={() => void resetPassword()}
             >
@@ -524,6 +537,7 @@ function BusinessRow({
                 </div>
                 {deleteError && <p className="text-sm text-destructive">{deleteError}</p>}
                 <Button
+              type="button"
                   variant="destructive"
                   disabled={!deleteReady}
                   onClick={() => void deleteBusiness()}
@@ -534,8 +548,6 @@ function BusinessRow({
               </>
             )}
           </section>
-        </div>
-      )}
-    </div>
+    </>
   );
 }

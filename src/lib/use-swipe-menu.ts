@@ -35,8 +35,8 @@ function occupied(own: Element | null): boolean {
 }
 
 /** En el teléfono, deslizar a la derecha saca el menú y a la izquierda lo guarda. */
-export function useSwipeMenu(open: boolean, setOpen: (open: boolean) => void, menuId: string): void {
-  useSwipeDrawer({ open, setOpen, side: "left", drawer: () => document.getElementById(menuId) });
+export function useSwipeMenu(open: boolean, setOpen: (open: boolean) => void, menuId: string, taken?: (target: Element) => boolean): void {
+  useSwipeDrawer({ open, setOpen, side: "left", drawer: () => document.getElementById(menuId), taken });
 }
 
 /**
@@ -53,6 +53,8 @@ export function useSwipeDrawer(options: {
   /** Desde este ancho el cajón es una columna fija y no se desliza. */
   fixedFrom?: number;
   disabled?: boolean;
+  /** Ahí ese gesto ya hace otra cosa, como volver a la pestaña anterior. */
+  taken?: (target: Element) => boolean;
 }): void {
   const latest = useRef(options);
   latest.current = options;
@@ -77,7 +79,7 @@ export function useSwipeDrawer(options: {
       if (touch.clientX < EDGE_PX || (window.visualViewport?.scale ?? 1) > 1.01) return;
       const { open: isOpen, area } = latest.current;
       if (occupied(node) || target.closest(isOpen ? FIELDS : BUSY)) return;
-      if (!isOpen && ((area && !target.closest(area)) || scrollsSideways(target, document.body, side))) return;
+      if (!isOpen && (latest.current.taken?.(target) || (area && !target.closest(area)) || scrollsSideways(target, document.body, side))) return;
       drag = { x: touch.clientX, y: touch.clientY, at: event.timeStamp, width: node.offsetWidth, on: false };
     };
     const move = (event: TouchEvent) => {

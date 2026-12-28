@@ -77,6 +77,11 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        // Llevan la versión en el nombre: una vez descargados no cambian.
+        source: "/modelos/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
+      {
         source: "/advisor-web-template/assets/:path*",
         headers: [{ key: "Cache-Control", value: "public, max-age=300, s-maxage=600, stale-while-revalidate=60" }],
       },
