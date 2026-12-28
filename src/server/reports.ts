@@ -7,6 +7,7 @@ import { getBusinessSettings } from "@/server/business-settings";
 import { createSmtpTransport } from "@/server/email/mail-host";
 import { getEmailAccountCredentials, listEmailAccounts } from "@/server/email/service";
 import { readOrganizationMetadata, updateOrganizationMetadata } from "@/server/organization-metadata";
+import { isSuspended } from "@/server/saas/access";
 
 const KEY = "scheduledReport";
 const LAST = "scheduledReportLast";
@@ -117,7 +118,7 @@ export async function reportsOnce(now = new Date()): Promise<number> {
   for (const { id } of organizations) {
     try {
       const config = await reportConfig(id);
-      if (!config.active) continue;
+      if (!config.active || await isSuspended(id)) continue;
       const last = (await readOrganizationMetadata(id))?.[LAST];
       const due = reportDue(config, now, (await getBusinessSettings(id)).timezone, typeof last === "string" ? last : null);
       if (!due || !(await claim(id, due.key))) continue;

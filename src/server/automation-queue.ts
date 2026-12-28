@@ -8,6 +8,7 @@ import { findAutomationRule, type AutomationTrigger } from "@/server/automation-
 import { getIntegration } from "@/server/integrations";
 import { DEFAULT_FOLLOW_UP_RULE, triggerAiFollowUp } from "@/server/temporal/activities/follow-up";
 import { SendError } from "@/server/inbox/send";
+import { isSuspended } from "@/server/saas/access";
 import { beat } from "@/server/worker-health";
 
 const POLL_MS = 5_000;
@@ -213,6 +214,11 @@ async function processExecution(execution: Execution): Promise<void> {
   const db = getDb();
   if (!execution.conversationId) {
     await finishExecution(execution.id, "cancelled", "La ejecución no tiene conversación");
+    return;
+  }
+  // Se cancela en vez de esperar: al reactivar, un seguimiento de hace semanas ya no viene al caso.
+  if (await isSuspended(execution.organizationId)) {
+    await finishExecution(execution.id, "cancelled", "El negocio está suspendido");
     return;
   }
   try {
