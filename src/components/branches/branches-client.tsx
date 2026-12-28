@@ -212,7 +212,7 @@ function BranchDialog({
               }}
               onBlur={() => { if (!mapsUrl && isGoogleMapsUrl(form.address)) void applyMapsLink(form.address.trim()); }}
               maxLength={300}
-              placeholder="Escribe la dirección o pega el enlace de Google Maps"
+              placeholder="Dirección o enlace de Google Maps"
             />
             {mapsUrl && (
               <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">

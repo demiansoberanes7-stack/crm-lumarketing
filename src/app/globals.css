@@ -383,17 +383,18 @@
       border-radius: 16px;
     }
     .form-dialog-header {
-      padding: 16px;
+      padding: 12px 16px;
     }
     .form-dialog-tabs {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       overflow: hidden;
     }
     .form-dialog-tab {
-      min-height: 52px;
+      min-height: 46px;
       gap: 7px;
-      padding: 9px 6px;
+      padding: 5px 6px;
       font-size: .8rem;
+      line-height: 1.2;
     }
     .form-dialog-scroll {
       padding: 14px;
@@ -643,6 +644,13 @@
      encima de ellos: como relleno del final, los botones subirían con él. */
   [data-guide-room="end"] {
     padding-bottom: 60vh !important;
+  }
+  /* Lo que mide la barra de avance, para que no tape el primer campo. */
+  [data-guide-top]:not(:has(.sheet-head)) {
+    padding-top: 62px !important;
+  }
+  [data-guide-top] .sheet-head {
+    margin-bottom: 62px !important;
   }
   .sheet[data-guide-room="foot"] .sheet-foot {
     margin-top: 60vh !important;

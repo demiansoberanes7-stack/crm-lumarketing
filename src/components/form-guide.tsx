@@ -22,7 +22,7 @@ const CHOICES = "[data-choice-field]";
 const STOPS = `${TYPED}, input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"], select, ${CHOICES}`;
 const SCOPE = ".sheet-overlay, [data-guided]";
 /** Alto de la barra de guía más un respiro. */
-const TOP = 56;
+const BAR = 56;
 /** Entre un campo y el siguiente el foco pasa un instante por ningún lado. */
 const EXIT_DELAY = 200;
 /** Lo que tarda el teclado del iPhone en terminar de subir, con margen. */
@@ -72,6 +72,17 @@ function labelOf(field: HTMLElement): string {
   );
 }
 
+/**
+ * Dónde empieza lo que se desplaza. La barra va justo ahí: el título, la X y los
+ * pasos del formulario se quedan siempre a la vista. En una página va hasta arriba.
+ */
+function startOf(scope: HTMLElement, scroller: HTMLElement | null): number {
+  if (!scroller || !scope.matches(".sheet-overlay")) return 0;
+  const head = scroller.querySelector(".sheet-head") ?? scroller;
+  const box = head.getBoundingClientRect();
+  return Math.max(0, Math.round(head === scroller ? box.top : box.bottom));
+}
+
 /** El campo junto con su etiqueta, para que las dos queden a la vista. */
 function blockOf(field: HTMLElement): HTMLElement {
   const block = field.closest("label") ?? field.parentElement;
@@ -82,6 +93,7 @@ type Guide = { index: number; total: number; label: string };
 
 export function FormGuide() {
   const [guide, setGuide] = useState<Guide | null>(null);
+  const [barTop, setBarTop] = useState(0);
   const session = useRef<{ scope: HTMLElement; scroller: HTMLElement | null; field: HTMLElement } | null>(null);
   const exitTimer = useRef<number | undefined>(undefined);
   const settleTimer = useRef<number | undefined>(undefined);
@@ -94,24 +106,36 @@ export function FormGuide() {
   const reveal = useCallback((onlyIfHidden = false) => {
     const active = session.current;
     if (!active?.scroller) return;
+    let start = startOf(active.scope, active.scroller);
+    setBarTop(start);
     const view = window.visualViewport;
     const shift = view?.offsetTop ?? 0;
     const typed = active.field.matches(TYPED);
     const foot = active.scope.querySelector(".sheet-foot, .form-dialog-footer")?.getBoundingClientRect().top ?? window.innerHeight;
     const bottom = Math.min(foot, shift + (typed ? (freeHeight.current ?? window.innerHeight / 2) : window.innerHeight)) - 12;
     const block = blockOf(active.field);
-    const head = active.scroller.querySelector<HTMLElement>(".sheet-head");
-    const top = () => Math.max(shift + TOP, (head?.getBoundingClientRect().bottom ?? active.scroller!.getBoundingClientRect().top) + 8);
+    const topOf = () => Math.max(shift, start, active.scroller!.getBoundingClientRect().top - BAR) + BAR;
+    let top = topOf();
     let box = block.getBoundingClientRect();
-    if (onlyIfHidden && box.top >= top() && box.bottom <= bottom) return;
+    if (onlyIfHidden && box.top >= top && box.bottom <= bottom) return;
     // Espacio para subir también el último campo por encima del teclado. En una
     // ventana corta la hace crecer, así que solo se agrega cuando hace falta.
     if (box.bottom > bottom && active.scroller.dataset.guideRoom === undefined) {
       active.scroller.dataset.guideRoom = active.scroller.querySelector(".sheet-foot") ? "foot" : "end";
       box = block.getBoundingClientRect();
+      start = startOf(active.scope, active.scroller);
+      setBarTop(start);
+      top = topOf();
     }
-    const spare = bottom - top() - box.height;
-    glideTo(active.scroller, active.scroller.scrollTop + box.top - top() - Math.max(0, spare / 2));
+    // El primer campo quedaría bajo la barra y ya no hay más arriba a dónde deslizar.
+    if (start > 0 && active.scroller.dataset.guideTop === undefined && active.scroller.scrollTop + box.top < top) {
+      const before = box.top;
+      active.scroller.dataset.guideTop = "";
+      active.scroller.scrollTop += block.getBoundingClientRect().top - before;
+      box = block.getBoundingClientRect();
+    }
+    const spare = bottom - top - box.height;
+    glideTo(active.scroller, active.scroller.scrollTop + box.top - top - Math.max(0, spare / 2));
   }, []);
 
   const exit = useCallback(() => {
@@ -126,6 +150,7 @@ export function FormGuide() {
     if (active.scroller) {
       stopGlide(active.scroller);
       delete active.scroller.dataset.guideRoom;
+      delete active.scroller.dataset.guideTop;
       active.scroller.scrollTop += active.field.getBoundingClientRect().top - before;
     }
     setGuide(null);
@@ -264,7 +289,8 @@ export function FormGuide() {
       // Sin esto, tocar la barra quitaría el foco del campo y cerraría el teclado.
       onPointerDown={(event) => event.preventDefault()}
       onMouseDown={(event) => event.preventDefault()}
-      className="fixed inset-x-0 top-0 z-[100] flex animate-in fade-in slide-in-from-top-2 duration-200 h-12 items-center gap-1 border-b bg-background px-1 md:hidden"
+      style={{ top: barTop }}
+      className="fixed inset-x-0 z-[100] flex animate-in fade-in duration-200 h-12 items-center gap-1 border-b bg-background px-1 md:hidden"
     >
       <button type="button" aria-label="Campo anterior" disabled={guide.index <= 0} onClick={() => go(-1)} className={arrow}>
         <ChevronUp className="h-5 w-5" strokeWidth={1.8} />

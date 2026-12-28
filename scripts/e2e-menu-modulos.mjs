@@ -109,7 +109,7 @@ try {
   const { branch } = await must("/api/branches", "POST", { name: "Centro" });
   await page.route("**/api/catalog/location-from-map-url", (route) => route.fulfill({ json: { location: { query: "Av. Revolución 100, Tijuana", latitude: "32.5", longitude: "-117", canonicalUrl: "https://maps.app.goo.gl/AbC" } } }));
   await page.goto("/branches");
-  const address = page.getByPlaceholder("Escribe la dirección o pega el enlace de Google Maps");
+  const address = page.getByPlaceholder("Dirección o enlace de Google Maps");
   const edit = page.getByRole("button", { name: "Editar" }).first();
   await tapUntil(page.getByRole("button", { name: "Abrir Centro" }), edit);
   await tapUntil(edit, address);

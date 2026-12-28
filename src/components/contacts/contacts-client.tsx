@@ -238,20 +238,22 @@ export function ContactsClient({ role, estado, health = false }: { role: string;
       <PageHeader
         module={copy.module}
         title={copy.title}
+        phoneRow
         actions={
           <>
-            {health && <Link href="/contacts/salud" className="inline-flex min-h-9 items-center rounded-lg border border-border-strong px-3 text-sm font-semibold hover:border-foreground max-md:min-h-11">Salud de clientes</Link>}
-            <AddButton onClick={() => setCreando(true)}>Agregar {copy.singular}</AddButton>
+            {health && <Link href="/contacts/salud" className="inline-flex min-h-9 items-center rounded-lg border border-border-strong px-3 text-sm font-semibold hover:border-foreground max-md:hidden">Salud de clientes</Link>}
+            <AddButton data-add-short className="max-md:order-last max-md:h-11 max-md:text-sm" onClick={() => setCreando(true)}>Agregar {copy.singular}</AddButton>
             {isAdmin && (
               <>
-                <Button size="sm" variant="outline" title="Importar" onClick={() => setImportando(true)}>
+                <Button size="sm" variant="outline" title="Importar" className="max-md:h-11 max-md:w-10 max-md:px-0" onClick={() => setImportando(true)}>
                   <Upload className="h-4 w-4" strokeWidth={1.8} />
-                  <span className="max-sm:sr-only">Importar</span>
+                  <span className="max-md:sr-only">Importar</span>
                 </Button>
                 <Button
                   size="sm"
                   variant="outline"
                   title="Exportar"
+                  className="max-md:h-11 max-md:w-10 max-md:px-0"
                   onClick={() => {
                     const params = new URLSearchParams();
                     if (query.trim()) params.set("q", query.trim());
@@ -260,7 +262,7 @@ export function ContactsClient({ role, estado, health = false }: { role: string;
                   }}
                 >
                   <Download className="h-4 w-4" strokeWidth={1.8} />
-                  <span className="max-sm:sr-only">Exportar</span>
+                  <span className="max-md:sr-only">Exportar</span>
                 </Button>
               </>
             )}
@@ -273,6 +275,8 @@ export function ContactsClient({ role, estado, health = false }: { role: string;
           onChange={setQuery}
           placeholder={copy.search}
           resultCount={contacts.length}
+          plain
+          aside={health ? <Link href="/contacts/salud" className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4 md:hidden">Salud de clientes</Link> : null}
         />
       </PageHeader>
 

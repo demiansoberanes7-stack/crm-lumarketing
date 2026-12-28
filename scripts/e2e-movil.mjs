@@ -57,7 +57,7 @@ const visit = async (path) => {
 const options = async (own = page) => {
   const toggle = own.locator("[data-phone-toggle]:visible").first();
   // Con un solo botón no hay «Opciones»: el botón ocupa su lugar.
-  await toggle.or(own.locator("main header [data-add]").first()).first().waitFor();
+  await toggle.or(own.locator("main header [data-add]").locator("visible=true").first()).first().waitFor();
   if (!(await toggle.isVisible())) return;
   // Recién cargada, la pantalla puede ignorar el primer toque: se repite hasta que abre.
   for (let tries = 0; tries < 20 && (await toggle.getAttribute("aria-expanded")) === "false"; tries++) {
@@ -105,7 +105,7 @@ await api("/api/bookings", "POST", { kind: "session", startUtc: slots[0].startUt
 console.log("== Pipeline ==");
 await visit("/pipeline");
 await page.locator("[data-pipeline-mobile] li").first().waitFor();
-ok("solo queda el buscador", (await page.locator("main input").count()) === 1 && !(await page.getByRole("group", { name: "Etapas del pipeline" }).isVisible()));
+ok("el buscador y las etapas quedan a la vista", (await page.locator("main input").count()) === 1 && (await page.getByRole("group", { name: "Etapas del pipeline" }).isVisible()));
 const firstCard = await page.locator("[data-pipeline-mobile] li").first().boundingBox();
 ok("la primera oportunidad se ve sin desplazar", firstCard !== null && firstCard.y + 80 < 700, JSON.stringify(firstCard));
 await shot("pipeline");
@@ -295,17 +295,43 @@ await next();
 await checkForm("Registrar pago, paso 2");
 ok("el monto abre el teclado con punto", (await page.locator("#payment-monto").getAttribute("inputmode")) === "decimal");
 const guide = page.locator("[data-form-guide]");
+/** Textos de ayuda que no caben en su campo. */
+const cutPlaceholders = (scope) => page.locator(`${scope} input[placeholder]`).locator("visible=true").evaluateAll((inputs) => inputs.filter((input) => {
+  const style = getComputedStyle(input);
+  const text = document.createElement("span");
+  text.textContent = input.placeholder;
+  Object.assign(text.style, { position: "fixed", whiteSpace: "nowrap", fontFamily: style.fontFamily, fontWeight: style.fontWeight, letterSpacing: style.letterSpacing, fontSize: getComputedStyle(input, "::placeholder").fontSize });
+  document.body.append(text);
+  const width = text.getBoundingClientRect().width;
+  text.remove();
+  return width > input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+}).map((input) => input.placeholder));
+/** Título, X y pasos de la ventana que la barra de avance (u otra cosa) está tapando. */
+const hiddenHead = () => page.evaluate(() => {
+  const parts = document.querySelectorAll(".sheet-overlay :is(.sheet-head, .form-dialog-header) :is(h2, h3, button), .sheet-overlay .form-dialog-tab");
+  return [...parts].filter((part) => {
+    const box = part.getBoundingClientRect();
+    if (!box.width) return false;
+    return [box.top + 3, box.bottom - 3].some((y) => !part.contains(document.elementFromPoint(box.left + box.width / 2, y)));
+  }).map((part) => part.getAttribute("aria-label") || part.textContent.trim());
+});
 /** Recorre el formulario con «siguiente»: cada campo queda entre la barra y el teclado, sin hueco debajo. */
 const walkForm = async (name, first) => {
   await first.tap();
   await guide.waitFor();
   await keyboard(400);
   const bad = [];
+  const cut = await cutPlaceholders("[data-filling]");
+  ok(`${name}: los textos de ayuda caben completos`, cut.length === 0, cut.join(" | "));
   let steps = 0;
   for (; steps < 60; steps++) {
     // El campo se desliza a su lugar junto con el teclado: se mide cuando termina.
     await page.waitForTimeout(380);
+    const head = await hiddenHead();
     const state = await page.evaluate(() => {
+      const bar = document.querySelector("[data-form-guide]").getBoundingClientRect();
+      const sheet = document.querySelector(".sheet-overlay[data-filling]");
+      const head = sheet?.querySelector(".sheet-head")?.getBoundingClientRect().bottom ?? sheet?.querySelector(".form-dialog-scroll")?.getBoundingClientRect().top ?? 0;
       const field = document.activeElement;
       const box = field.getBoundingClientRect();
       const typed = field.matches("textarea, input:not([type=date]):not([type=time])");
@@ -314,17 +340,18 @@ const walkForm = async (name, first) => {
       return {
         covered: !field.contains(covering) && !covering?.closest("label"),
         field: document.querySelector("[data-form-guide] p").innerText.replace("\n", " · "),
-        visible: box.top >= 47 && box.top + Math.min(box.height, 60) <= (typed ? 400 : window.innerHeight),
+        visible: box.top >= bar.bottom - 1 && box.top + Math.min(box.height, 60) <= (typed ? 400 : window.innerHeight),
         fills: scope?.getBoundingClientRect().bottom >= window.innerHeight - 20,
-        still: document.querySelector("[data-form-guide]").getBoundingClientRect().top === 0 && window.scrollY === 0 && window.scrollX === 0,
+        still: Math.abs(bar.top - head) <= 1 && window.scrollY === 0 && window.scrollX === 0,
       };
     });
+    if (head.length) bad.push({ field: state.field, head });
     if (state.covered || !state.visible || !state.fills || !state.still) bad.push(state);
     const next = page.getByRole("button", { name: "Campo siguiente" });
     if (await next.isDisabled()) break;
     await next.tap();
   }
-  ok(`${name}: se llena campo por campo (${steps + 1}) sin hueco ni saltos`, bad.length === 0 && steps > 0 && steps < 60, JSON.stringify(bad.slice(0, 3)));
+  ok(`${name}: se llena campo por campo (${steps + 1}) sin hueco ni saltos, con el título y los pasos a la vista`, bad.length === 0 && steps > 0 && steps < 60, JSON.stringify(bad.slice(0, 3)));
   await page.getByRole("button", { name: "Listo" }).tap();
   await guide.waitFor({ state: "detached" });
   await keyboard(null);
@@ -347,8 +374,8 @@ await page.getByRole("button", { name: "Listo" }).tap();
 await keyboard(null);
 ok("al terminar vuelven el título y Guardar", await page.locator(".sheet-foot").getByRole("button", { name: "Guardar" }).isVisible() && await page.locator(".sheet-head").isVisible());
 await walkForm("Registrar pago", page.locator("#payment-monto"));
-await page.getByRole("button", { name: "Transferencia" }).tap();
-ok("el método de pago se elige de un toque", (await page.getByRole("button", { name: "Transferencia" }).getAttribute("aria-pressed")) === "true");
+await page.locator(".sheet-overlay").getByRole("button", { name: "Transferencia" }).tap();
+ok("el método de pago se elige de un toque", (await page.locator(".sheet-overlay").getByRole("button", { name: "Transferencia" }).getAttribute("aria-pressed")) === "true");
 await page.locator("#payment-monto").fill("1250.50");
 await page.getByRole("button", { name: "Listo" }).tap();
 const [payment] = await Promise.all([
@@ -412,6 +439,17 @@ await visit("/catalog");
 await options();
 await page.getByRole("button", { name: /^agregar propiedad/i }).first().click();
 await walkForm("Agregar propiedad", page.locator(".sheet-overlay input").locator("visible=true").first());
+await visit("/catalog");
+const download = page.getByRole("button", { name: /elegir archivo/ }).first();
+if (await download.waitFor({ timeout: 5000 }).then(() => true, () => false)) {
+  await download.click();
+  const cutItems = await page.getByRole("menuitem").evaluateAll((items) => items.filter((item) => {
+    const box = item.getBoundingClientRect();
+    return [box.left + 4, box.right - 4].some((x) => !item.contains(document.elementFromPoint(x, box.top + box.height / 2)));
+  }).map((item) => item.textContent));
+  ok("el menú de descarga del inventario se ve completo", cutItems.length === 0, cutItems.join(" | "));
+  await shot("inventario-descarga");
+} else console.log("  · Sin propiedades para abrir el menú de descarga");
 await visit("/settings/agent");
 await walkForm("Agente IA", page.locator("[data-guided] :is(input[type=text], input:not([type]), textarea)").locator("visible=true").first());
 await visit("/settings/business");
@@ -419,19 +457,39 @@ await walkForm("Configuración del negocio", page.locator("[data-guided] input")
 
 console.log("== Solo el buscador a la vista ==");
 await api(`/api/contacts`, "POST", { name: `Cliente móvil ${run}`, phone: `5266${String(Date.now()).slice(-8)}` }).catch(() => null);
-const LONE = new Set(["/hojas", "/ofertas", "/expedientes", "/modulo-insumos", "/volantes", "/branches"]);
+// Pedido del dueño: aquí no hay «Opciones» y sus botones quedan siempre a la vista.
+const PLAIN = {
+  "/pipeline": ['[aria-label="Más opciones del pipeline"]', ':text("oportunidad")', ':text("resultado")', '[aria-label="Etapas del pipeline"]'],
+  "/contacts": ['[title="Importar"]', '[title="Exportar"]', ':text("resultado")'],
+  "/suppliers": ["[data-category-filter]", 'label:has-text("Mostrar archivados")', ':text("resultado")'],
+  "/prospectos": ['[title="Importar"]', '[title="Exportar"]', ':text("resultado")'],
+};
+const LONE = new Set(["/hojas", "/tareas", "/ofertas", "/expedientes", "/modulo-insumos", "/volantes", "/branches"]);
 for (const [path, search] of [
   ["/catalog", true], ["/contacts", true], ["/prospectos", true], ["/projects", true], ["/tareas", true], ["/quotes", true], ["/ofertas", true],
   ["/suppliers", true], ["/expedientes", true], ["/bookings", true], ["/pipeline", true], ["/inbox", true], ["/modulo-insumos", true],
   ["/volantes", false], ["/hojas", false], ["/dashboard", false], ["/balance", true], ["/branches", false], ["/broadcasts", true],
 ]) {
   await visit(path);
+  let cut = await cutPlaceholders("main");
+  // El texto corto llega cuando la pantalla ya sabe que es un teléfono.
+  for (let i = 0; cut.length && i < 10; i++) { await page.waitForTimeout(300); cut = await cutPlaceholders("main"); }
+  ok(`${path}: el texto del buscador cabe completo`, cut.length === 0, cut.join(" | "));
   const toggle = page.locator("main [data-phone-toggle]:visible");
   if (LONE.has(path)) {
     const button = page.locator("main header button").first();
     await button.waitFor();
     const box = await button.boundingBox();
     ok(`${path}: su único botón está arriba, sin «Opciones»`, !(await toggle.first().isVisible()) && box.y < 130 && box.x > 100 && box.x + box.width <= 390 && box.height >= 40, JSON.stringify(box));
+    await shot(`limpio${path.replaceAll("/", "-")}`);
+    continue;
+  }
+  if (PLAIN[path]) {
+    const parts = PLAIN[path].map((selector) => page.locator(`main ${selector}`).locator("visible=true").first());
+    const shown = await Promise.all(parts.map((part) => part.waitFor({ timeout: 8000 }).then(() => true, () => false)));
+    const row = await page.locator("main header [data-add]").locator("visible=true").first().boundingBox();
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    ok(`${path}: todo a la vista y sin «Opciones»`, shown.every(Boolean) && (await toggle.count()) === 0 && row.x + row.width <= 390 && !wide, JSON.stringify({ shown, row }));
     await shot(`limpio${path.replaceAll("/", "-")}`);
     continue;
   }

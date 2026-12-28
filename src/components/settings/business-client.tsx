@@ -233,9 +233,10 @@ export function BusinessSettingsClient() {
             wrapperClassName="max-w-md"
             value={settings.legalRepresentativeName}
             onChange={(e) => update("legalRepresentativeName", e.target.value)}
-            placeholder="Nombre completo; si no se captura, el contrato lo marcará pendiente"
+            placeholder="Nombre completo"
             className="max-w-md"
           />
+          <p className="text-xs text-muted-foreground">Si no lo escribes, el contrato lo marcará como pendiente.</p>
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
@@ -339,7 +340,7 @@ export function BusinessSettingsClient() {
             limit={PDF_TEXT_LIMITS.companyAddress}
             value={settings.address}
             onChange={(e) => update("address", e.target.value)}
-            placeholder="Calle #123, Col. Centro, Ciudad, Estado, CP 00000"
+            placeholder="Calle, número, colonia y ciudad"
           />
         </div>
 
