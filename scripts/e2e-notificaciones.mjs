@@ -313,6 +313,8 @@ try {
       const touch = await phonePage.context().newCDPSession(phonePage);
       await touch.send("Emulation.setTouchEmulationEnabled", { enabled: true });
       const list = panel(phonePage).locator("[data-swipe-row]");
+      // El panel se abre antes de que lleguen los avisos: contar ya daría cero.
+      await list.first().waitFor();
       const before = await list.count();
       const swipe = async (dx, dy = 0) => {
         const row = await list.first().boundingBox();

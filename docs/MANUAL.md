@@ -110,8 +110,10 @@ suspende o reactiva.
 
 - Aquí no se cobra: los pagos se anotan a mano. Se puede anular el último.
 - Nada se suspende solo. Al vencer, el negocio sale en «Por atender» y llega un aviso.
-- Suspender cierra la entrada al equipo del negocio y detiene su IA y sus envíos masivos. No
-  borra nada: los mensajes que lleguen se guardan. Anotar un pago también lo reactiva.
+- Suspender cierra la entrada al equipo del negocio y detiene su IA, sus envíos masivos, sus
+  seguimientos, sus flujos automáticos y su reporte por correo. No borra nada: los mensajes que
+  lleguen se guardan. Los envíos masivos siguen donde iban al reactivar; los seguimientos que
+  tocaban durante la suspensión se cancelan. Anotar un pago también lo reactiva.
 - Llegar a un límite frena las altas nuevas del equipo; lo que ya existe sigue igual y los
   prospectos que escriben desde la web o por chat siempre entran.
 - El propietario del negocio ve su plan, su uso y sus pagos en Ajustes → Mi negocio → Mi plan.

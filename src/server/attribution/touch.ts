@@ -310,6 +310,34 @@ export async function recordReferralTouch(input: {
   }
 }
 
+/** Llenó un formulario de una campaña de Meta: el canal y la campaña quedan en los reportes. */
+export async function recordFormTouch(input: {
+  organizationId: string;
+  contactId: string;
+  source: string;
+  campaignName: string | null;
+  occurredAt: Date;
+}): Promise<void> {
+  try {
+    const db = getDb();
+    const metaAds = await resolveChannelByKey(db, input.organizationId, "meta_ads");
+    if (metaAds) await claimContactChannel(db, input.organizationId, input.contactId, metaAds);
+    await insertTouch(db, {
+      organizationId: input.organizationId,
+      contactId: input.contactId,
+      touchType: "last",
+      attributionKind: "anuncio",
+      channelId: metaAds,
+      source: input.source,
+      medium: "formulario",
+      campaignName: input.campaignName,
+      occurredAt: input.occurredAt,
+    });
+  } catch (err) {
+    console.error("[attribution] No se pudo registrar el toque del formulario:", err);
+  }
+}
+
 /** Último toque cuando el dueño da de alta un contacto con fuente/medio. */
 export async function recordDeclaredTouch(input: {
   organizationId: string;

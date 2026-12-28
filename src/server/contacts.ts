@@ -8,6 +8,7 @@ import { isMediumValue, isSocialNetwork, normalizeMedium } from "@/lib/contact-m
 import { normalizeContactPhone } from "@/lib/contact-creation-validation";
 import { normalizeMx } from "@/lib/meta/client";
 import { createLeadForContact } from "@/server/inbox/lead-activity";
+import { queueFormLeadEvents } from "@/server/meta-leads/events";
 import { recordEvent } from "@/server/notifications/events";
 import { publishWebhook } from "@/server/webhooks/dispatcher";
 import { upsertFicha } from "@/server/bot/ficha";
@@ -599,6 +600,9 @@ export async function updateContact(
     }
   }
   if (assignmentChanged) notifyAssignment(input);
+  if (input.isCustomer && !current.customerSince) {
+    await queueFormLeadEvents(input.organizationId, input.contactId, "cliente");
+  }
   const contact = await getContactById(input.organizationId, input.contactId);
   if (!contact) {
     return { ok: false, code: "not_found", message: "Contacto no encontrado" };
