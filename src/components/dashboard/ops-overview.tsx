@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { DataFields } from "@/components/ui/data-fields";
 import Link from "next/link";
 import {
   ArrowUpRight,
@@ -198,7 +199,7 @@ export function OpsOverview({
           wide
           label="Ingresos registrados"
           value={dashboardCurrencyValue(kpis.grossIncome, currency, usdMxnRate)}
-          hint={!wholeTeam ? "pagos de sus clientes en el período" : `Egresos ${dashboardCurrencyValue(kpis.grossExpenses, currency, usdMxnRate)} · Neto ${dashboardCurrencyValue(kpis.netIncome, currency, usdMxnRate)}`}
+          hint={!wholeTeam ? "pagos de sus clientes en el período" : <DataFields items={[{ label: "Egresos", value: dashboardCurrencyValue(kpis.grossExpenses, currency, usdMxnRate) }, { label: "Neto", value: dashboardCurrencyValue(kpis.netIncome, currency, usdMxnRate) }]} />}
           detail={`${kpis.incomeCount} ${kpis.incomeCount === 1 ? "ingreso registrado" : "ingresos registrados"}`}
         />
       </div>
@@ -266,9 +267,13 @@ export function OpsOverview({
                         <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", statusClass)}>{status}</span>
                       </span>
                       <span className="mt-1 flex flex-wrap items-center gap-1.5 text-[12px] font-medium text-text-2"><span>{date} · {time}</span><span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", activityTypeClass)}>{activityType}</span></span>
-                      <span className="mt-0.5 block text-[12.5px] text-text-2">
-                        {[appointment.contactName, appointment.assigneeName ? `Responsable: ${appointment.assigneeName}` : null, appointment.location].filter(Boolean).join(" · ") || "Sin contacto, responsable o ubicación adicional"}
-                      </span>
+                      {appointment.contactName || appointment.assigneeName || appointment.location ? (
+                        <DataFields layout="lines" className="mt-1" items={[
+                          appointment.contactName && { label: "Contacto", value: appointment.contactName },
+                          appointment.assigneeName && { label: "Responsable", value: appointment.assigneeName },
+                          appointment.location && { label: "Lugar", value: appointment.location },
+                        ]} />
+                      ) : <span className="mt-0.5 block text-[12.5px] text-text-2">Sin contacto, responsable o ubicación adicional</span>}
                       {appointment.notes && <span className="mt-1 block whitespace-pre-wrap break-words text-[11px] text-text-3">{appointment.notes}</span>}
                     </span>
                   </li>
@@ -357,11 +362,11 @@ export function OpsOverview({
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[14px] font-semibold">{task.title}</span>
-                    <span className="block truncate text-[12px] text-text-2">
-                      {[task.projectName, task.assigneeName ?? "Sin responsable", task.dueDate ? `Vence ${dateLabel(task.dueDate)}` : "Sin vencimiento"]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </span>
+                    <DataFields layout="lines" className="mt-0.5" items={[
+                      task.projectName && { label: "Proyecto", value: task.projectName },
+                      { label: "Responsable", value: task.assigneeName ?? "Sin responsable" },
+                      { label: "Vence", value: task.dueDate ? dateLabel(task.dueDate) : "Sin vencimiento" },
+                    ]} />
                   </span>
                   <TaskStatusPill status={task.status} priority={task.priority} />
                 </li>

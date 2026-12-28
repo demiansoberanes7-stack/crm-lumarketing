@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { DataFields } from "@/components/ui/data-fields";
 import { Archive, ArchiveRestore, ArrowLeft, CheckCircle2, Circle, FileText, Plus } from "lucide-react";
 import { LimitedInput } from "@/components/ui/limited-field";
 import { PDF_TEXT_LIMITS } from "@/lib/pdf-text-limits";
@@ -157,7 +158,11 @@ export function ProjectDetail({
       <div className="min-w-0">
         <h1 className="break-words text-lg font-bold leading-snug sm:text-xl">{project.name}</h1>
         {project.service && <p className="text-sm">{project.service}</p>}
-        <p className="mt-1 break-words text-xs text-muted-foreground">{report?.contact?.name ? `Contacto: ${report.contact.name}` : report?.supplier ? `Proveedor: ${report.supplier.name}` : "Sin contacto"} · Responsable: {members.find((member) => member.userId === project.assignedUserId)?.name ?? "Sin asignar"} · {dateFmt(project.startDate)} – {dateFmt(project.endDate)}</p>
+        <DataFields layout="lines" className="mt-1.5" items={[
+          report?.supplier && !report.contact?.name ? { label: "Proveedor", value: report.supplier.name } : { label: "Contacto", value: report?.contact?.name ?? "Sin contacto" },
+          { label: "Responsable", value: members.find((member) => member.userId === project.assignedUserId)?.name ?? "Sin asignar" },
+          { label: "Fechas", value: `${dateFmt(project.startDate)} – ${dateFmt(project.endDate)}` },
+        ]} />
         {project.notas && <p className="mt-1 whitespace-pre-line break-words text-xs text-text-2">{project.notas}</p>}
       </div>
       <div className="flex flex-wrap items-center gap-2">

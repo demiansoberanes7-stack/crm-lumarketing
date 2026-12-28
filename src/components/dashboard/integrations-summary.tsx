@@ -1,4 +1,5 @@
 import { CalendarCheck, Mail, MessagesSquare, Search, Send, Star } from "lucide-react";
+import { DataFields } from "@/components/ui/data-fields";
 import { Metric, Panel } from "./overview-ui";
 
 type IntegrationStatus = Record<string, string>;
@@ -55,14 +56,14 @@ export function IntegrationsSummary({
           icon={<Star className="h-4 w-4" />}
           label="Google Business · calificación"
           value={metricValue(status.google_business, googleBusiness.averageRating != null ? `${googleBusiness.averageRating.toFixed(1)} / 5` : "N/D")}
-          hint={status.google_business === "connected" ? `${googleBusiness.reviews} reseñas · ${googleBusiness.newReviews} nuevas · ${googleBusiness.unansweredReviews} sin respuesta` : stateLabel(status.google_business)}
+          hint={status.google_business === "connected" ? <DataFields columns={3} items={[{ label: "Reseñas", value: googleBusiness.reviews }, { label: "Nuevas", value: googleBusiness.newReviews }, { label: "Sin respuesta", value: googleBusiness.unansweredReviews }]} /> : stateLabel(status.google_business)}
           detail={freshness(freshnessByProvider.googleBusinessLastSync)}
         />
         <Metric
           icon={<Mail className="h-4 w-4" />}
           label="Correo · no leídos"
           value={metricValue(status.email, email.unread.toLocaleString("es-MX"))}
-          hint={status.email === "connected" ? `${email.accounts} cuentas · ${email.received} recibidos · ${email.sent} enviados en el período` : stateLabel(status.email)}
+          hint={status.email === "connected" ? <DataFields columns={3} items={[{ label: "Cuentas", value: email.accounts }, { label: "Recibidos", value: email.received }, { label: "Enviados", value: email.sent }]} /> : stateLabel(status.email)}
         />
         <Metric
           icon={<MessagesSquare className="h-4 w-4" />}
@@ -74,7 +75,7 @@ export function IntegrationsSummary({
           icon={<Send className="h-4 w-4" />}
           label="Meta CAPI · conversiones enviadas"
           value={metricValue(status.capi, capi.sent.toLocaleString("es-MX"))}
-          hint={status.capi === "connected" ? `${capi.pending} pendientes · ${capi.failed} fallidas` : stateLabel(status.capi)}
+          hint={status.capi === "connected" ? <DataFields columns={3} items={[{ label: "Pendientes", value: capi.pending }, { label: "Fallidas", value: capi.failed }]} /> : stateLabel(status.capi)}
         />
         <Metric
           icon={<Search className="h-4 w-4" />}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { DataFields } from "@/components/ui/data-fields";
 import Link from "next/link";
 import { Laptop, Smartphone } from "lucide-react";
 import { LoadError } from "@/components/load-error";
@@ -61,7 +62,11 @@ export function SessionsClient() {
                     <Icon className="h-5 w-5 shrink-0 text-text-3" aria-hidden />
                     <div className="min-w-0 flex-1 text-sm">
                       <p className="font-semibold">{session.system} · {session.browser} {session.current && <span className="rounded-full bg-success-tint px-2 py-0.5 text-[11px] text-success-text">Esta sesión</span>} {session.unusual && <span className="rounded-full bg-warning-tint px-2 py-0.5 text-[11px] text-warning-text">Equipo nuevo</span>}</p>
-                      <p className="break-words text-xs text-text-2">Entró {when(session.startedAt)} · vista {when(session.lastSeenAt)}{session.ip && ` · IP ${session.ip}`}</p>
+                      <DataFields layout="lines" className="mt-0.5" items={[
+                        { label: "Entró", value: when(session.startedAt) },
+                        { label: "Vista", value: when(session.lastSeenAt) },
+                        session.ip && { label: "IP", value: session.ip },
+                      ]} />
                     </div>
                     {session.canClose && !session.current && <Button size="sm" variant="outline" className="min-h-11 shrink-0 md:min-h-8" disabled={busy} aria-label={`Cerrar ${session.system} · ${session.browser} de ${name}`} onClick={() => void close({ sessionId: session.id }, `¿Cerrar la sesión de ${name} en ${session.system}?`, "Sesión cerrada.")}>Cerrar</Button>}
                   </li>

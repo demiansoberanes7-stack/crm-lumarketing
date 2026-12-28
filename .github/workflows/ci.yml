@@ -193,6 +193,9 @@ jobs:
       - name: menú, insumos, sucursales y conocimiento
         if: ${{ !cancelled() }}
         run: $RECORRIDO scripts/e2e-menu-modulos.mjs
+      - name: datos con etiqueta y en columnas
+        if: ${{ !cancelled() }}
+        run: $RECORRIDO scripts/e2e-datos-ordenados.mjs
       - name: proveedores, insumos y categorías
         if: ${{ !cancelled() }}
         run: $RECORRIDO scripts/e2e-proveedores.mjs
