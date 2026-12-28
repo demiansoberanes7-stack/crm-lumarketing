@@ -252,6 +252,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: $RECORRIDO scripts/e2e-saas.mjs
 
+      - name: programar un mensaje con la ventana cerrada
+        if: ${{ !cancelled() }}
+        run: $RECORRIDO scripts/e2e-programar-mensaje.mjs
+
       - name: caída del servidor
         if: ${{ !cancelled() }}
         run: node scripts/e2e-caida.mjs
