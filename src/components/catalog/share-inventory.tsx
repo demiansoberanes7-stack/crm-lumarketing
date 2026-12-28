@@ -6,6 +6,7 @@ import { ExternalLink, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { InventoryLanding, MyLanding } from "@/lib/inventory-landing";
+import { useOpenParam } from "@/lib/use-open-param";
 
 /**
  * «Compartir inventario»: enciende la landing pública y da su enlace. Solo
@@ -28,6 +29,9 @@ export function ShareInventory({ landing: initial, mine: initialMine = null, can
     window.addEventListener("keydown", close);
     return () => window.removeEventListener("keydown", close);
   }, [open]);
+
+  const show = () => { setError(""); setCopied(false); setOpen(true); };
+  useOpenParam("compartir", show);
 
   if (!canManage && !landing.enabled) return null;
   const url = open ? new URL(mine?.short ?? landing.short, window.location.origin).href : "";
@@ -73,7 +77,7 @@ export function ShareInventory({ landing: initial, mine: initialMine = null, can
 
   return (
     <>
-      <Button size="sm" variant="outline" onClick={() => { setError(""); setCopied(false); setOpen(true); }}>
+      <Button size="sm" variant="outline" onClick={show}>
         <Share2 className="mr-1.5 h-4 w-4" strokeWidth={1.8} aria-hidden />
         Compartir inventario
       </Button>

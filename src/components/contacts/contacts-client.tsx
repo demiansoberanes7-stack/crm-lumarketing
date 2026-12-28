@@ -50,6 +50,7 @@ import { useSwipeRows } from "@/lib/use-swipe-rows";
 import { ScheduleMessageDialog } from "./schedule-message-dialog";
 import { PageHeader } from "@/components/page-header";
 import { ModuleSearch } from "@/components/module-search";
+import { useOpenParam } from "@/lib/use-open-param";
 import { canManageTeam } from "@/lib/auth/team-roles";
 import { useContactTypeLabels } from "./use-contact-type-labels";
 import { confirmAction, showProblem } from "@/components/ui/confirm";
@@ -118,6 +119,7 @@ export function ContactsClient({ role, estado, health = false }: { role: string;
     const contactId = new URLSearchParams(window.location.search).get("contact");
     if (contactId) setOpenContactId(contactId);
   }, []);
+  useOpenParam("agregar", () => setCreando(true));
 
   const refetch = useCallback(async (append = false) => {
     activeListRequest.current?.abort();

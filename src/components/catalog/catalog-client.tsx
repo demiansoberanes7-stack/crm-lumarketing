@@ -58,6 +58,7 @@ import { InventoryInspector } from "@/components/catalog/inventory-inspector";
 import { patchRecord } from "@/components/ui/inline-field";
 import { DownloadMenu } from "@/components/catalog/download-menu";
 import { FlyerDialog } from "@/components/catalog/flyer-dialog";
+import { useOpenParam } from "@/lib/use-open-param";
 import { ShareInventory } from "@/components/catalog/share-inventory";
 import type { InventoryLanding, MyLanding } from "@/lib/inventory-landing";
 import { PropertySubmissions } from "./property-submissions";
@@ -972,6 +973,8 @@ export function CatalogClient({
     setFormError("");
     setShowNew(true);
   }
+  // El acceso rápido hace lo mismo que el botón de agregar.
+  useOpenParam("agregar", startNew, !compact);
 
   return (
     <div className={`flex h-full flex-col ${compact ? "min-h-[70dvh]" : ""}`}>
