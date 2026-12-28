@@ -153,6 +153,22 @@ try {
   check("registrar pago abre directo el formulario", await page.getByLabel("Meses que paga").isVisible());
   await page.getByRole("button", { name: "Cancelar", exact: true }).tap();
 
+  // ── Los negocios se manejan aquí y no en Equipo y permisos ──
+  await page.goto("/settings/roles");
+  await page.locator('[data-module="roles-y-permisos"]').waitFor();
+  check("Equipo y permisos ya no crea negocios", !(await page.locator('[data-module="roles-y-permisos"]').innerText()).includes("Negocios de la instancia"));
+  await page.goto("/settings/saas");
+  await page.getByRole("button", { name: "Abrir Inmobiliaria Prueba" }).tap();
+  await page.getByRole("button", { name: "Contraseñas y eliminar" }).tap();
+  await page.getByLabel("Nueva contraseña").fill("clave-nueva-77");
+  await page.getByRole("button", { name: "Cambiar contraseña" }).tap();
+  await page.getByText("Contraseña actualizada").waitFor();
+  check("cambia la contraseña de una cuenta y cierra su sesión", (await clara("/api/contacts")).status === 401);
+  check("eliminar exige escribir el nombre", await page.getByRole("button", { name: "Eliminar negocio permanentemente" }).isDisabled());
+  await shot("cuentas");
+  await must(clara("/api/auth/sign-in/email", "POST", { email: `clara-${run}@e2e.test`, password: "clave-nueva-77" }));
+  await claraContext.request.post("/api/auth/sign-in/email", { data: { email: `clara-${run}@e2e.test`, password: "clave-nueva-77" }, headers: { origin: BASE } });
+
   // ── Suspender ──
   await page.reload();
   await page.getByRole("button", { name: "Abrir Inmobiliaria Prueba" }).tap();

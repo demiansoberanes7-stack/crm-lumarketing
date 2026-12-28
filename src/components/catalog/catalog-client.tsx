@@ -57,7 +57,7 @@ import { patchRecord } from "@/components/ui/inline-field";
 import { DownloadMenu } from "@/components/catalog/download-menu";
 import { FlyerDialog } from "@/components/catalog/flyer-dialog";
 import { ShareInventory } from "@/components/catalog/share-inventory";
-import type { InventoryLanding } from "@/lib/inventory-landing";
+import type { InventoryLanding, MyLanding } from "@/lib/inventory-landing";
 import { PropertySubmissions } from "./property-submissions";
 import { LocationPicker, type PropertyLocation } from "@/components/catalog/location-picker";
 
@@ -572,8 +572,10 @@ export function CatalogClient({
   role = "member",
   landing,
   photos = false,
+  mine = null,
 }: {
   photos?: boolean;
+  mine?: MyLanding | null;
   compact?: boolean;
   onClose?: () => void;
   inventoryMode?: InventoryMode;
@@ -1003,7 +1005,7 @@ export function CatalogClient({
                 Limpiar fotos
               </Link>
             )}
-            {!compact && landing && <ShareInventory landing={landing} canManage={isAdmin} properties={showProperties} />}
+            {!compact && landing && <ShareInventory landing={landing} mine={mine} canManage={isAdmin} properties={showProperties} />}
             <Button size="sm" variant="outline" onClick={() => { window.location.href = "/api/catalog/export"; }}>
               <Download className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
               {compact ? "Exportar" : "Ficha resumen"}

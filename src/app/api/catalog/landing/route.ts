@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { parseBody, withAdmin } from "@/lib/api";
 import { landingWhatsapp } from "@/lib/inventory-landing";
+import { myLandingLink } from "@/server/catalog/landing-metrics";
 import { getInventoryLanding, saveInventoryLanding } from "@/server/catalog/inventory-landing";
 
 export const dynamic = "force-dynamic";
@@ -19,5 +20,6 @@ export const PATCH = withAdmin(async (session, req: Request) => {
   const body = await parseBody(req, schema);
   if (!body.ok) return body.response;
   await saveInventoryLanding(session.organizationId, body.data);
-  return Response.json(await getInventoryLanding(session.organizationId));
+  const landing = await getInventoryLanding(session.organizationId);
+  return Response.json({ ...landing, mine: landing.enabled && !session.visiting ? await myLandingLink(session.organizationId, session.userId) : null });
 });

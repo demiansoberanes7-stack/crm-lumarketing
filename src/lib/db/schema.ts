@@ -5274,3 +5274,35 @@ export const saasPayment = pgTable(
   },
   (t) => [uniqueIndex("saas_payment_request_uq").on(t.requestId), index("saas_payment_org_idx").on(t.organizationId, t.createdAt)]
 );
+
+/** Enlace del catálogo web de cada persona del equipo, y el WhatsApp que abre. */
+export const landingAdvisor = pgTable(
+  "landing_advisor",
+  {
+    organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
+    userId: varchar("user_id", { length: 255 }).notNull().references(() => user.id, { onDelete: "cascade" }),
+    /** Va en el enlace en lugar del id de la persona. */
+    code: varchar("code", { length: 16 }).notNull(),
+    whatsapp: varchar("whatsapp", { length: 20 }).notNull().default(""),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.organizationId, t.userId] }), uniqueIndex("landing_advisor_code_uq").on(t.organizationId, t.code)]
+);
+
+/** Visitas del catálogo web sumadas por día. No guarda visitas sueltas ni nada de quien visita. */
+export const landingStat = pgTable(
+  "landing_stat",
+  {
+    organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
+    day: date("day", { mode: "string" }).notNull(),
+    /** Vacío: el enlace general. */
+    advisorId: varchar("advisor_id", { length: 255 }).notNull().default(""),
+    /** Vacío: el listado. */
+    productId: varchar("product_id", { length: 255 }).notNull().default(""),
+    views: integer("views").notNull().default(0),
+    visitors: integer("visitors").notNull().default(0),
+    whatsappClicks: integer("whatsapp_clicks").notNull().default(0),
+    readSeconds: integer("read_seconds").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.organizationId, t.day, t.advisorId, t.productId] })]
+);

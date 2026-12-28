@@ -6,9 +6,9 @@
 | Qué | Cuántas |
 | --- | --- |
 | Pantallas | 98 |
-| Direcciones de API | 365 |
-| Tablas declaradas en `schema.ts` | 179 |
-| Migraciones registradas | 169 (última: `0178_saas`, `when` 1798700000035) |
+| Direcciones de API | 369 |
+| Tablas declaradas en `schema.ts` | 181 |
+| Migraciones registradas | 170 (última: `0179_landing_metrics`, `when` 1798700000036) |
 | Procesos de fondo | 21 |
 | Variables de entorno | 90 |
 
@@ -256,6 +256,7 @@
 | `/api/catalog/images/[imageId]/ficha` | POST | `catalog:access` |
 | `/api/catalog/import` | POST | `catalog:access` |
 | `/api/catalog/landing` | PATCH | Administración |
+| `/api/catalog/landing/mio` | PATCH | Sesión |
 | `/api/catalog/location-from-map-url` | POST | `catalog:access` |
 | `/api/catalog/public/[org]/[slug]` | GET | Propio de la ruta |
 | `/api/catalog/public/[org]/[slug]/lead` | POST | Propio de la ruta |
@@ -349,6 +350,7 @@
 | Dirección | Métodos | Acceso |
 | --- | --- | --- |
 | `/api/dashboard` | GET | Sesión |
+| `/api/dashboard/catalogo` | GET | Sesión |
 | `/api/dashboard/errors` | GET | Administración |
 | `/api/dashboard/ops` | GET | Sesión |
 
@@ -631,7 +633,9 @@
 | Dirección | Métodos | Acceso |
 | --- | --- | --- |
 | `/api/public/deliveries/[token]` | POST | Propio de la ruta |
+| `/api/public/inventario/[slug]/logo` | GET | Propio de la ruta |
 | `/api/public/inventario/[slug]/propiedades` | POST | Propio de la ruta |
+| `/api/public/inventario/[slug]/visita` | POST | Propio de la ruta |
 
 ### /api/quotes
 
@@ -921,6 +925,8 @@
 | `intel_video` | `intelVideo` | Videos coincidentes capturados por ingest (muestra cruda del snapshot). |
 | `invitation` | `invitation` |  |
 | `kb_entry` | `kbEntry` |  |
+| `landing_advisor` | `landingAdvisor` | Enlace del catálogo web de cada persona del equipo, y el WhatsApp que abre. |
+| `landing_stat` | `landingStat` | Visitas del catálogo web sumadas por día. |
 | `landing_theme` | `landingTheme` | Temas de landing versionados por organización (CSS + slots, sin JS propio). |
 | `lead` | `lead` |  |
 | `lead_stage_event` | `leadStageEvent` |  |

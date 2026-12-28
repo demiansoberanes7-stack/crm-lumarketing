@@ -48,7 +48,7 @@ const [norte, sur] = [await business("Norte"), await business("Sur")];
 const visit = await session();
 const web = await visit.context.newPage();
 const errors = [];
-web.on("pageerror", (error) => errors.push(error.message));
+web.on("pageerror", (error) => errors.push(`${web.url()}: ${error.message}`));
 const shot = async (page, name, fullPage = false) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage }); };
 
 const draw = async (color, width, height, label) => Buffer.from(await web.evaluate(([fill, w, h, text]) => {
@@ -91,9 +91,11 @@ await crm.getByRole("button", { name: "Compartir inventario" }).click();
 const dialog = crm.getByRole("dialog", { name: "Compartir inventario" });
 const link = dialog.getByLabel("Enlace del inventario");
 await dialog.getByRole("button", { name: "Activar página" }).click();
-const url = await link.inputValue();
-const landingPath = new URL(url).pathname;
-check("activar da el enlace del negocio", /^\/inventario\/[\w-]+$/.test(landingPath), url);
+const own = await link.inputValue();
+const landingPath = new URL(own).pathname;
+// El enlace general, sin asesor.
+const url = new URL(landingPath, own).href;
+check("activar da el enlace del negocio con la clave de quien lo comparte", /^\/inventario\/[\w-]+$/.test(landingPath) && /^[a-z0-9]{10}$/.test(new URL(own).searchParams.get("a")), own);
 await dialog.getByRole("button", { name: "Apagar página" }).click();
 await dialog.getByRole("button", { name: "Activar página" }).waitFor();
 check("apagada responde 404", (await web.goto(url)).status() === 404);
@@ -102,7 +104,7 @@ await link.waitFor();
 await norte.context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: BASE });
 await dialog.getByRole("button", { name: "Copiar enlace" }).click();
 await dialog.getByRole("button", { name: "Enlace copiado" }).waitFor();
-check("copia el enlace", (await crm.evaluate(() => navigator.clipboard.readText())) === url);
+check("copia el enlace", (await crm.evaluate(() => navigator.clipboard.readText())) === own);
 await shot(crm, "compartir");
 
 // ── Lo que ve una visita sin cuenta ──
@@ -110,6 +112,8 @@ const res = await web.goto(url);
 check("la visita abre la página sin iniciar sesión", res.status() === 200);
 const logo = web.getByRole("img", { name: `Norte ${run}` });
 check("se ve el logo cargado", await logo.evaluate((img) => img.complete && img.naturalWidth > 0));
+const logoFile = await visit.context.request.get(`${BASE}/api/public${landingPath}/logo`, { maxRedirects: 0 });
+check("el logo sale recortado y ligero", logoFile.status() === 200 && logoFile.headers()["content-type"] === "image/webp", logoFile.status());
 check("título propio, sin el nombre del CRM", (await web.title()) === `Norte ${run} | Inventario`, await web.title());
 check("cuenta solo lo disponible", await web.getByText("26 resultados").isVisible());
 check("24 por página", (await web.locator("main li").count()) === 24);
@@ -137,14 +141,14 @@ await shot(web, "ficha-escritorio");
 // ── WhatsApp: sin número no hay botón; con número, cada propiedad lleva el suyo ──
 const whats = web.getByRole("link", { name: /Preguntar por WhatsApp/ });
 check("sin número no hay botón de WhatsApp", (await whats.count()) === 0);
-await dialog.getByLabel("WhatsApp para recibir mensajes").fill("12345");
-await dialog.getByRole("button", { name: "Guardar" }).click();
+await dialog.getByLabel("WhatsApp general").fill("12345");
+await dialog.getByRole("button", { name: "Guardar", exact: true }).click();
 await dialog.getByText("Escribe el número con 10 dígitos").waitFor();
 check("un número incompleto no se guarda", (await web.reload()) && (await whats.count()) === 0);
-await dialog.getByLabel("WhatsApp para recibir mensajes").fill("664 555 0140");
-await dialog.getByRole("button", { name: "Guardar" }).click();
+await dialog.getByLabel("WhatsApp general").fill("664 555 0140");
+await dialog.getByRole("button", { name: "Guardar", exact: true }).click();
 await dialog.getByRole("link", { name: "Probar el número" }).waitFor();
-check("el número queda con lada de país", (await dialog.getByLabel("WhatsApp para recibir mensajes").inputValue()) === "+526645550140");
+check("el número queda con lada de país", (await dialog.getByLabel("WhatsApp general").inputValue()) === "+526645550140");
 await shot(crm, "compartir-whatsapp");
 await web.reload();
 const chat = new URL(await whats.getAttribute("href"));
@@ -179,6 +183,65 @@ const mariaPage = await maria.context.newPage();
 await mariaPage.goto(`${BASE}/catalog`);
 await mariaPage.getByRole("button", { name: "Compartir inventario" }).click();
 check("un asesor sí puede compartir el enlace", await mariaPage.getByRole("button", { name: "Copiar enlace" }).isVisible() && await mariaPage.getByRole("button", { name: "Apagar página" }).count() === 0);
+
+// ── Cada quien con su número y sus métricas ──
+const phoneOf = async (page) => new URL(await page.getByRole("link", { name: /Preguntar por WhatsApp/ }).first().getAttribute("href")).pathname.slice(1);
+const mariaDialog = mariaPage.getByRole("dialog", { name: "Compartir inventario" });
+const mariaUrl = await mariaDialog.getByLabel("Enlace del inventario").inputValue();
+check("la asesora tiene su propio enlace", new URL(mariaUrl).pathname === landingPath && new URL(mariaUrl).searchParams.get("a") !== new URL(own).searchParams.get("a"));
+await web.goto(mariaUrl);
+check("sin número propio, escriben al general", (await phoneOf(web)) === "526645550140", await phoneOf(web));
+await mariaDialog.getByLabel("Tu WhatsApp").fill("664 555 0199");
+await mariaDialog.getByRole("button", { name: "Guardar mío" }).click();
+await mariaDialog.getByRole("button", { name: "Usar el número general" }).waitFor();
+await shot(mariaPage, "compartir-asesora");
+await web.goto(mariaUrl);
+check("su enlace abre su número", (await phoneOf(web)) === "526645550199", await phoneOf(web));
+await web.goto(url);
+check("el enlace general sigue con el del negocio", (await phoneOf(web)) === "526645550140");
+await web.goto(own);
+check("y el del dueño con el del negocio mientras no guarde el suyo", (await phoneOf(web)) === "526645550140");
+await web.goto(`${url}?a=zzzzzzzzzz`);
+check("una clave inventada se ignora", (await phoneOf(web)) === "526645550140" && !(await web.content()).includes("zzzzzzzzzz\""));
+check("nadie cambia el número de otra persona", (await maria.api("/api/catalog/landing/mio", "PATCH", { whatsapp: "6641112222", userId: "otro" })).status === 422);
+check("sin sesión no se guarda un número", (await visit.api("/api/catalog/landing/mio", "PATCH", { whatsapp: "6641112222" })).status === 401);
+
+const visitor = await session({ width: 390, height: 844 });
+await visitor.context.addInitScript(() => { Object.defineProperty(navigator, "userAgent", { get: () => "Mozilla/5.0 (iPhone)" }); });
+await visitor.context.setExtraHTTPHeaders({ "user-agent": "Mozilla/5.0 (iPhone)" });
+const metric = async (who, query = "") => (await who.api(`/api/dashboard/catalogo?period=7d${query}`)).json;
+const mariaId = (await maria.api("/api/dashboard?period=7d")).json.scope.advisorId;
+const base = await metric(norte), baseMaria = await metric(maria);
+const seen = await visitor.context.newPage();
+await seen.goto(`${mariaUrl}&q=camino`);
+await seen.locator("main li").getByRole("link", { name: /Casa en Camino Verde/ }).first().click();
+await seen.getByRole("heading", { level: 1, name: "Casa en Camino Verde" }).waitFor();
+check("al navegar se conserva el enlace de la asesora", new URL(seen.url()).searchParams.get("a") === new URL(mariaUrl).searchParams.get("a"), seen.url());
+for (let i = 0; i < 4; i++) { await seen.mouse.wheel(0, 80); await seen.waitForTimeout(900); }
+await seen.evaluate(() => document.querySelector("a[data-whatsapp]").addEventListener("click", (event) => event.preventDefault()));
+await seen.getByRole("link", { name: /Preguntar por WhatsApp/ }).click();
+await seen.getByRole("link", { name: "← Ver todo el inventario" }).click();
+await seen.locator("main li").first().waitFor();
+let now;
+for (let i = 0; i < 20; i++) { now = await metric(maria); if (now.totals.averageSeconds > 0 && now.totals.visits >= baseMaria.totals.visits + 3) break; await seen.waitForTimeout(500); }
+check("cuenta visitas, ficha abierta, lectura y clic", now.totals.visits === baseMaria.totals.visits + 3 && now.totals.opened === baseMaria.totals.opened + 1 && now.totals.whatsapp === baseMaria.totals.whatsapp + 1 && now.totals.averageSeconds > 0, now.totals);
+check("dice qué propiedad fue", now.products[0]?.name === "Casa en Camino Verde" && now.products[0].whatsapp === 1, now.products);
+const all = await metric(norte), only = await metric(norte, `&asesor=${mariaId}`);
+check("«todos» suma y el filtro por asesora da lo mismo que ve ella", all.totals.visits === base.totals.visits + 3 && JSON.stringify(only.totals) === JSON.stringify(now.totals), [all.totals, only.totals]);
+check("el comparativo trae a la asesora", all.advisors.some((item) => item.name === "Maria" && item.whatsapp === 1), all.advisors);
+check("la asesora no ve lo de los demás", (await maria.api("/api/dashboard/catalogo?period=7d&asesor=otro")).status === 403 && now.advisors.length === 0);
+check("otro negocio no ve nada de esto", (await metric(sur)).totals.visits === 0);
+const ownTeam = await metric(norte);
+await crm.evaluate(async (path) => { await fetch(`/api/public${path}/visita`, { method: "POST", body: JSON.stringify({ kind: "vista" }) }); }, landingPath);
+check("las visitas del propio equipo no cuentan", (await metric(norte)).totals.visits === ownTeam.totals.visits);
+const hit = (body) => visitor.context.request.post(`${BASE}/api/public${landingPath}/visita`, { data: body });
+await hit({ kind: "vista", product: surId }); await hit({ kind: "vista", product: vendidaId }); await hit({ kind: "lectura", product: casaId, seconds: 999999 }); await hit("no es json");
+check("no cuenta lo de otro negocio, lo vendido ni datos raros", JSON.stringify((await metric(norte)).totals) === JSON.stringify(ownTeam.totals));
+await crm.goto(`${BASE}/dashboard`);
+await crm.locator("[data-landing-metrics]").getByText("Propiedades más vistas").waitFor();
+if (process.env.SHOTS) await crm.locator("[data-landing-metrics]").screenshot({ path: `${process.env.SHOTS}/catalogo-dashboard.png` });
+await crm.goto(`${BASE}/catalog`);
+await crm.getByRole("button", { name: "Compartir inventario" }).click();
 
 // ── Celular ──
 const phone = await session({ width: 390, height: 844 });

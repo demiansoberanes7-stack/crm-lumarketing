@@ -101,6 +101,13 @@ montos se escriben con comas y dos decimales. En el celular los botones de guard
 ocultan mientras se escribe; «Listo» los devuelve. El menú sale deslizando a la derecha, una
 notificación se borra deslizándola a la izquierda, y tocar un espacio vacío quita los filtros.
 
+### Catálogo web por asesor
+
+En Inventario → Compartir inventario cada persona tiene su propio enlace. Quien lo abre le escribe
+al WhatsApp que esa persona guardó; si no guardó ninguno, al número general. Las visitas, fichas
+abiertas, tiempo de lectura y clics salen en el Dashboard, en «Catálogo web», con el filtro por
+asesor de siempre. Se guardan sumadas por día, sin datos de quien visita, y no cuentan las del equipo.
+
 ### Panel SaaS
 
 Está en Ajustes → Panel SaaS y solo lo ve quien opera la instancia, con `saas` en

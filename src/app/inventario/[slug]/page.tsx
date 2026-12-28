@@ -4,6 +4,9 @@ import { notFound } from "next/navigation";
 import { getEnv } from "@/lib/env";
 import { listLandingItems, resolveLandingBusiness } from "@/server/catalog/inventory-landing";
 import { landingWhatsappUrl } from "@/lib/inventory-landing";
+import { withAdvisor } from "@/lib/landing-metrics";
+import { resolveLandingAdvisor } from "@/server/catalog/landing-metrics";
+import { LandingTracker } from "./landing-tracker";
 import { WhatsappButton } from "./whatsapp-button";
 import { LandingShell } from "./landing-shell";
 import styles from "./inventory.module.css";
@@ -12,7 +15,7 @@ export const dynamic = "force-dynamic";
 
 type Props = {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ q?: string | string[]; p?: string | string[] }>;
+  searchParams: Promise<{ q?: string | string[]; p?: string | string[]; a?: string | string[] }>;
 };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -34,28 +37,34 @@ export default async function InventoryLandingPage({ params, searchParams }: Pro
   const business = await resolveLandingBusiness(slug);
   if (!business) notFound();
   const query = typeof search.q === "string" ? search.q.trim().slice(0, 120) : "";
+  const advisor = await resolveLandingAdvisor(business.organizationId, search.a);
+  const code = advisor?.code ?? null;
+  const home = withAdvisor(business.path, code);
   const { items, total, page, pages } = await listLandingItems(business, query, search.p);
   const pageHref = (target: number) => {
     const params = new URLSearchParams();
     if (query) params.set("q", query);
     if (target > 1) params.set("p", String(target));
+    if (code) params.set("a", code);
     return params.size ? `${business.path}?${params}` : business.path;
   };
 
-  const itemPath = (id: string) => `${business.path}/${encodeURIComponent(id)}`;
+  const itemPath = (id: string) => withAdvisor(`${business.path}/${encodeURIComponent(id)}`, code);
   const origin = getEnv().APP_BASE_URL;
 
   return (
-    <LandingShell business={business}>
+    <LandingShell business={business} code={code}>
+      <LandingTracker slug={slug} advisor={code} />
       <h1 className={styles.srOnly}>Inventario de {business.name}</h1>
       <form action={business.path} className={styles.search} role="search">
+        {code && <input type="hidden" name="a" value={code} />}
         <input type="search" name="q" defaultValue={query} placeholder="Nombre, ciudad o precio" aria-label="Buscar en el inventario" maxLength={120} />
         <button type="submit">Buscar</button>
       </form>
       {(total > 0 || query) && (
         <p className={styles.count} role="status">
           {total === 1 ? "1 resultado" : `${total} resultados`}
-          {query && <> · <Link href={business.path}>Ver todo</Link></>}
+          {query && <> · <Link href={home}>Ver todo</Link></>}
         </p>
       )}
       {items.length ? (
@@ -80,7 +89,7 @@ export default async function InventoryLandingPage({ params, searchParams }: Pro
                   <p className={styles.meta}>{[item.kind, item.code].filter(Boolean).join(" · ")}</p>
                 </div>
               </Link>
-              <WhatsappButton url={landingWhatsappUrl(business.whatsapp, item, new URL(itemPath(item.id), origin).href)} about={item.title} inCard />
+              <WhatsappButton url={landingWhatsappUrl(advisor?.whatsapp || business.whatsapp, item, new URL(itemPath(item.id), origin).href)} about={item.title} product={item.id} inCard />
             </li>
           ))}
         </ul>
