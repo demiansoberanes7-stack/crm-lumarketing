@@ -3,6 +3,7 @@ import { and, count, desc, eq } from "drizzle-orm";
 import { apiError, parseBody, withPermission } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
+import { isPersonalSend } from "@/lib/scheduled-send";
 import { scoped } from "@/lib/db/tenant";
 import { updateContact } from "@/server/contacts";
 import { BROADCAST_AUDIENCE_LIMIT, resolveBroadcastAudience } from "@/server/broadcasts/audience";
@@ -164,13 +165,19 @@ export const POST = withPermission("broadcasts:access", async (session, req: Req
     );
   }
 
+  const personal = isPersonalSend(filters);
   let recipients;
   try {
     recipients = await resolveBroadcastAudience(
       session.organizationId,
       filters,
       input.channel,
-      { hasTemplate: Boolean(template) }
+      {
+        hasTemplate: Boolean(template),
+        ...(personal
+          ? { personal, at: input.scheduledAt ? new Date(input.scheduledAt) : undefined }
+          : {}),
+      }
     );
   } catch (error) {
     const message = publicMessage(error, "No se pudo calcular el segmento");
@@ -178,6 +185,15 @@ export const POST = withPermission("broadcasts:access", async (session, req: Req
   }
   if (recipients.length === 0) {
     return apiError(422, "broadcast_empty", "El segmento no contiene contactos para guardar");
+  }
+  // Sin chat vinculado no hay a dónde enviar: antes se guardaba como
+  // «programado» y se omitía en silencio.
+  if (personal && recipients.every((recipient) => !recipient.conversationId)) {
+    return apiError(
+      422,
+      "no_conversation",
+      `Este contacto no tiene una conversación de ${capabilitiesFor(input.channel).label} en la Bandeja`
+    );
   }
   if (recipients.length > BROADCAST_AUDIENCE_LIMIT) {
     return apiError(422, "broadcast_limit", "El segmento supera el límite por campaña");

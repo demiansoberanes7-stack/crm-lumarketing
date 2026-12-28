@@ -87,6 +87,23 @@ const download = async (name) => {
   return bytes;
 };
 
+/** Pasa por los tres diseños: el contenido se conserva y cada uno descarga su PDF. */
+const tryLayouts = async (name, parts) => {
+  const seen = new Set();
+  for (const layout of ["portada", "lateral", "clasico"]) {
+    await page.locator(`[data-flyer-layout="${layout}"]`).click();
+    const drawn = await preview().innerHTML();
+    seen.add(drawn);
+    const content = (await preview().textContent()).toUpperCase();
+    check(`${name}: el diseño ${layout} conserva lo escrito`, parts.every((part) => content.includes(part)), content);
+    await shot(`${name}-${layout}`);
+    const bytes = await download(`${name}-${layout}`);
+    check(`${name}: el diseño ${layout} descarga su PDF`, bytes.subarray(0, 5).toString() === "%PDF-");
+    await page.getByText(/PDF descargado/).waitFor();
+  }
+  check(`${name}: los tres diseños son distintos`, seen.size === 3);
+};
+
 // ── Volante de una propiedad ──
 await openProperty();
 let text = await preview().textContent();
@@ -107,7 +124,12 @@ await shot("propiedad-editor");
 const propertyPdf = await download("propiedad");
 check("descarga un PDF", propertyPdf.subarray(0, 5).toString() === "%PDF-");
 await page.getByText(/PDF descargado/).waitFor();
+await tryLayouts("propiedad", ["GRAN OPORTUNIDAD", "$1,700,000.00", "BETO DÍAZ", "COCHERA TECHADA"]);
+await page.locator('[data-flyer-layout="portada"]').click();
+await page.getByRole("button", { name: "Guardar", exact: true }).click();
+await page.getByText("Volante guardado en la propiedad.").waitFor();
 await openProperty();
+check("el diseño elegido queda guardado en la propiedad", await page.locator('[data-flyer-layout="portada"]').getAttribute("aria-pressed") === "true");
 text = await preview().textContent();
 check("al volver a abrir conserva lo guardado en la propiedad", text.includes("GRAN OPORTUNIDAD") && text.includes("Beto Díaz") && await page.locator("#flyer-c1").inputValue() === "#7a1f3d", text);
 must("precio", await owner(`/api/catalog/${casa}`, "PATCH", { price: 160_000_000 }));
@@ -153,6 +175,14 @@ check("el QR va al WhatsApp escrito", await page.getByText("El QR abre el WhatsA
 await shot("libre-editor");
 await download("libre");
 await page.getByText(/Volante guardado/).waitFor();
+await tryLayouts("libre", ["TALLER DE ACUARELA", "$450.00", "3 HORAS", "LUPITA MORA", "CAFÉ INCLUIDO"]);
+await page.getByLabel("Replicar cambios en los 4").uncheck();
+await page.locator('[data-flyer-layout="lateral"]').click();
+await shot("libre-mezcla");
+const layouts = async () => [...new Set(await preview().locator("image").evaluateAll((nodes) => nodes.map((node) => node.getAttribute("width"))))].length;
+check("sin replicar, solo un volante cambia de diseño", await layouts() === 2);
+await page.locator('[data-flyer-layout="clasico"]').click();
+await page.getByLabel("Replicar cambios en los 4").check();
 await page.locator("#flyer-photo").setInputFiles({ name: "cuadrada.jpg", mimeType: "image/jpeg", buffer: await image("#3a6ea5", 1080, 1080) });
 await page.getByText("Foto agregada.").waitFor();
 const box = await preview().locator("image").first().evaluate((node) => ["width", "height"].map((key) => Number(node.getAttribute(key))));
@@ -191,6 +221,8 @@ await mobile.getByRole("button", { name: "Editar" }).first().click();
 await mobile.locator("#flyer-tag").waitFor();
 const fits = () => mobile.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 check("el editor cabe en el celular", await fits());
+await mobile.locator('[data-flyer-layout="lateral"]').tap();
+check("en el celular se elige otro diseño", await mobile.locator('[data-flyer-layout="lateral"]').getAttribute("aria-pressed") === "true");
 await shot("libre-celular-editar", mobile);
 await mobile.getByRole("button", { name: "Vista previa" }).click();
 check("la vista previa cabe en el celular", await preview(mobile).isVisible() && await fits());

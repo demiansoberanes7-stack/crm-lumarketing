@@ -35,6 +35,8 @@ try {
 
   const { today } = await call("/api/bookings");
   const month = today.slice(0, 7);
+  // La segunda cita va en otro día, también cuando la prueba corre un 28.
+  const later = `${month}-${today.endsWith("-28") ? "27" : "28"}`;
   const { contact: ana } = await call("/api/contacts", "POST", { name: "Ana Prueba", phone: "5216641110001", isCustomer: false, email: "ana@ejemplo.test" });
   await call("/api/contacts", "POST", { name: "Leo Cliente", phone: "5216641110002", isCustomer: true });
   const { projectId } = await call("/api/projects", "POST", { name: "Remodelación Vista Mar", contactId: ana.id, endDate: `${month}-28` });
@@ -45,7 +47,7 @@ try {
   await call("/api/modulo-insumos", "POST", { name: "Frasco 200 ml", unit: "pza", unitPriceCents: 1400, minimumQuantity: 40, openingQuantity: 120 });
   await call("/api/contratos", "POST", { title: "Contrato de Eva Cano", template: "corretaje", campos: { COMPRADOR: "Eva Cano", INMUEBLE: "Terreno El Refugio", MONTO: "800,000.00" }, contactId: null });
   await call("/api/expenses", "POST", { descripcion: "Luz de la oficina", categoria: "Servicios", monto: 145000, metodo: "transferencia" });
-  await query(`insert into booking (id, organization_id, contact_id, scheduled_at, title, status, duration_minutes) values ('bk1_${run}', $1, $2, ($3 || ' 18:30:00+00')::timestamptz, 'Visita a Vista Mar', 'agendada', 60), ('bk2_${run}', $1, $2, ($4 || ' 18:00:00+00')::timestamptz, 'Firma de contrato', 'agendada', 60)`, [me.org, ana.id, today, `${month}-28`]);
+  await query(`insert into booking (id, organization_id, contact_id, scheduled_at, title, status, duration_minutes) values ('bk1_${run}', $1, $2, ($3 || ' 18:30:00+00')::timestamptz, 'Visita a Vista Mar', 'agendada', 60), ('bk2_${run}', $1, $2, ($4 || ' 18:00:00+00')::timestamptz, 'Firma de contrato', 'agendada', 60)`, [me.org, ana.id, today, later]);
   await query(`insert into broadcast_campaign (id, organization_id, name, channel, message_text, subject, status) values ('ec_${run}', $1, 'Nuevas casas en Playas', 'email', 'Hola', 'Conócelas', 'draft')`, [me.org]);
 
   const page = await context.newPage();
@@ -132,7 +134,52 @@ try {
   await page.getByRole("button", { name: "Abrir proyecto Remodelación Vista Mar" }).tap();
   await page.getByRole("heading", { name: "Tareas del proyecto" }).waitFor();
   check("el proyecto enseña sus tareas en lista", (await page.locator("[data-task-list]").getByText("Comprar pintura").count()) === 1 && (await fits()));
+  const tops = await page.evaluate(() => ["Agregar tarea", "Etapas del proyecto", "Tareas del proyecto", "Avance del proyecto", "Datos del proyecto"].map((text) =>
+    [...document.querySelectorAll("legend, h2, h3")].find((node) => node.textContent.trim() === text)?.getBoundingClientRect().top ?? null));
+  check("primero agregar tarea, luego etapas, tareas, avance y datos", tops.every((top, i) => top !== null && (i === 0 || top > tops[i - 1])), tops);
+  const newTask = page.locator("#nueva-tarea");
+  check("el título y Guardar se ven sin bajar la pantalla", (await newTask.getByRole("button", { name: "Guardar tarea" }).boundingBox()).y < 844);
   await shot("proyecto");
+  await newTask.getByLabel("Título").fill("Medir la sala");
+  await newTask.getByRole("button", { name: "Guardar tarea" }).tap();
+  await page.locator("[data-task-list]").getByText("Medir la sala").waitFor();
+  check("una tarea se guarda solo con el título", await newTask.getByText("Tarea guardada: Medir la sala").isVisible());
+  await newTask.getByText(/^Más datos/).tap();
+  await newTask.getByLabel("Título").fill("Citar al pintor");
+  await newTask.getByLabel("Inicio").fill(`${month}-20T10:00`);
+  await newTask.getByText(/^Más datos/).tap();
+  await newTask.getByRole("button", { name: "Guardar tarea" }).tap();
+  await newTask.getByRole("alert").waitFor();
+  check("si falta la hora de fin, avisa y abre los datos", await newTask.getByLabel("Fin").isVisible());
+  await page.getByLabel("Nueva etapa").fill("Acabados");
+  await page.getByRole("button", { name: "Agregar etapa" }).tap();
+  await page.getByRole("button", { name: /Acabados/ }).waitFor();
+  check("la etapa nueva se puede elegir en la tarea", (await newTask.getByLabel("Etapa").locator("option", { hasText: "Acabados" }).count()) === 1);
+  const status = page.locator("[data-project-status]");
+  const setStatus = async (id) => { await status.tap(); await page.locator(`[data-register-option=${id}]`).tap(); };
+  const statusIs = (value) => page.locator(`[data-project-status=${value}]`).waitFor();
+  await status.tap();
+  check("la etiqueta de estado abre los cuatro estados", (await page.locator("[data-register-option]").count()) === 4);
+  await page.waitForTimeout(400);
+  await shot("proyecto-estados");
+  await page.locator("[data-register-option=completado]").tap();
+  await page.getByRole("dialog").getByRole("alert").waitFor();
+  check("con etapas pendientes no se termina y dice por qué", /Faltan? \d+/.test(await page.getByRole("dialog").getByRole("alert").innerText()));
+  await page.getByRole("dialog").getByRole("button", { name: "Cerrar" }).tap();
+  await setStatus("en_proceso"); await statusIs("en_proceso");
+  await setStatus("cancelado"); await statusIs("cancelado");
+  check("descartar conserva el proyecto y sus tareas", (await page.locator("[data-task-list]").getByText("Medir la sala").count()) === 1);
+  await setStatus("borrador"); await statusIs("borrador");
+  check("de descartado regresa a borrador", (await status.innerText()).includes("Borrador"));
+  if (SHOTS) await page.setViewportSize({ width: 390, height: 3200 });
+  await shot("proyecto-completo");
+  await page.setViewportSize({ width: 390, height: 844 });
+  const [linked] = await query(`select id from project_task where project_id = $1 and title = 'Medir la sala'`, [projectId]);
+  await page.goto(`/projects?projectId=${projectId}&taskId=${linked.id}`);
+  const row = page.getByRole("listitem", { name: "Tarea: Medir la sala" });
+  await row.getByText("Fecha límite").waitFor();
+  await page.waitForTimeout(500);
+  check("un enlace a una tarea llega hasta ella", await row.evaluate((node) => { const { top } = node.getBoundingClientRect(); return top >= 0 && top < window.innerHeight; }));
 
   await header("/suppliers", /Buscar proveedor/, "Agregar proveedor", false);
   const filterBox = await page.locator("[data-category-filter]").boundingBox();

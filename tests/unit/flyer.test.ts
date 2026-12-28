@@ -5,7 +5,7 @@ import { textWidth } from "@/lib/flyer/helvetica";
 import { FREE_FLYER_DEFAULT, FREE_FLYER_LIMITS, freeFlyerSchema, type FreeFlyer } from "@/lib/flyer/free";
 import { FLYER_H, FLYER_W, freeArt, layoutFlyer, propertyArt, textOn, type FlyerArt } from "@/lib/flyer/layout";
 import {
-  displayPhone, FLYER_LIMITS, flyerDocSchema, priceLabel, qrTarget, resolveFlyer,
+  displayPhone, FLYER_LAYOUTS, FLYER_LIMITS, flyerDocSchema, priceLabel, qrTarget, resolveFlyer,
   type FlyerDoc, type FlyerProduct, type FlyerSetup, type FlyerStyle,
 } from "@/lib/flyer/model";
 import { flyerSheetPdf } from "@/server/documents/flyer-pdf";
@@ -31,12 +31,18 @@ const resolve = (edits = {}, templateId: string | null = null, changes: Partial<
 
 /** Ninguna pieza sale del volante ni invade sus márgenes laterales. */
 function expectInside(art: FlyerArt) {
+  for (const { id } of FLYER_LAYOUTS) expectLayoutInside({ ...art, layout: id });
+}
+
+function expectLayoutInside(art: FlyerArt) {
   const { ops } = layoutFlyer(art);
+  // Los diseños con bloques de color llegan hasta el marco que imprime una impresora común.
+  const margin = art.layout === "clasico" ? 24.9 : 14.3;
   for (const op of ops) {
     const width = op.kind === "text" ? op.width : op.kind === "icon" || op.kind === "qr" ? op.size : op.w;
     const bottom = op.kind === "text" ? op.y : op.y + (op.kind === "icon" || op.kind === "qr" ? op.size : op.h);
-    expect(op.x).toBeGreaterThanOrEqual(24.9);
-    expect(op.x + width).toBeLessThanOrEqual(FLYER_W - 24.9);
+    expect(op.x).toBeGreaterThanOrEqual(margin);
+    expect(op.x + width).toBeLessThanOrEqual(FLYER_W - margin);
     expect(op.y).toBeGreaterThanOrEqual(9);
     expect(bottom).toBeLessThanOrEqual(FLYER_H - 12);
   }
@@ -133,6 +139,39 @@ describe("volante de una propiedad", () => {
     const pdf = await PDFDocument.load(await flyerSheetPdf(Array(4).fill(propertyArt(doc)), new Map([["a", ["/no/existe.jpg"]]]), "ARVEO"));
     expect(pdf.getPageCount()).toBe(1);
     expect(pdf.getPage(0).getSize()).toEqual({ width: 612, height: 792 });
+  });
+});
+
+describe("diseños del volante", () => {
+  const texts = (art: FlyerArt) => layoutFlyer(art).ops.flatMap((op) => op.kind === "text" ? [op.text.toUpperCase()] : []).join(" ");
+
+  it("los tres muestran todo el contenido, las fotos y el QR", () => {
+    const { doc } = resolve({ feat: "Cochera\nAlberca\nVigilancia\nJardín\nÁreas verdes", info: "Zona tranquila. ".repeat(8).trim() });
+    for (const { id } of FLYER_LAYOUTS) {
+      const art = { ...propertyArt(doc), layout: id };
+      const text = texts(art);
+      for (const part of ["ARVEO", "GRATIS", "EN VENTA", "CASA EN VENTA", "TIJUANA", "$1,700,000.00", "INFONAVIT", "90 M²", "RECÁM.", "COCHERA", "ÁREAS VERDES", "ZONA TRANQUILA.", "ANA RUIZ", "664 549 5385", "ANA@E2E.TEST", "ESCRÍBENOS"]) expect(text).toContain(part);
+      const { ops, clipped } = layoutFlyer(art);
+      expect(clipped).toEqual([]);
+      expect(ops.filter((op) => op.kind === "photo")).toHaveLength(3);
+      expect(ops.filter((op) => op.kind === "qr")).toHaveLength(1);
+    }
+  });
+
+  it("mantiene horizontal la foto principal", () => {
+    for (const { id } of FLYER_LAYOUTS) {
+      const op = layoutFlyer(freeArt({ ...FREE_FLYER_DEFAULT, photo: "fph_1", layout: id })).ops.find((item) => item.kind === "photo");
+      expect(op?.kind === "photo" && op.w / op.h).toBeGreaterThan(1.5);
+    }
+  });
+
+  it("lo guardado sin diseño sigue en el clásico y la plantilla puede traer el suyo", () => {
+    expect(propertyArt(resolve().doc).layout).toBe("clasico");
+    expect(freeArt(freeFlyerSchema.parse(FREE_FLYER_DEFAULT)).layout).toBe("clasico");
+    const templates = [{ id: "t", name: "t", isDefault: true, canEdit: true, style: { ...style, layout: "portada" as const } }];
+    expect(propertyArt(resolve({}, null, { templates }).doc).layout).toBe("portada");
+    expect(propertyArt(resolve({ layout: "lateral" }, null, { templates }).doc).layout).toBe("lateral");
+    expect(freeFlyerSchema.safeParse({ ...FREE_FLYER_DEFAULT, layout: "otro" }).success).toBe(false);
   });
 });
 

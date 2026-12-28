@@ -63,6 +63,7 @@ export async function getFlyerSetup(session: SessionContext, origin: string): Pr
   const baseStyle: FlyerStyle = {
     brand: shorten(branding.name || business.companyName, FLYER_LIMITS.brand),
     tag: shorten(design.flyerTagline, FLYER_LIMITS.tag),
+    layout: "clasico",
     c1: design.primaryColor,
     c2: DEFAULT_ACCENT,
     pl: "Precio",

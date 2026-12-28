@@ -1,4 +1,5 @@
 import { whatsappLink } from "@/lib/whatsapp-link";
+import { withAdvisor } from "@/lib/landing-metrics";
 import { CONNECT_ARCHIVED_STATES } from "@/lib/connect/publication-rules";
 import { hasInventoryCode, inventoryCodeFromId } from "@/lib/catalog/code";
 import { toChannelProperty, type ChannelPropertySource } from "@/lib/global-channel/property";
@@ -107,3 +108,32 @@ export function toLandingItem(product: ChannelPropertySource) {
 
 export type LandingItem = ReturnType<typeof toLandingItem>;
 export type LandingPhoto = { url: string; alt: string };
+
+/** Página pública de una propiedad, para el campo «Sitio web» de su ficha. */
+export type PropertyPage = { /** Nulo: hoy no tiene página. */ url: string | null; /** A quién le llegan los mensajes, o por qué no hay enlace. */ note: string };
+
+export function propertyPage(input: {
+  landing: Pick<InventoryLanding, "enabled" | "whatsapp">;
+  origin: string;
+  /** Dirección corta de la ficha. */
+  short: string;
+  product: { id: string; available: boolean; estado: string };
+  /** El enlace de quien recibe los mensajes. Nulo: la propiedad no tiene asesor. */
+  advisor: Pick<MyLanding, "code" | "whatsapp"> | null;
+}): PropertyPage {
+  const { landing, product, advisor } = input;
+  if (!landing.enabled) return { url: null, note: "Se llena solo al activar tu página en «Compartir inventario»." };
+  if (!product.available || LANDING_HIDDEN_STATES.includes(product.estado)) {
+    return { url: null, note: "Sin enlace: esta propiedad no está publicada en tu página." };
+  }
+  const path = withAdvisor(input.short, advisor?.code ?? null);
+  const general = landing.whatsapp ? "los mensajes llegan al WhatsApp general." : "la página no muestra botón de WhatsApp.";
+  return {
+    url: new URL(path, input.origin).href,
+    note: landingWhatsapp(advisor?.whatsapp)
+      ? "Quien lo abra le escribe al WhatsApp del asesor."
+      : advisor
+        ? `El asesor no ha guardado su WhatsApp en «Compartir inventario»: ${general}`
+        : `Sin asesor asignado: ${general}`,
+  };
+}
