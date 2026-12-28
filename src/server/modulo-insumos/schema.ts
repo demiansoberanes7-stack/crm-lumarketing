@@ -55,6 +55,7 @@ export function ensureModuloInsumosSchema(): Promise<void> {
           updated_at timestamp NOT NULL DEFAULT now()
         )
       `);
+      await db.execute(sql`ALTER TABLE modulo_insumos_instructive ADD COLUMN IF NOT EXISTS deleted_at timestamp`);
       await db.execute(sql`
         CREATE INDEX IF NOT EXISTS modulo_insumos_instruction_org_idx
           ON modulo_insumos_instructive (organization_id, active, name)

@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { getEnv } from "@/lib/env";
-import { DEFAULT_REPORT, localNow, originMetrics, periodRange, previousRange, reportConfigSchema, reportDue, reportEmail, type Period, type Range, type Report, type ReportConfig } from "@/lib/reports";
+import { DEFAULT_REPORT, FIGURES, isMoney, type DayRow, type FigureKey, localNow, originMetrics, periodRange, previousRange, reportConfigSchema, reportDue, reportEmail, type Period, type Range, type Report, type ReportConfig } from "@/lib/reports";
 import { getBranding } from "@/server/branding";
 import { getBusinessSettings } from "@/server/business-settings";
 import { createSmtpTransport } from "@/server/email/mail-host";
@@ -22,7 +22,7 @@ export async function saveReportConfig(organizationId: string, config: ReportCon
   return null;
 }
 
-type Totals = Record<"prospects" | "won" | "lost" | "sent" | "accepted" | "accepted_cents" | "income" | "spent" | "bookings", number>;
+type Totals = Record<"prospects" | "won" | "lost" | "sent" | "accepted" | "accepted_cents" | "income" | "spent" | "bookings" | "properties" | "offers" | "views" | "whatsapp" | "chats" | "messages_in" | "messages_out" | "productions" | "pieces", number>;
 
 export async function buildReport(organizationId: string, period: Period, now = new Date()): Promise<Report> {
   const [{ timezone }, { currency }] = await Promise.all([getBusinessSettings(organizationId), getBranding(organizationId)]);
@@ -40,9 +40,30 @@ export async function buildReport(organizationId: string, period: Period, now = 
       (select coalesce(sum(q.total), 0) from quote q where q.organization_id = ${organizationId} and q.status = 'accepted' and q.currency = ${currency} and ${inside("q.updated_at", r)})::float as accepted_cents,
       (select coalesce(sum(p.monto), 0) from payment p where p.organization_id = ${organizationId} and p.supplier_id is null and ${inside("p.fecha", r)})::float as income,
       (select coalesce(sum(x.monto), 0) from expense x where x.organization_id = ${organizationId} and ${inside("x.fecha", r)})::float as spent,
-      (select count(*) from booking b where b.organization_id = ${organizationId} and b.is_test = false and b.kind <> 'block' and b.status = 'realizada' and ${inside("b.scheduled_at", r)})::float as bookings`)) as unknown as Totals[])[0]!;
-  const [current, before, origins, advisors] = await Promise.all([
-    totals(range), totals(previous),
+      (select count(*) from booking b where b.organization_id = ${organizationId} and b.is_test = false and b.kind <> 'block' and b.status = 'realizada' and ${inside("b.scheduled_at", r)})::float as bookings,
+      (select count(*) from catalog_product g where g.organization_id = ${organizationId} and ${inside("g.created_at", r)})::float as properties,
+      (select count(*) from property_offer o where o.organization_id = ${organizationId} and ${inside("o.created_at", r)})::float as offers,
+      (select coalesce(sum(v.views), 0) from landing_stat v where v.organization_id = ${organizationId} and v.day between ${r.from}::date and ${r.to}::date)::float as views,
+      (select coalesce(sum(v.whatsapp_clicks), 0) from landing_stat v where v.organization_id = ${organizationId} and v.day between ${r.from}::date and ${r.to}::date)::float as whatsapp,
+      (select count(*) from conversation c where c.organization_id = ${organizationId} and c.is_test = false and ${inside("c.created_at", r)})::float as chats,
+      (select count(*) from message m join conversation c on c.id = m.conversation_id and c.is_test = false where m.organization_id = ${organizationId} and m.direction = 'in' and ${inside("m.created_at", r)})::float as messages_in,
+      (select count(*) from message m join conversation c on c.id = m.conversation_id and c.is_test = false where m.organization_id = ${organizationId} and m.direction = 'out' and m.status <> 'failed' and ${inside("m.created_at", r)})::float as messages_out,
+      (select count(*) from modulo_insumos_production w where w.organization_id = ${organizationId} and w.archived_at is null and ${inside("w.created_at", r)})::float as productions,
+      (select coalesce(sum(w.pieces), 0) from modulo_insumos_production w where w.organization_id = ${organizationId} and w.archived_at is null and ${inside("w.created_at", r)})::float as pieces`)) as unknown as Totals[])[0]!;
+  const day = (column: string) => sql`(${sql.raw(column)} at time zone 'UTC' at time zone ${timezone})::date`;
+  /** Una suma por día de cada tabla; los días sin nada quedan en cero. */
+  const daily = db.execute(sql`with v as (
+      select ${day("p.fecha")} as day, 'income' as k, p.monto::float as n from payment p where p.organization_id = ${organizationId} and p.supplier_id is null and ${inside("p.fecha", range)}
+      union all select ${day("x.fecha")}, 'spent', x.monto from expense x where x.organization_id = ${organizationId} and ${inside("x.fecha", range)}
+      union all select ${day("e.occurred_at")}, 'prospects', 1 from lead_stage_event e where e.organization_id = ${organizationId} and e.from_stage_id is null and ${inside("e.occurred_at", range)}
+      union all select ${day("q.created_at")}, 'sent', 1 from quote q where q.organization_id = ${organizationId} and q.status <> 'draft' and ${inside("q.created_at", range)}
+      union all select s.day, 'views', s.views from landing_stat s where s.organization_id = ${organizationId} and s.day between ${range.from}::date and ${range.to}::date
+      union all select ${day("m.created_at")}, case when m.direction = 'in' then 'messages_in' else 'messages_out' end, 1 from message m join conversation c on c.id = m.conversation_id and c.is_test = false
+        where m.organization_id = ${organizationId} and m.status <> 'failed' and ${inside("m.created_at", range)}
+      union all select ${day("w.created_at")}, 'pieces', w.pieces from modulo_insumos_production w where w.organization_id = ${organizationId} and w.archived_at is null and ${inside("w.created_at", range)}
+    ) select g::date::text as day, v.k, coalesce(sum(v.n), 0)::float as n from generate_series(${range.from}::date, ${range.to}::date, interval '1 day') g left join v on v.day = g::date group by 1, 2 order by 1`);
+  const [current, before, dailyRows, origins, advisors] = await Promise.all([
+    totals(range), totals(previous), daily,
     // El origen es el primer contacto que quedó registrado; lo cobrado es lo que pagaron en el periodo, sin importar cuándo llegaron.
     db.execute(sql`with first_touch as (
         select distinct on (a.contact_id) a.contact_id, coalesce(nullif(a.campaign_name, ''), nullif(a.utm_campaign, ''), nullif(a.source, '')) as name
@@ -68,15 +89,16 @@ export async function buildReport(organizationId: string, period: Period, now = 
         (select coalesce(sum(p.monto), 0) from payment p join mine on mine.id = p.contact_id and mine.user_id = u.id where p.organization_id = ${organizationId} and ${inside("p.fecha", range)})::float as income
       from member m join "user" u on u.id = m.user_id where m.organization_id = ${organizationId} order by 4 desc, 3 desc, 1`),
   ]);
-  const figure = (key: string, label: string, pick: (t: Totals) => number, money = false) => ({ key, label, value: pick(current), before: pick(before), money });
+  const days = new Map<string, DayRow>();
+  for (const row of dailyRows as unknown as { day: string; k: string | null; n: number }[]) {
+    const entry = days.get(row.day) ?? { day: row.day, income: 0, spent: 0, prospects: 0, sent: 0, views: 0, messages_in: 0, messages_out: 0, pieces: 0 };
+    if (row.k) (entry as unknown as Record<string, number>)[row.k] = row.n;
+    days.set(row.day, entry);
+  }
+  const pick = (totals: Totals, key: FigureKey) => key === "net" ? totals.income - totals.spent : totals[key];
   return {
-    period, range, previous, currency,
-    figures: [
-      figure("income", "Cobrado", (t) => t.income, true), figure("spent", "Gastos", (t) => t.spent, true), figure("net", "Queda", (t) => t.income - t.spent, true),
-      figure("prospects", "Prospectos nuevos", (t) => t.prospects), figure("won", "Ventas ganadas", (t) => t.won), figure("lost", "Prospectos perdidos", (t) => t.lost),
-      figure("sent", "Cotizaciones enviadas", (t) => t.sent), figure("accepted", "Cotizaciones aceptadas", (t) => t.accepted), figure("accepted_cents", "Monto aceptado", (t) => t.accepted_cents, true),
-      figure("bookings", "Citas realizadas", (t) => t.bookings),
-    ],
+    period, range, previous, currency, days: [...days.values()],
+    figures: (Object.keys(FIGURES) as FigureKey[]).map((key) => ({ key, label: FIGURES[key][1], value: pick(current, key), before: pick(before, key), money: isMoney(key) })),
     origins: (origins as unknown as { name: string; prospects: number; clients: number; income: number; spend: number | null }[]).map((row) => {
       const base = { name: row.name, prospects: row.prospects, clients: row.clients, incomeCents: row.income, spendCents: row.spend };
       return { ...base, ...originMetrics(base) };
@@ -90,7 +112,7 @@ export async function sendReport(organizationId: string, config: ReportConfig, p
   const account = config.accountId ? await getEmailAccountCredentials(organizationId, config.accountId) : null;
   if (!account) return { sent: 0, failed: "La cuenta de correo no existe o está apagada." };
   const [report, { name }] = await Promise.all([buildReport(organizationId, period, now), getBranding(organizationId)]);
-  const mail = reportEmail(report, name, new URL(`/dashboard/reporte?periodo=${period}`, getEnv().APP_BASE_URL).toString());
+  const mail = reportEmail(report, name, new URL(`/dashboard/reporte?periodo=${period}`, getEnv().APP_BASE_URL).toString(), config.layout);
   let sent = 0;
   let failed: string | null = null;
   try {

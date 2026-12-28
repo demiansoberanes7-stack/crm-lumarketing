@@ -117,12 +117,13 @@ export function BalanceCard({ expedienteId, title, onChanged }: { expedienteId: 
           <Calculator className="h-4 w-4 text-brand-text" />
           <h3 id="expediente-balance-titulo" className="text-sm font-semibold">Balance de la negociación</h3>
         </div>
-        <Button size="sm" variant="outline" disabled={saving} onClick={() => void send(base, "PATCH", { status: cerrado ? "abierto" : "cerrado" })}>
+        <Button size="sm" variant="outline" disabled={saving} onClick={() => void send(base, "PATCH", cerrado ? { status: "abierto" } : { status: "cerrado", ...(sinGuardar ? { gananciaCents } : {}) })}>
           {cerrado ? <RotateCcw className="mr-2 h-4 w-4" /> : <CheckCircle className="mr-2 h-4 w-4" />}
           {cerrado ? "Reabrir negociación" : "Cerrar negociación"}
         </Button>
       </div>
 
+      <p className="mb-3 text-sm text-text-2">{cerrado ? "La ganancia está registrada como ingreso en Contabilidad. Al reabrir se retira." : "Al cerrar, la ganancia se registra como ingreso en Contabilidad."}</p>
       {error && <p role="alert" className="mb-3 rounded-lg border border-danger-soft bg-danger-tint p-3 text-sm text-danger-text">{error}</p>}
 
       <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); void guardarGanancia(); }}>

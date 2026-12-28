@@ -5,6 +5,7 @@ import { DataFields } from "@/components/ui/data-fields";
 import {
   CalendarClock,
   DollarSign,
+  Minus,
   TrendingDown,
   TrendingUp,
   CheckCircle,
@@ -297,7 +298,9 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
                 {movements.map((item) => (
                   <PhoneRow
                     key={`${item.kind}-${item.id}`}
-                    icon={item.kind === "payment" ? Plus : DollarSign}
+                    icon={item.kind === "payment" ? Plus : Minus}
+                    iconTone={item.kind === "payment" ? "bg-success-text text-background" : "bg-danger-text text-background"}
+                    valueTone={item.kind === "payment" ? "text-success-text" : "text-danger-text"}
                     title={item.title}
                     fields={[{ label: "Fecha", value: formatDate(item.date, timezone) }, ...item.detail.filter((field) => field.value)]}
                     value={`${item.kind === "payment" ? "+" : "−"} ${formatCurrency(item.amount)}`}

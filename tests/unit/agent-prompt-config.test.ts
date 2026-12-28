@@ -29,6 +29,7 @@ function profile(overrides: Partial<AgentProfile> = {}): AgentProfile {
     reactWithEmoji: false,
     activeInNewConversations: true,
     disabledChannels: [],
+    followUps: [],
     businessIndustry: null,
     businessLocation: null,
     businessDescription: null,

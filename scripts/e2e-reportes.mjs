@@ -5,7 +5,7 @@
  * NODE_EXTRA_CA_CERTS con el certificado de MAIL_MOCK_CERT (su llave, en MAIL_MOCK_KEY). Solo contra localhost.
  */
 import { mkdirSync } from "node:fs";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:tls";
 import { createCipheriv, randomBytes } from "node:crypto";
 import postgres from "postgres";
@@ -110,9 +110,11 @@ try {
   check("costo por prospecto y ganancia de la campaña", summer?.prospects === 2 && summer.costPerProspectCents === 5_000_00 && summer.returnPercent === 2900, summer);
   check("sin inversión no se inventa costo", report.origins.filter((item) => item !== summer).every((item) => item.costPerProspectCents === null && item.returnPercent === null), report.origins);
   check("por asesor", report.advisors.find((item) => item.name === "Aldo Asesor")?.incomeCents === 350_000_00, report.advisors);
-  check("un asesor no lo ve", (await advisor.call("/api/reports")).status === 403 && (await advisor.call("/api/reports/csv")).status === 403);
-  const csv = await (await owner.context.request.get(`${BASE}/api/reports/csv?periodo=mes`)).text();
-  check("Excel con acentos y montos en pesos", csv.startsWith("\uFEFF") && csv.includes("Cobrado,350000,100000"), csv.slice(0, 300));
+  check("un asesor no lo ve", (await advisor.call("/api/reports")).status === 403 && (await advisor.call("/api/reports/pdf")).status === 403);
+  const pdf = await owner.context.request.get(`${BASE}/api/reports/pdf?periodo=mes`);
+  const file = await pdf.body();
+  check("se descarga en PDF", pdf.status() === 200 && file.subarray(0, 5).toString() === "%PDF-" && /attachment/.test(pdf.headers()["content-disposition"]), [pdf.status(), pdf.headers()["content-disposition"]]);
+  if (SHOTS) writeFileSync(`${SHOTS}/reporte.pdf`, file);
   const other = await person(`otro-rep-${run}@e2e.test`);
   await other.must("/api/auth/sign-up/email", "POST", { email: other.email, password: PASSWORD, name: "Otro negocio" });
   await other.call("/api/auth/organization", "POST", { name: `Otro reporte ${run}` });
@@ -131,6 +133,24 @@ try {
   check("la pantalla dice cuánto y cuánto cambió", (await page.locator('[data-figure="income"]').innerText()).includes("+250%"), await page.locator('[data-figure="income"]').innerText());
   check("no se sale de la pantalla", await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/reporte.png`, fullPage: false });
+  // ── Qué lleva el reporte: partes, métricas, gráficas y orden ──
+  check("trae la gráfica de dinero", await page.locator('[data-block="finanzas"] [data-chart="days"]').isVisible());
+  await page.getByRole("button", { name: /Qué lleva el reporte/ }).tap();
+  const parts = page.locator("[data-report-parts]");
+  await parts.locator('[data-part="insumos"]').getByLabel("Elaboración", { exact: true }).check();
+  await parts.locator('[data-part="finanzas"]').getByLabel("Gastos", { exact: true }).uncheck();
+  await parts.locator('[data-part="ventas"]').getByLabel("Gráfica").uncheck();
+  await parts.getByRole("button", { name: "Bajar Dinero" }).tap();
+  if (SHOTS) await parts.screenshot({ path: `${SHOTS}/reporte-partes.png` });
+  await parts.getByRole("button", { name: "Guardar reporte" }).tap();
+  await parts.getByText("Guardado. Así saldrá").waitFor();
+  const order = await page.locator("[data-block]").evaluateAll((nodes) => nodes.map((node) => node.dataset.block));
+  check("respeta el orden y lo elegido", order.indexOf("ventas") < order.indexOf("finanzas") && order.includes("insumos") && (await page.locator('[data-figure="spent"]').count()) === 0 && (await page.locator('[data-block="ventas"] [data-chart]').count()) === 0, order);
+  const downloading = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Descargar PDF" }).tap();
+  check("el botón de arriba baja el PDF", (await downloading).suggestedFilename().endsWith(".pdf"));
+  check("y ya no hay Opciones", (await page.getByRole("button", { name: /^Opciones/ }).count()) === 0);
+  if (SHOTS) { writeFileSync(`${SHOTS}/reporte.pdf`, await (await owner.context.request.get(`${BASE}/api/reports/pdf?periodo=mes`)).body()); await page.locator('[data-block="finanzas"]').scrollIntoViewIfNeeded(); await page.screenshot({ path: `${SHOTS}/reporte-graficas.png` }); }
   const form = page.locator("[data-report-schedule]");
   await form.getByLabel("Enviarlo solo").check();
   await form.getByRole("button", { name: "Guardar" }).click();
@@ -146,7 +166,8 @@ try {
   await form.getByText("Guardado.").waitFor({ state: "hidden" });
   await form.locator("[role=status], [role=alert]").waitFor();
   check("dice a cuántos salió", (await page.locator("[data-report-schedule]").innerText()).includes("Enviado a 2 correos."), await page.locator("[data-report-schedule]").innerText());
-  check("sale un correo por persona, con las cifras", inbox.length === 2 && inbox.every((mail) => mail.to.length === 1) && inbox[0].raw.includes("350,000.00"), inbox.map((mail) => [mail.to, mail.raw.slice(0, 200)]));
+  check("sale un correo por persona, con las cifras", inbox.length === 2 && inbox.every((mail) => mail.to.length === 1) && inbox[0].raw.replace(/=\r?\n/g, "").includes("350,000.00") && !inbox[0].raw.includes("<td>Gastos"), inbox.map((mail) => [mail.to, mail.raw.slice(0, 200)]));
+  if (SHOTS) writeFileSync(`${SHOTS}/reporte.eml`, inbox[0].raw);
 } catch (error) {
   check("la prueba terminó", false, String(error?.stack ?? error));
 } finally {

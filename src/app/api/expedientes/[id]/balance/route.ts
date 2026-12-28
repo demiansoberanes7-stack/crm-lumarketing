@@ -26,8 +26,8 @@ export const PATCH = withPermission("finances:access", async (session, req: Requ
   const { id } = await ctx.params;
   const body = await parseBody(req, patchSchema);
   if (!body.ok) return body.response;
-  if (!(await updateExpedienteBalance(session.organizationId, id, body.data))) {
-    return apiError(404, "not_found", "Expediente no encontrado");
-  }
+  const result = await updateExpedienteBalance(session.organizationId, id, body.data, session.userId);
+  if (result === "not_found") return apiError(404, "not_found", "Expediente no encontrado");
+  if (result === "sin_ganancia") return apiError(422, "sin_ganancia", "Escribe cuánto se ganó: al cerrar se registra como ingreso en Contabilidad.");
   return Response.json({ ok: true });
 });
