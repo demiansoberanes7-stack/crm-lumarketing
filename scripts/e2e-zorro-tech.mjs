@@ -279,12 +279,16 @@ try {
 
   await nav("/balance");
   const before = (await json("/api/finances/balance")).balance;
-  await page.getByRole("button", { name: "Agregar gasto", exact: true }).click();
+  await page.getByRole("button", { name: "Registrar", exact: true }).click();
+  await page.locator("[data-register-option=gasto]").click();
   await page.locator("#expense-descripcion").fill(`Gasto ${suffix}`);
+  await page.getByRole("button", { name: "Siguiente", exact: true }).click();
   await page.locator("#expense-monto").fill("25.35");
   await save("/api/expenses");
   await page.getByText(`Gasto ${suffix}`, { exact: true }).waitFor();
-  await page.getByRole("button", { name: "Registrar pago", exact: true }).click();
+  await page.getByRole("button", { name: "Registrar", exact: true }).click();
+  await page.locator("[data-register-option=pago]").click();
+  await page.getByRole("button", { name: "Siguiente", exact: true }).click();
   await page.locator("#payment-monto").fill("100.10");
   await save("/api/charges");
   const after = (await json("/api/finances/balance")).balance;

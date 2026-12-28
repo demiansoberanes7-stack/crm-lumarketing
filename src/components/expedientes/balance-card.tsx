@@ -1,9 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Calculator, CheckCircle, Link2, Plus, RotateCcw, Unlink } from "lucide-react";
+import { Calculator, CheckCircle, Link2, Receipt, RotateCcw, Unlink } from "lucide-react";
+import { AddButton } from "@/components/ui/add-button";
 import { Button } from "@/components/ui/button";
 import { NumberInput } from "@/components/ui/number-input";
+import { RegisterDialog, type RegisterOption } from "@/components/ui/register-options";
 import { NewExpenseDialog } from "@/components/finance/new-expense-dialog";
 import { cn } from "@/lib/utils";
 import { formatMoneyCents, parseMoneyToCents } from "@/lib/money";
@@ -11,6 +13,11 @@ import type { ExpedienteBalance } from "@/lib/expediente-balance";
 
 type Gasto = { id: string; descripcion: string; categoria: string; proveedor: string | null; monto: number; fecha: string };
 type Balance = ExpedienteBalance & { status: string; currency: string; gastos: Gasto[] };
+
+const EXPENSE_OPTIONS: RegisterOption<"nuevo" | "existente">[] = [
+  { id: "nuevo", icon: Receipt, label: "No, es un gasto nuevo", description: "Se captura aquí y también aparece en Contabilidad." },
+  { id: "existente", icon: Link2, label: "Sí, usar uno de Contabilidad", description: "Se suma a este expediente sin volver a escribirlo." },
+];
 
 /** Las fechas de gasto se guardan al mediodía UTC de su día: se leen en UTC para no moverlas. */
 function fechaCorta(value: string): string {
@@ -23,7 +30,7 @@ export function BalanceCard({ expedienteId, title, onChanged }: { expedienteId: 
   const [ganancia, setGanancia] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  const [showExpense, setShowExpense] = useState(false);
+  const [register, setRegister] = useState<"menu" | "nuevo" | null>(null);
   const [libres, setLibres] = useState<Gasto[] | null>(null);
   const [elegido, setElegido] = useState("");
 
@@ -136,12 +143,8 @@ export function BalanceCard({ expedienteId, title, onChanged }: { expedienteId: 
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h4 className="text-sm font-medium">Gastos</h4>
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="outline" onClick={() => (libres ? setLibres(null) : void abrirLibres())} aria-expanded={libres !== null}>
-              <Link2 className="mr-2 h-4 w-4" /> Usar uno de Contabilidad
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => setShowExpense(true)}>
-              <Plus className="mr-2 h-4 w-4" /> Agregar gasto
-            </Button>
+            {libres && <Button size="sm" variant="ghost" onClick={() => setLibres(null)}>Cancelar</Button>}
+            <AddButton variant="outline" onClick={() => setRegister("menu")}>Agregar gasto</AddButton>
           </div>
         </div>
 
@@ -215,11 +218,21 @@ export function BalanceCard({ expedienteId, title, onChanged }: { expedienteId: 
         </div>
       </dl>
 
-      {showExpense && (
+      {register === "menu" && (
+        <RegisterDialog
+          title="Agregar gasto"
+          question="¿Ya lo tienes en Contabilidad?"
+          options={EXPENSE_OPTIONS}
+          onPick={(id) => { if (id === "nuevo") return setRegister("nuevo"); setRegister(null); void abrirLibres(); }}
+          onClose={() => setRegister(null)}
+        />
+      )}
+      {register === "nuevo" && (
         <NewExpenseDialog
           expediente={{ id: expedienteId, title }}
-          onClose={() => setShowExpense(false)}
-          onSaved={() => { setShowExpense(false); void load(); onChanged(); }}
+          onClose={() => setRegister(null)}
+          onBack={() => setRegister("menu")}
+          onSaved={() => { setRegister(null); void load(); onChanged(); }}
         />
       )}
     </section>
