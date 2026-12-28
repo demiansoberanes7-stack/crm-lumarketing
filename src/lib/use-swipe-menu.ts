@@ -7,12 +7,17 @@ const EDGE_PX = 24;
 const START_PX = 10;
 /** Un movimiento rápido abre aunque sea corto (px por ms). */
 const FLICK = 0.4;
-const BUSY = 'input, textarea, select, canvas, [contenteditable="true"], [role="dialog"], [data-swipe-row], [data-no-swipe], .touch-none, .leaflet-container';
+const FIELDS = "input, textarea, select, audio, video";
+const BUSY = 'input, textarea, select, audio, video, canvas, [contenteditable="true"], [role="dialog"], [data-swipe-row], [data-no-swipe], .touch-none, .leaflet-container';
 
-/** ¿Hay algo aquí que todavía se puede desplazar hacia la izquierda? */
-export function scrollsSideways(target: Element | null, stop: Element | null): boolean {
+/** De qué lado de la pantalla sale el cajón. */
+type Side = "left" | "right";
+
+/** ¿Hay algo aquí que ese mismo gesto todavía puede desplazar? */
+export function scrollsSideways(target: Element | null, stop: Element | null, side: Side = "left"): boolean {
   for (let node = target; node && node !== stop; node = node.parentElement) {
-    if (node.scrollLeft > 0 && node.scrollWidth > node.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(node).overflowX)) return true;
+    const room = side === "left" ? node.scrollLeft : node.scrollWidth - node.clientWidth - node.scrollLeft;
+    if (room > 1 && node.scrollWidth > node.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(node).overflowX)) return true;
   }
   return false;
 }
@@ -23,16 +28,40 @@ export function settlesOpen(travel: number, width: number, speed: number, wasOpe
   return wasOpen ? travel > -width * 0.3 : travel > width * 0.3;
 }
 
-/**
- * En el teléfono, deslizar a la derecha saca el menú y a la izquierda lo guarda.
- * El menú sigue al dedo; al soltar, el estado de React termina el movimiento.
- */
+/** Otra ventana encima, o texto seleccionado: el dedo está en otra cosa. */
+function occupied(own: Element | null): boolean {
+  const covered = [...document.querySelectorAll('[role="dialog"][aria-modal="true"]')].some((dialog) => dialog !== own && !dialog.contains(own));
+  return covered || window.getSelection()?.isCollapsed === false;
+}
+
+/** En el teléfono, deslizar a la derecha saca el menú y a la izquierda lo guarda. */
 export function useSwipeMenu(open: boolean, setOpen: (open: boolean) => void, menuId: string): void {
-  const latest = useRef({ open, setOpen });
-  latest.current = { open, setOpen };
+  useSwipeDrawer({ open, setOpen, side: "left", drawer: () => document.getElementById(menuId) });
+}
+
+/**
+ * Cajón que sigue al dedo; al soltar, el estado de React termina el movimiento.
+ * El izquierdo sale deslizando a la derecha y el derecho, a la izquierda.
+ */
+export function useSwipeDrawer(options: {
+  open: boolean;
+  setOpen: (open: boolean) => void;
+  side: Side;
+  drawer: () => HTMLElement | null;
+  /** Dónde debe empezar el gesto que lo abre. Sin esto, en cualquier parte. */
+  area?: string;
+  /** Desde este ancho el cajón es una columna fija y no se desliza. */
+  fixedFrom?: number;
+  disabled?: boolean;
+}): void {
+  const latest = useRef(options);
+  latest.current = options;
+  const { side } = options;
   useEffect(() => {
+    // Con el signo, los dos lados se calculan igual: positivo es abrir.
+    const sign = side === "left" ? 1 : -1;
     let drag: { x: number; y: number; at: number; width: number; on: boolean } | null = null;
-    const menu = () => document.getElementById(menuId);
+    const menu = () => latest.current.drawer();
     const release = () => {
       const node = menu();
       if (node) { node.style.transform = ""; node.style.transition = ""; node.style.visibility = ""; }
@@ -44,16 +73,18 @@ export function useSwipeMenu(open: boolean, setOpen: (open: boolean) => void, me
       const touch = event.touches[0];
       const target = event.target instanceof Element ? event.target : null;
       const node = menu();
-      if (!touch || event.touches.length > 1 || !node || !target || window.matchMedia("(min-width: 1024px)").matches) return;
+      if (!touch || event.touches.length > 1 || !node || !target || latest.current.disabled || window.matchMedia(`(min-width: ${latest.current.fixedFrom ?? 1024}px)`).matches) return;
       if (touch.clientX < EDGE_PX || (window.visualViewport?.scale ?? 1) > 1.01) return;
-      if (!latest.current.open && (target.closest(BUSY) || document.querySelector('[role="dialog"][aria-modal="true"]') || scrollsSideways(target, document.body))) return;
+      const { open: isOpen, area } = latest.current;
+      if (occupied(node) || target.closest(isOpen ? FIELDS : BUSY)) return;
+      if (!isOpen && ((area && !target.closest(area)) || scrollsSideways(target, document.body, side))) return;
       drag = { x: touch.clientX, y: touch.clientY, at: event.timeStamp, width: node.offsetWidth, on: false };
     };
     const move = (event: TouchEvent) => {
       const touch = event.touches[0];
       const node = menu();
       if (!drag || !touch || !node) return;
-      const dx = touch.clientX - drag.x;
+      const dx = (touch.clientX - drag.x) * sign;
       const { open: isOpen } = latest.current;
       if (!drag.on) {
         const dy = Math.abs(touch.clientY - drag.y);
@@ -64,12 +95,12 @@ export function useSwipeMenu(open: boolean, setOpen: (open: boolean) => void, me
         node.style.transition = "none";
         node.style.visibility = "visible";
       }
-      node.style.transform = `translateX(${Math.min(0, Math.max(-drag.width, (isOpen ? 0 : -drag.width) + dx))}px)`;
+      node.style.transform = `translateX(${sign * Math.min(0, Math.max(-drag.width, (isOpen ? 0 : -drag.width) + dx))}px)`;
     };
     const end = (event: TouchEvent) => {
       const touch = event.changedTouches[0];
       if (!drag?.on || !touch) { drag = null; return; }
-      const dx = touch.clientX - drag.x;
+      const dx = (touch.clientX - drag.x) * sign;
       const next = settlesOpen(dx, drag.width, dx / Math.max(1, event.timeStamp - drag.at), latest.current.open);
       release();
       latest.current.setOpen(next);
@@ -85,5 +116,5 @@ export function useSwipeMenu(open: boolean, setOpen: (open: boolean) => void, me
       document.removeEventListener("touchend", end);
       document.removeEventListener("touchcancel", release);
     };
-  }, [menuId]);
+  }, [side]);
 }

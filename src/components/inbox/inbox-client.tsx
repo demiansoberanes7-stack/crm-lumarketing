@@ -11,6 +11,7 @@ import { clientApiFailure } from "@/lib/client-api-failure";
 import { ChannelBadge } from "@/components/channel-badge";
 import { LoadError } from "@/components/load-error";
 import { useEvents } from "@/components/use-events";
+import { useSwipeDrawer } from "@/lib/use-swipe-menu";
 import {
   INBOX_MAX_PAGE,
   INBOX_PAGE_SIZE,
@@ -448,6 +449,18 @@ export function InboxClient({
 
   const selected = conversations?.find((c) => c.id === selectedId) ?? null;
 
+  // Deslizar el chat a la izquierda saca los datos; a la derecha los guarda.
+  const detailsRef = useRef<HTMLElement>(null);
+  useSwipeDrawer({
+    open: panelOpen,
+    setOpen: togglePanel,
+    side: "right",
+    drawer: () => detailsRef.current,
+    area: "[data-chat-open]",
+    fixedFrom: 1280,
+    disabled: !selected,
+  });
+
   /**
    * Hilo visible = lo confirmado + lo que aún viaja. El mensaje real puede
    * llegar por refetch o por SSE antes de que retiremos el provisional, así
@@ -612,6 +625,7 @@ export function InboxClient({
           showEmail={showEmail}
           selectedId={selectedId}
           onSelect={select}
+          onOpenDetails={(id) => { select(id); togglePanel(true); }}
         />
       </section>
 
@@ -735,6 +749,7 @@ export function InboxClient({
       {panelOpen && selected && (
         <button
           aria-label="Cerrar los detalles"
+          data-no-swipe
           tabIndex={-1}
           onClick={() => togglePanel(false)}
           className="fixed inset-0 z-30 bg-overlay xl:hidden"
@@ -742,7 +757,9 @@ export function InboxClient({
       )}
 
       <section
+        ref={detailsRef}
         data-keep-filters
+        data-no-swipe
         className={cn(
           "shrink-0 overflow-hidden border-l transition-[width] duration-200",
           // Debajo de xl no hay ancho para una tercera columna: el panel se
