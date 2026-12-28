@@ -48,6 +48,7 @@ externas: el trabajo en segundo plano (agente, Laboratorio) es in-process.
 | El centro de notificaciones | `src/lib/notifications/` (catálogo de eventos, reglas) · `src/server/notifications/` (registro, motor, entrega) — detrás de la bandera `NOTIFICATIONS` (`flag.ts`) · guía: [specs/025-centro-notificaciones/spec.md](specs/025-centro-notificaciones/spec.md) |
 | Las notas de voz (transcripción) | `src/server/voice/` (cola, descarga, marcas de texto) + `src/server/ai/transcribe.ts` — detrás de la bandera `TRANSCRIPTION` · guía: [docs/notas-de-voz.md](docs/notas-de-voz.md) |
 | La landing pública del inventario | `src/lib/inventory-landing.ts` (qué se publica) · `src/server/catalog/inventory-landing.ts` · `src/app/inventario/` |
+| Agregar una propiedad desde un link | `src/lib/catalog/link-import.ts` (qué se lee de la página; sin adivinar) · `src/server/catalog/link-import.ts` (descarga con límites; no salta bloqueos ni sesiones) |
 | Las hojas de cálculo | `src/lib/spreadsheet/` (cálculo propio, plantillas, Excel) · `src/components/spreadsheets/workbook.ts` (une jspreadsheet CE con el modelo). El evaluador de jspreadsheet ejecuta el texto de las celdas como código: sigue anulado en `next.config.ts` |
 | Lo que se ve y se guarda durante una caída | `public/sw.js` (reglas) · `src/components/device-cache.tsx` (avisos) — bandera `DEVICE_CACHE` · guía: [docs/copia-en-el-dispositivo.md](docs/copia-en-el-dispositivo.md) |
 | UI | `src/components/` + `src/app/(app)/` |

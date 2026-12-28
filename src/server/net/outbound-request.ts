@@ -1,4 +1,4 @@
-import { request as httpRequest } from "node:http";
+import { request as httpRequest, type IncomingHttpHeaders } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { isIP } from "node:net";
 import { PrivateAddressError, privateAddress, publicLookup } from "./address";
@@ -6,7 +6,7 @@ import { PrivateAddressError, privateAddress, publicLookup } from "./address";
 const MAX_BYTES = 25_000_000;
 const MAX_ERROR_BYTES = 16_000;
 
-export type OutboundResponse = { status: number; contentType: string; body: Buffer };
+export type OutboundResponse = { status: number; contentType: string; body: Buffer; headers: IncomingHttpHeaders };
 
 /**
  * Petición a una dirección escrita por un usuario. La IP se comprueba en la
@@ -25,6 +25,8 @@ export async function outboundRequest(
     trusted: boolean;
     timeoutMs: number;
     read: "all" | "error";
+    /** Tope del cuerpo cuando se lee entero. */
+    maxBytes?: number;
   }
 ): Promise<OutboundResponse> {
   const hostname = url.hostname.replace(/^\[|\]$/g, "");
@@ -48,6 +50,7 @@ export async function outboundRequest(
         status,
         contentType: res.headers["content-type"] ?? "",
         body: Buffer.concat(chunks),
+        headers: res.headers,
       });
       if (init.read === "error" && status >= 200 && status < 300) {
         finish();
@@ -57,7 +60,7 @@ export async function outboundRequest(
       res.on("data", (chunk: Buffer) => {
         size += chunk.length;
         chunks.push(chunk);
-        if (init.read === "error" ? size > MAX_ERROR_BYTES : size > MAX_BYTES) {
+        if (init.read === "error" ? size > MAX_ERROR_BYTES : size > (init.maxBytes ?? MAX_BYTES)) {
           if (init.read === "error") finish();
           else reject(new Error("La respuesta es demasiado grande"));
           res.destroy();

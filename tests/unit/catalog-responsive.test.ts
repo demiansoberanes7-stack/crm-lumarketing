@@ -6,9 +6,9 @@ const ROOT = path.resolve(import.meta.dirname, "..", "..");
 const read = (...parts: string[]) => readFileSync(path.join(ROOT, ...parts), "utf8");
 
 describe("responsividad del editor y detalle de propiedades", () => {
-  it("guía por pasos desde el encabezado, sin una fila de pestañas que quite espacio", () => {
+  it("guía por pasos y muestra las secciones en una sola fila", () => {
     const client = read("src", "components", "catalog", "catalog-client.tsx");
-    expect(client).not.toContain("form-dialog-tabs");
+    expect(client).toContain("form-dialog-pills");
     expect(client).toContain("Paso {FORM_STEPS.findIndex");
   });
 
