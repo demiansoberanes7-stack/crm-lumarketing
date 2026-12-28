@@ -797,7 +797,8 @@ function transcriptionState(status: string): MessageMediaDto["transcription"] {
 export function serializeMessage(
   m: typeof schema.message.$inferSelect,
   media: typeof schema.mediaAsset.$inferSelect | null = null,
-  comment: typeof schema.socialComment.$inferSelect | null = null
+  comment: typeof schema.socialComment.$inferSelect | null = null,
+  scheduled = false
 ) {
   return {
     id: m.id,
@@ -809,6 +810,7 @@ export function serializeMessage(
     /** Motivo del fallo, ya traducido a algo accionable (`describeSendError`). */
     error: m.error,
     aiGenerated: m.aiGenerated,
+    scheduled,
     origin: m.origin as MessageDto["origin"],
     media: media
       ? {

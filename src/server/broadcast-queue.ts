@@ -201,6 +201,7 @@ async function deliver(input: DeliveryRow) {
     return;
   }
 
+  const personal = isPersonalSend(input.filters);
   const usesTemplate = input.channel === "whatsapp" && Boolean(input.templateName);
   // Meta exige opt-in para plantillas MARKETING; sin él no se envía.
   if (usesTemplate && templateRequiresOptIn(input.templateCategory) && !input.contactOptInAt) {
@@ -229,12 +230,14 @@ async function deliver(input: DeliveryRow) {
           templateHeaderFormat: input.templateHeaderFormat,
           templateHeaderMediaUrl: input.templateHeaderMediaUrl,
           templateBody: input.messageText,
+          scheduled: personal,
         })
       : await sendText({
           organizationId: input.organizationId,
           conversationId: input.conversationId,
           text: input.messageText,
-          humanAgentTagAllowed: isPersonalSend(input.filters),
+          humanAgentTagAllowed: personal,
+          scheduled: personal,
         });
     await db.update(schema.broadcastRecipient)
       .set({ status: "sent", messageId: result.messageId, sentAt: new Date(), updatedAt: new Date() })

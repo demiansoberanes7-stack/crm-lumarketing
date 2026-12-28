@@ -7,6 +7,7 @@ import { cn, formatPhone } from "@/lib/utils";
 import { ContactAvatar } from "@/components/avatar";
 import type { ConversationCountsDto, ConversationDto, MessageDto } from "@/lib/types";
 import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
+import { insertByTime } from "@/lib/message-order";
 import { clientApiFailure } from "@/lib/client-api-failure";
 import { ChannelBadge } from "@/components/channel-badge";
 import { LoadError } from "@/components/load-error";
@@ -392,9 +393,7 @@ export function InboxClient({
     onMessageNew: ({ conversationId, message }) => {
       if (selectedIdRef.current === conversationId) {
         const m = message as MessageDto;
-        setMessages((prev) =>
-          prev.some((x) => x.id === m.id) ? prev : [...prev, m]
-        );
+        setMessages((prev) => insertByTime(prev, m));
         void fetch(`/api/conversations/${conversationId}`, {
           method: "PATCH",
           headers: { "content-type": "application/json" },
