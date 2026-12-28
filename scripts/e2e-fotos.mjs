@@ -91,8 +91,8 @@ try {
   const page = await owner.context.newPage();
   await page.goto("/fotos");
   const input = page.locator('input[type="file"]');
-  await input.setInputFiles(await file("sala.jpg"));
-  await page.getByText("1 fotografía cargada.").waitFor();
+  // Hasta que la pantalla responde, elegir un archivo no hace nada.
+  for (let i = 0; i < 10 && !(await page.getByText("1 fotografía cargada.").isVisible()); i++) { await input.setInputFiles([]); await input.setInputFiles(await file("sala.jpg")); await page.waitForTimeout(1000); }
   let download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Limpiar y descargar" }).click();
   let got = await download;
