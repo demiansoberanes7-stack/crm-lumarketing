@@ -1,7 +1,7 @@
-import { asc, desc, eq, gte, isNull, lt, or, sql, type SQL } from "drizzle-orm";
+import { asc, desc, eq, gte, inArray, isNull, lt, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
-import type { BookingDto } from "@/lib/agenda/dto";
+import { ARCHIVED_STATUSES, type BookingDto } from "@/lib/agenda/dto";
 import { dayIsoInTz, minutesInTz, partsInTz } from "@/lib/time/slots";
 import { partyName } from "@/server/party";
 import { getSettings } from "@/server/agenda/settings";
@@ -31,6 +31,8 @@ export type ListBookingsOptions = {
   /** La lista de próximas citas requiere inicios desde este instante. */
   scheduledAfterUtc?: Date;
   upcomingOnly?: boolean;
+  /** true: solo las que ya tienen resultado; false: sin ellas. */
+  archived?: boolean;
   ascending?: boolean;
   limit?: number;
 };
@@ -57,6 +59,9 @@ export async function listBookings(
   }
   if (opts?.upcomingOnly) {
     filters.push(eq(schema.booking.kind, "session"), eq(schema.booking.status, "agendada"));
+  }
+  if (opts?.archived !== undefined) {
+    filters.push((opts.archived ? inArray : notInArray)(schema.booking.status, [...ARCHIVED_STATUSES]));
   }
   if (opts?.activityType) {
     filters.push(eq(schema.booking.activityType, opts.activityType));
@@ -100,7 +105,7 @@ export async function listBookings(
       id: r.booking.id,
       kind: r.booking.kind as "session" | "block",
       activityType: r.booking.activityType as BookingDto["activityType"],
-      status: r.booking.status as "agendada" | "realizada" | "no_show" | "cancelada",
+      status: r.booking.status as BookingDto["status"],
       source: r.booking.source as BookingDto["source"],
       scheduledAtUtc,
       endsAtUtc: new Date(

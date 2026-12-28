@@ -2,6 +2,7 @@ import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { resolve, sep } from "node:path";
 import { CATALOG_DIR } from "@/lib/product-images";
+import { isSocialPhoto } from "@/lib/social-posts";
 
 /**
  * Rutas de archivo bajo `MEDIA_DIR`, siempre contenidas en el directorio del
@@ -60,6 +61,8 @@ export function isPublicMediaPath(segments: string[]): boolean {
       && /^[a-f0-9]{16}$/.test(segments[1]!)
       && segments[2]!.startsWith("photo-");
   }
+  // Copias que Meta descarga para publicarlas; ver `src/server/social/media.ts`.
+  if (segments[0] === "social") return segments.length === 2 && isSocialPhoto(segments[1]!);
   return segments.length === 1 && segments[0]!.startsWith("logo-");
 }
 

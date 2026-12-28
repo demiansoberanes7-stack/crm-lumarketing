@@ -29,9 +29,11 @@ import { AgendaList } from "@/components/agenda/agenda-list";
 import { PageHeader } from "@/components/page-header";
 import { useIsPhone } from "@/components/use-is-phone";
 import { DayList, type DayListItem } from "@/components/agenda/day-list";
+import { ArchivedBookings } from "@/components/agenda/archived-bookings";
 import { BookingDetail } from "@/components/agenda/booking-detail";
 import { STATUS_LABEL } from "@/components/agenda/labels";
 import type { BookingDto, SlotDto } from "@/lib/agenda/dto";
+import { FOLLOW_UP_SAVED } from "@/lib/outcomes";
 import { addDaysISO } from "@/lib/time/slots";
 import { ModuleSearch } from "@/components/module-search";
 import { matchesAllTerms } from "@/lib/search";
@@ -146,6 +148,9 @@ function BookingsBoard({ formOpen, setFormOpen, query, onFound, onFilter }: {
   const [availFailureDetail, setAvailFailureDetail] = useState("");
   const [upcomingFailureDetail, setUpcomingFailureDetail] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  /** Cita archivada abierta: no viene en las listas del calendario. */
+  const [archived, setArchived] = useState<BookingDto | null>(null);
+  const [version, setVersion] = useState(0);
   const [openDay, setOpenDay] = useState<string | null>(null);
   const [preset, setPreset] = useState<AgendaPreset>(null);
   const [busy, setBusy] = useState(false);
@@ -221,6 +226,7 @@ function BookingsBoard({ formOpen, setFormOpen, query, onFound, onFilter }: {
     } else {
       setCalendarTasks([]);
     }
+    setVersion((current) => current + 1);
   }, [anchor, view, activityFilter]);
 
   useEffect(() => {
@@ -235,12 +241,17 @@ function BookingsBoard({ formOpen, setFormOpen, query, onFound, onFilter }: {
 
   // La agenda también la mueve la IA: SSE mantiene la vista viva.
   useEvents({ onBookingUpdated: () => void refresh() });
+  useEffect(() => {
+    const saved = () => void refresh();
+    window.addEventListener(FOLLOW_UP_SAVED, saved);
+    return () => window.removeEventListener(FOLLOW_UP_SAVED, saved);
+  }, [refresh]);
 
   const selected = bookings?.find((b) => b.id === selectedId)
     ?? upcomingBookings?.find((b) => b.id === selectedId)
-    ?? null;
+    ?? (archived?.id === selectedId ? archived : null);
 
-  const visibleBookings = (bookings ?? []).filter((booking) => matchesAllTerms(query, {
+  const matchesQuery = (booking: BookingDto) => matchesAllTerms(query, {
     text: [
       booking.title,
       booking.contact?.name,
@@ -253,7 +264,8 @@ function BookingsBoard({ formOpen, setFormOpen, query, onFound, onFilter }: {
       booking.scheduledAtUtc,
       booking.notes,
     ],
-  }));
+  });
+  const visibleBookings = (bookings ?? []).filter(matchesQuery);
   const foundCount = visibleBookings.length;
   useEffect(() => onFound(foundCount), [onFound, foundCount]);
   useEffect(() => onFilter(activityFilter !== "all"), [onFilter, activityFilter]);
@@ -343,7 +355,8 @@ function BookingsBoard({ formOpen, setFormOpen, query, onFound, onFilter }: {
       setError(data?.error?.message ?? "No se pudo completar la acción.");
       return false;
     }
-    if (body.action === "cancel") setSelectedId(null);
+    // Con resultado sale del calendario y queda en Archivadas.
+    if (body.action === "cancel" || body.action === "status") setSelectedId(null);
     await refresh();
     return true;
   }
@@ -589,6 +602,14 @@ function BookingsBoard({ formOpen, setFormOpen, query, onFound, onFilter }: {
               configura tu horario en Ajustes → Calendario para que la IA empiece
               a cerrar huecos sola.
             </p>
+          )}
+
+          {bookings && !listFailed && (
+            <ArchivedBookings
+              version={version}
+              matches={(booking) => matchesQuery(booking) && (activityFilter === "all" || booking.activityType === activityFilter)}
+              onOpen={(booking) => { setArchived(booking); setSelectedId(booking.id); setFormOpen(false); setError(null); }}
+            />
           )}
 
         </div>
