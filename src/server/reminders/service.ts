@@ -3,9 +3,12 @@ import type { SessionContext } from "@/lib/auth/session";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
+import { ALARM } from "@/lib/reminder-alarm";
 import { around, reminderState, waitingSince, type ReminderDto, type ReminderInput, type ReminderPlan } from "@/lib/reminders";
 import { advisorId } from "@/server/auth/advisor-scope";
 import { getBusinessSettings } from "@/server/business-settings";
+import { eventRow } from "@/server/notifications/events";
+import { attendNotices, hush } from "./alarm";
 
 const r = schema.reminder;
 const LIST_LIMIT = 500;
@@ -94,17 +97,38 @@ export async function deleteReminder(session: SessionContext, id: string): Promi
  */
 export async function completeReminder(session: SessionContext, id: string, at: Date, now = new Date()): Promise<boolean> {
   const { timezone } = await getBusinessSettings(session.organizationId);
-  return getDb().transaction(async (tx) => {
+  const people = await getDb().transaction(async (tx) => {
     const [row] = await tx.select().from(r).where(reachable(session, id)).limit(1).for("update");
     if (!row) throw missing();
     const waiting = waitingSince(row, now);
     const current = waiting ?? row.nextAt;
-    if (!row.active || current?.getTime() !== at.getTime()) return false;
+    if (!row.active || current?.getTime() !== at.getTime()) return null;
     // Si se adelantó, se salta esa vez y sigue la que viene.
     const { next } = around(row, timezone, waiting ? now : current);
     await tx.update(r).set({ pendingAt: null, nextAt: next, lastDoneAt: now, updatedAt: now }).where(reachable(session, id));
-    return true;
+    return attendNotices(tx, session.organizationId, id, now);
   });
+  if (people) hush(session.organizationId, people);
+  return people !== null;
+}
+
+/** Calla la alarma y la vuelve a sonar en unos minutos. La fecha del recordatorio no cambia. */
+export async function snoozeReminder(session: SessionContext, id: string, at: Date, now = new Date()): Promise<boolean> {
+  const people = await getDb().transaction(async (tx) => {
+    const [row] = await tx.select().from(r).where(reachable(session, id)).limit(1).for("update");
+    if (!row) throw missing();
+    if (!row.active || row.pendingAt?.getTime() !== at.getTime()) return null;
+    const attended = await attendNotices(tx, session.organizationId, id, now);
+    const again = new Date(now.getTime() + ALARM.snoozeMinutes * 60_000);
+    // Al llegar la hora, el aviso solo sale si sigue sin atenderse. La clave por minuto absorbe el doble toque.
+    await tx.insert(schema.appEvent).values({
+      ...eventRow({ organizationId: session.organizationId, type: "reminder.due", subject: { type: "reminder", id }, actorUserId: null, dedupeKey: `reminder:${id}:pospuesto:${again.toISOString().slice(0, 16)}` }, now),
+      runAt: again,
+    }).onConflictDoNothing();
+    return attended;
+  });
+  if (people) hush(session.organizationId, people);
+  return people !== null;
 }
 
 export async function setReminderActive(session: SessionContext, id: string, active: boolean, now = new Date()): Promise<void> {

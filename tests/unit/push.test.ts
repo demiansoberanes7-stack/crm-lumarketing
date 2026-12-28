@@ -41,6 +41,23 @@ describe("avisos al celular", () => {
     expect(noticeUrl("/contacts?contact=1")).toBe("https://crm.test/contacts?contact=1");
     for (const bad of ["//malo.test/x", "https://malo.test", "javascript:alert(1)", "/api/auth/sign-out", "/login", null]) expect(noticeUrl(bad), String(bad)).toBe("https://crm.test/notificaciones");
   });
+  it("la alarma repetida vuelve a sonar y no se amontona", async () => {
+    const shown: { title: string; options: { tag: string; requireInteraction?: boolean } }[] = [];
+    const closed: string[] = [];
+    const registration = {
+      getNotifications: async () => shown.map(({ options }) => ({ tag: options.tag, close: () => closed.push(options.tag) })),
+      showNotification: async (title: string, options: { tag: string }) => { shown.push({ title, options }); },
+    };
+    const { showNotice } = runInNewContext(`${readFileSync("public/sw.js", "utf8")};({ showNotice })`, { URL, self: { addEventListener: () => undefined, registration, navigator: {}, location: { origin: "https://crm.test", search: "" } } }) as { showNotice(event: unknown): Promise<void> };
+    const send = (data: object) => showNotice({ data: { json: () => data } });
+    await send({ title: "Tarea vencida", tag: "task.overdue:1" });
+    await send({ title: "Recordatorio", tag: "reminder.due:1", ring: 1 });
+    await send({ title: "Recordatorio", tag: "reminder.due:1", ring: 2 });
+    // iPhone no hace ruido al sustituir uno con la misma etiqueta.
+    expect(shown.map(({ options }) => options.tag)).toEqual(["task.overdue:1", "reminder.due:1#1", "reminder.due:1#2"]);
+    expect(closed).toEqual(["reminder.due:1#1"]);
+    expect(shown.map(({ options }) => options.requireInteraction ?? false)).toEqual([false, true, true]);
+  });
 });
 
 describe("cifrado del aviso", () => {

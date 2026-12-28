@@ -14,6 +14,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { useEvents } from "@/components/use-events";
 import { dayProgress, describePlan, REMINDER_GROUPS, reminderMoment, type ReminderDto, type ReminderGroup } from "@/lib/reminders";
 import { cn } from "@/lib/utils";
+import { AlarmStatus } from "./alarm-status";
 import { ReminderDialog } from "./reminder-dialog";
 
 const FILTERS = [
@@ -128,6 +129,8 @@ export function RemindersClient({ userId, admin }: { userId: string; admin: bool
               <input type="checkbox" checked={team} onChange={(event) => setTeam(event.target.checked)} />Ver los de todo el equipo
             </label>
           ) : null}
+
+          <AlarmStatus />
 
           {failed && !data ? <LoadError message="No se pudieron cargar los recordatorios." onRetry={() => void load()} /> : !data ? <p role="status" className="text-sm text-text-2">Cargando recordatorios…</p> : groups.length > 0 ? groups.map(({ group, items }) => (
             <section key={group} data-reminder-group={group}>
