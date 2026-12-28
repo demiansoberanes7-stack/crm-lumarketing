@@ -208,7 +208,7 @@ export function NewQuoteDialog({
                   <div className="flex items-start gap-2">
                     {item.imageUrl ? <ItemPhoto url={item.imageUrl} name={item.name} /> : null}
                     <div className="min-w-0 flex-1 space-y-2">
-                      <div className="flex gap-2">
+                      <div className="flex gap-2 max-md:flex-col">
                         <LimitedInput
                           wrapperClassName="flex-1"
                           limit={PDF_TEXT_LIMITS.itemName}
@@ -224,7 +224,7 @@ export function NewQuoteDialog({
                         </datalist>
                         <select
                           aria-label={`Producto del catálogo para la partida ${i + 1}`}
-                          className="h-9 min-w-0 max-w-[45%] rounded-md border border-input bg-background px-2 text-sm"
+                          className="h-9 min-w-0 max-w-[45%] max-md:max-w-none rounded-md border border-input bg-background px-2 text-sm"
                           value=""
                           onChange={(e) => {
                             if (e.target.value) selectCatalogProduct(i, e.target.value);

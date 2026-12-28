@@ -192,10 +192,10 @@ export function QuotesClient() {
                   <div className="flex items-center gap-2 rounded-lg border bg-card px-4 py-3 transition-colors hover:bg-accent">
                     <button
                       onClick={() => setSelectedQuoteId(q.id)}
-                      className="flex min-w-0 flex-1 items-center gap-x-4 text-left"
+                      className="flex min-w-0 flex-1 items-center gap-x-4 text-left max-md:flex-wrap max-md:gap-y-1"
                     >
                       <FileText className="h-5 w-5 shrink-0 text-muted-foreground" />
-                      <div className="min-w-[60%] flex-1 sm:min-w-0">
+                      <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="text-sm font-medium">{q.quoteNumber}</span>
                           <Badge variant={STATUS_VARIANT[q.status] ?? "secondary"}>
@@ -206,7 +206,7 @@ export function QuotesClient() {
                           {q.contactName ?? "Sin contacto"} · {formatDate(q.createdAt)}
                         </p>
                       </div>
-                      <span className="shrink-0 text-sm font-semibold">{formatMXNCents(q.total)}</span>
+                      <span className="shrink-0 text-sm font-semibold max-md:basis-full max-md:pl-9">{formatMXNCents(q.total)}</span>
                     </button>
                     <div className="flex shrink-0 gap-1">
                       {activeTab === "active" ? (

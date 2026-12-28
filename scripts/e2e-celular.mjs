@@ -124,7 +124,7 @@ try {
   check("un cliente sí trae datos de contrato", true);
 
   // ── Listas ──
-  await header("/tareas", /Buscar tarea/, "Agregar tarea");
+  await header("/tareas", /Buscar tarea/, "Agregar tarea", false);
   await page.locator("[data-task-list]").getByText("Comprar pintura").waitFor();
   await shot("tareas");
 
@@ -181,12 +181,14 @@ try {
   await page.waitForTimeout(500);
   check("un enlace a una tarea llega hasta ella", await row.evaluate((node) => { const { top } = node.getBoundingClientRect(); return top >= 0 && top < window.innerHeight; }));
 
-  await header("/suppliers", /Buscar proveedor/, "Agregar proveedor");
-  await toggle().tap();
+  await header("/suppliers", /Buscar proveedor/, "Agregar proveedor", false);
+  const filterBox = await page.locator("[data-category-filter]").boundingBox();
+  const archived = await page.getByLabel("Mostrar archivados").boundingBox();
+  const searchBox = await page.getByLabel(/Buscar proveedor/).first().boundingBox();
+  check("proveedores: el botón junto al buscador es el de categorías y «Mostrar archivados» va arriba", Math.abs(filterBox.y - searchBox.y) < 4 && filterBox.x > searchBox.x + searchBox.width - 1 && archived.y < searchBox.y, { filterBox, archived, searchBox });
   await page.getByLabel("Filtrar por categoría").selectOption({ index: 1 });
   await page.getByRole("button", { name: "Quitar filtro" }).or(page.locator("[data-supplier-list]")).first().waitFor();
   await page.getByLabel("Filtrar por categoría").selectOption("");
-  await toggle().tap();
   await page.getByRole("button", { name: "Abrir ficha de Velas del Norte" }).waitFor();
   await shot("proveedores");
   await page.getByRole("button", { name: "Abrir ficha de Velas del Norte" }).tap();
