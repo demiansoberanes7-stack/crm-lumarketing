@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Building2, LogIn, Plus, ReceiptText, Tag, X } from "lucide-react";
 import { LoadError } from "@/components/load-error";
 import { ModuleSearch } from "@/components/module-search";
@@ -35,6 +35,7 @@ export function SaasClient() {
   const [tab, setTab] = useState<"negocios" | "planes" | "pagos">("negocios");
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<string | null>(null);
+  const [paying, setPaying] = useState(false);
   const [plan, setPlan] = useState<Plan | "new" | null>(null);
   const [adding, setAdding] = useState(false);
 
@@ -50,24 +51,22 @@ export function SaasClient() {
   const income = monthlyIncome(clients);
   const attention = clients.filter((item) => ["por_vencer", "vencido", "prueba_vencida"].includes(item.state)).length;
   const viewing = data.businesses.find((item) => item.id === open);
+  const openBusiness = (id: string, pay = false) => { setPaying(pay); setOpen(id); };
   return (
     <div className="max-w-3xl space-y-5" data-saas>
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-semibold">Panel SaaS</h2>
-          <p className="text-sm text-text-2">Los negocios que usan tu CRM, su plan y sus pagos.</p>
-        </div>
-        <Button className="h-11 md:h-10" onClick={() => tab === "planes" ? setPlan("new") : setAdding(true)}><Plus className="h-4 w-4" />{tab === "planes" ? "Agregar plan" : "Agregar negocio"}</Button>
+      <header>
+        <h2 className="text-xl font-semibold">Panel SaaS</h2>
+        <p className="text-sm text-text-2">Los negocios que usan tu CRM, su plan y sus pagos.</p>
       </header>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <Stat label="Ingreso al mes" value={income.length ? income.map((item) => formatMoneyCents(item.cents, item.currency)).join(" + ") : "$0.00"} className="max-sm:col-span-2" />
-        <Stat label="Negocios" value={String(clients.length)} />
-        <Stat label="Por atender" value={String(attention)} />
-      </dl>
       <Tabs label="Sección" tabs={{ negocios: "Negocios", planes: "Planes", pagos: "Pagos" }} active={tab} onChange={setTab} />
 
       {tab === "negocios" && <>
+        <dl className="grid grid-cols-2 gap-3">
+          <Stat label="Negocios" value={String(clients.length)} />
+          <Stat label="Por atender" value={String(attention)} />
+        </dl>
+        <Button className="h-11 w-full sm:w-auto" onClick={() => setAdding(true)}><Plus className="h-4 w-4" />Agregar negocio</Button>
         {clients.length > 0 && <ModuleSearch value={query} onChange={setQuery} placeholder="Buscar negocio o plan…" />}
         {data.plans.length === 0 && <p className="rounded-[16px] border bg-subtle p-4 text-sm">Empieza en la pestaña «Planes»: crea el primero con su precio y sus límites. Luego ponle plan a cada negocio.</p>}
         {businesses.length === 0 ? <p className="text-sm text-text-2">{query.trim() ? `Ningún negocio coincide con «${query.trim()}».` : "Todavía no hay negocios de clientes. El tuyo no lleva plan."}</p> : (
@@ -77,24 +76,37 @@ export function SaasClient() {
               pills={<Pill tone={STATES[item.state].tone}>{STATES[item.state].label}</Pill>}
               value={item.subscription ? item.subscription.priceCents === 0 ? "Gratis" : formatMoneyCents(item.subscription.priceCents, item.subscription.currency) : undefined}
               valueNote={item.subscription?.priceCents ? PERIODS[item.subscription.period] : undefined}
-              onOpen={() => setOpen(item.id)} />
+              onOpen={() => openBusiness(item.id)} />
           ))}</PhoneList>
         )}
       </>}
 
-      {tab === "planes" && (data.plans.length === 0 ? <p className="text-sm text-text-2">Todavía no hay planes.</p> : (
-        <PhoneList data-saas-plans="">{data.plans.map((item) => (
-          <PhoneRow key={item.id} icon={Tag} label={`Editar plan ${item.name}`} title={item.name}
-            sub={KINDS.map((kind) => item.limits[kind] === null ? `${LIMITS[kind].many} sin límite` : `${item.limits[kind]!.toLocaleString("es-MX")} ${item.limits[kind] === 1 ? LIMITS[kind].one : LIMITS[kind].many}`).join(" · ")}
-            pills={<>{!item.active && <Pill>Inactivo</Pill>}{item.trialDays > 0 && <Pill tone="info">{item.trialDays} {item.trialDays === 1 ? "día" : "días"} de prueba</Pill>}<Pill>{item.businesses} {item.businesses === 1 ? "negocio" : "negocios"}</Pill></>}
-            value={item.priceCents === 0 ? "Gratis" : formatMoneyCents(item.priceCents, item.currency)} valueNote={item.priceCents ? PERIODS[item.period] : undefined}
-            onOpen={() => setPlan(item)} />
-        ))}</PhoneList>
-      ))}
+      {tab === "planes" && <>
+        <p className="text-sm text-text-2">Cada plan con los negocios que lo tienen.</p>
+        <Button className="h-11 w-full sm:w-auto" onClick={() => setPlan("new")}><Plus className="h-4 w-4" />Agregar plan</Button>
+        {data.plans.length === 0 ? <p className="text-sm text-text-2">Todavía no hay planes.</p> : (
+          <div className="space-y-3" data-saas-plans="">{data.plans.map((item) => (
+            <PhoneList key={item.id}>
+              <PhoneRow icon={Tag} label={`Editar plan ${item.name}`} title={item.name}
+                sub={KINDS.map((kind) => item.limits[kind] === null ? `${LIMITS[kind].many} sin límite` : `${item.limits[kind]!.toLocaleString("es-MX")} ${item.limits[kind] === 1 ? LIMITS[kind].one : LIMITS[kind].many}`).join(" · ")}
+                pills={<>{!item.active && <Pill>Inactivo</Pill>}{item.trialDays > 0 && <Pill tone="info">{item.trialDays} {item.trialDays === 1 ? "día" : "días"} de prueba</Pill>}{item.businesses === 0 && <Pill>Sin negocios</Pill>}</>}
+                value={item.priceCents === 0 ? "Gratis" : formatMoneyCents(item.priceCents, item.currency)} valueNote={item.priceCents ? PERIODS[item.period] : undefined}
+                onOpen={() => setPlan(item)} />
+              {clients.filter((client) => client.subscription?.planId === item.id).map((client) => (
+                <Nested key={client.id} label={`Abrir ${client.name}`} onOpen={() => openBusiness(client.id)} title={client.name} sub={endsText(client)}
+                  end={<Pill tone={STATES[client.state].tone}>{STATES[client.state].label}</Pill>} />
+              ))}
+            </PhoneList>
+          ))}</div>
+        )}
+      </>}
 
-      {tab === "pagos" && <Payments payments={data.payments} reload={load} />}
+      {tab === "pagos" && <>
+        <dl><Stat label="Ingreso al mes" value={income.length ? income.map((item) => formatMoneyCents(item.cents, item.currency)).join(" + ") : "$0.00"} /></dl>
+        <Payments clients={clients} payments={data.payments} reload={load} onOpen={openBusiness} onPay={(id) => openBusiness(id, true)} />
+      </>}
 
-      {viewing && <BusinessDialog business={viewing} data={data} reload={load} onClose={() => setOpen(null)} />}
+      {viewing && <BusinessDialog key={viewing.id} business={viewing} startPaying={paying} data={data} reload={load} onClose={() => setOpen(null)} />}
       {plan && <PlanDialog plan={plan === "new" ? null : plan} onClose={() => setPlan(null)} onSaved={async () => { setPlan(null); await load(); }} />}
       {adding && <NewBusinessDialog plans={data.plans.filter((item) => item.active)} onClose={() => setAdding(false)} reload={load} />}
     </div>
@@ -105,25 +117,52 @@ function Stat({ label, value, className }: { label: string; value: string; class
   return <div className={`rounded-[16px] border bg-card p-3.5 shadow-xs ${className ?? ""}`}><dt className="text-[13px] text-text-2">{label}</dt><dd className="break-words text-xl font-bold tabular-nums">{value}</dd></div>;
 }
 
-function Payments({ payments, reload }: { payments: Payment[]; reload: () => Promise<void> }) {
+/** Un renglón que pertenece al de arriba: sangrado y más ligero. */
+function Nested({ title, sub, end, label, onOpen }: { title: string; sub?: string; end?: React.ReactNode; label?: string; onOpen?: () => void }) {
+  const body = <><span className="min-w-0 flex-1"><span className="block break-words text-sm font-medium">{title}</span>{sub && <span className="block break-words text-[13px] text-text-2">{sub}</span>}</span><span className="shrink-0 text-right text-sm">{end}</span></>;
+  const style = "flex min-h-12 w-full items-center gap-3 py-2 pl-[68px] pr-3.5 text-left";
+  return <li className="bg-subtle">{onOpen ? <button type="button" aria-label={label} onClick={onOpen} className={`${style} active:bg-accent`}>{body}</button> : <div className={style}>{body}</div>}</li>;
+}
+
+/** Cada negocio con sus pagos debajo. Los de un negocio borrado se conservan al final. */
+function Payments({ clients, payments, reload, onOpen, onPay }: { clients: Business[]; payments: Payment[]; reload: () => Promise<void>; onOpen: (id: string) => void; onPay: (id: string) => void }) {
   const [error, setError] = useState("");
-  if (payments.length === 0) return <p className="text-sm text-text-2">Todavía no hay pagos. Se registran desde la ficha de cada negocio.</p>;
   async function cancel(item: Payment) {
     if (!(await confirmAction({ title: "¿Anular este pago?", description: `${item.organizationName} vuelve a la fecha que tenía antes. El pago se queda en la lista como anulado.`, confirmLabel: "Anular" }))) return;
     const result = await request(`${API}/payments/${item.id}`, "DELETE");
     setError(result.ok ? "" : result.message);
     await reload();
   }
-  return <>
+  const row = (item: Payment, named = false) => (
+    <Nested key={item.id} title={named ? item.organizationName : shortDate(item.paidOn)}
+      sub={[named && shortDate(item.paidOn), PAYMENT_METHODS[item.method], `cubre hasta el ${shortDate(item.coversUntil)}`, item.notes].filter(Boolean).join(" · ")}
+      end={<>
+        <strong className={`block tabular-nums ${item.voided ? "line-through opacity-60" : ""}`}>{formatMoneyCents(item.amountCents, item.currency)}</strong>
+        {item.voided ? <Pill tone="danger">Anulado</Pill> : item.canVoid && <Button variant="ghost" className="-mr-2 h-11 px-2 text-danger-text" aria-label={`Anular pago de ${item.organizationName}`} onClick={() => void cancel(item)}>Anular</Button>}
+      </>} />
+  );
+  const known = new Set(clients.map((client) => client.id));
+  const orphans = payments.filter((item) => !item.organizationId || !known.has(item.organizationId));
+  if (clients.length === 0 && payments.length === 0) return <p className="text-sm text-text-2">Aquí verás cada negocio con sus pagos. Todavía no hay negocios.</p>;
+  return <div className="space-y-3" data-saas-payments="">
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-    <PhoneList data-saas-payments="">{payments.map((item) => (
-      <PhoneRow key={item.id} icon={ReceiptText} title={item.organizationName}
-        sub={[shortDate(item.paidOn), PAYMENT_METHODS[item.method], `cubre hasta el ${shortDate(item.coversUntil)}`, item.notes].filter(Boolean).join(" · ")}
-        pills={item.voided ? <Pill tone="danger">Anulado</Pill> : undefined}
-        value={<span className={item.voided ? "line-through opacity-60" : undefined}>{formatMoneyCents(item.amountCents, item.currency)}</span>}
-        action={item.canVoid ? <Button variant="ghost" className="h-11 px-2 text-danger-text" aria-label={`Anular pago de ${item.organizationName}`} onClick={() => void cancel(item)}>Anular</Button> : undefined} />
-    ))}</PhoneList>
-  </>;
+    {clients.map((client) => {
+      const own = payments.filter((item) => item.organizationId === client.id);
+      return (
+        <PhoneList key={client.id}>
+          <PhoneRow icon={Building2} label={`Abrir ${client.name}`} title={client.name} sub={[client.subscription?.planName ?? "Sin plan", endsText(client)].filter(Boolean).join(" · ")}
+            pills={client.subscription ? <Pill tone={STATES[client.state].tone}>{STATES[client.state].label}</Pill> : undefined} onOpen={() => onOpen(client.id)} />
+          {own.map((item) => row(item))}
+          <li className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 text-sm text-text-2">
+            <span>{own.length === 0 ? "Sin pagos registrados" : ""}</span>
+            {client.subscription ? <Button variant="outline" className="h-11" aria-label={`Registrar pago de ${client.name}`} onClick={() => onPay(client.id)}><Plus className="h-4 w-4" />Registrar pago</Button>
+              : <Button variant="outline" className="h-11" aria-label={`Elegir plan de ${client.name}`} onClick={() => onOpen(client.id)}>Elegir plan</Button>}
+          </li>
+        </PhoneList>
+      );
+    })}
+    {orphans.length > 0 && <PhoneList><PhoneRow icon={ReceiptText} title="Negocios eliminados" sub="Sus pagos se conservan" />{orphans.map((item) => row(item, true))}</PhoneList>}
+  </div>;
 }
 
 function Dialog({ title, subtitle, onClose, onSubmit, submitLabel, busy, footer, children }: { title: string; subtitle?: string; onClose: () => void; onSubmit?: () => void; submitLabel?: string; busy?: boolean; footer?: React.ReactNode; children: React.ReactNode }) {
@@ -201,7 +240,7 @@ function PlanDialog({ plan, onClose, onSaved }: { plan: Plan | null; onClose: ()
   );
 }
 
-function BusinessDialog({ business, data, reload, onClose }: { business: Business; data: Overview; reload: () => Promise<void>; onClose: () => void }) {
+function BusinessDialog({ business, startPaying, data, reload, onClose }: { business: Business; startPaying: boolean; data: Overview; reload: () => Promise<void>; onClose: () => void }) {
   const current = business.subscription;
   const [planId, setPlanId] = useState(current?.planId ?? "");
   const [amount, setAmount] = useState(current ? String(current.priceCents / 100) : "");
@@ -210,7 +249,7 @@ function BusinessDialog({ business, data, reload, onClose }: { business: Busines
   const [notes, setNotes] = useState(current?.notes ?? "");
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [paying, setPaying] = useState(false);
+  const [paying, setPaying] = useState(startPaying);
   const plans = data.plans.filter((item) => item.active || item.id === current?.planId);
   const chosen = plans.find((item) => item.id === planId);
   const payments = data.payments.filter((item) => item.organizationId === business.id && !item.voided).slice(0, 6);
@@ -265,7 +304,7 @@ function BusinessDialog({ business, data, reload, onClose }: { business: Busines
       </section>
       {current && <section className="form-dialog-section space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="form-dialog-section-title">Pagos</h4>{!paying && <Button type="button" className="h-11" onClick={() => { setMessage(null); setPaying(true); }}><Plus className="h-4 w-4" />Registrar pago</Button>}</div>
-        {paying && <PaymentForm business={business} today={data.today} onCancel={() => setPaying(false)} onSave={async (body) => {
+        {paying && <PaymentForm focus={startPaying} business={business} today={data.today} onCancel={() => setPaying(false)} onSave={async (body) => {
           if (await run(() => request(`${API}/businesses/${business.id}/payments`, "POST", body), "Pago registrado")) { setPaying(false); setPaidUntil(coverage(current.paidUntil, data.today, current.period, body.periods)); }
         }} busy={busy} />}
         {payments.length === 0 ? !paying && <p className="text-sm text-text-2">Sin pagos registrados.</p> : <ul className="divide-y text-sm">{payments.map((item) => <li key={item.id} className="flex justify-between gap-3 py-2"><span className="text-text-2">{shortDate(item.paidOn)} · {PAYMENT_METHODS[item.method]}</span><strong className="tabular-nums">{formatMoneyCents(item.amountCents, item.currency)}</strong></li>)}</ul>}
@@ -274,7 +313,7 @@ function BusinessDialog({ business, data, reload, onClose }: { business: Busines
   );
 }
 
-function PaymentForm({ business, today, busy, onSave, onCancel }: { business: Business; today: string; busy: boolean; onSave: (body: { requestId: string; amountCents: number; method: string; paidOn: string; periods: number; notes: string }) => Promise<void>; onCancel: () => void }) {
+function PaymentForm({ focus, business, today, busy, onSave, onCancel }: { focus: boolean; business: Business; today: string; busy: boolean; onSave: (body: { requestId: string; amountCents: number; method: string; paidOn: string; periods: number; notes: string }) => Promise<void>; onCancel: () => void }) {
   const subscription = business.subscription!;
   const [periods, setPeriods] = useState("1");
   const [amount, setAmount] = useState(String(subscription.priceCents / 100));
@@ -284,8 +323,10 @@ function PaymentForm({ business, today, busy, onSave, onCancel }: { business: Bu
   const [requestId] = useState(() => crypto.randomUUID());
   const count = Math.max(1, Math.min(36, Number(periods) || 1));
   const [one, many] = subscription.period === "anio" ? ["año", "años"] : ["mes", "meses"];
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (focus) box.current?.scrollIntoView({ block: "center" }); }, [focus]);
   return (
-    <div className="space-y-3 rounded-[12px] border bg-subtle p-3">
+    <div ref={box} className="space-y-3 rounded-[12px] border bg-subtle p-3">
       <div className="grid grid-cols-2 gap-3">
         <Field id="pay-periods" label={`${many === "años" ? "Años" : "Meses"} que paga`}><NumberInput id="pay-periods" min={1} max={36} decimals={0} value={periods} onValueChange={(value) => { setPeriods(value); const next = Number(value); if (next >= 1) setAmount(String((subscription.priceCents * next) / 100)); }} /></Field>
         <Field id="pay-amount" label={`Monto (${subscription.currency})`}><NumberInput id="pay-amount" min={0} value={amount} onValueChange={setAmount} /></Field>

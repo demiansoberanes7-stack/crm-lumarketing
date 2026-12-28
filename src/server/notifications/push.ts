@@ -165,7 +165,7 @@ export async function sendPushNotification(notification: NotificationRow): Promi
 export async function sendTestPush(person: Person, id: string): Promise<"ok" | "not_found" | string> {
   const devices = await getDb().select().from(d).where(own(person, eq(d.id, id)));
   if (devices.length === 0) return "not_found";
-  const { accepted, problem } = await deliver(devices, { id: null, title: "Arveo CRM", body: "Los avisos ya llegan a este dispositivo.", href: "/notificaciones", tag: "prueba", badge: 0 }, true);
+  const { accepted, problem } = await deliver(devices, { id: null, title: "Avisos activados", body: "Ya llegan a este dispositivo.", href: "/notificaciones", tag: "prueba", badge: 0 }, true);
   return accepted ? "ok" : problem ?? "Este dispositivo dejó de recibir avisos. Vuelve a activarlo.";
 }
 

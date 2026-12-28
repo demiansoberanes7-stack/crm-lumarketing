@@ -11,12 +11,12 @@ const GUIDES: Record<Kind, { title: string; steps: string[]; help: string }> = {
     steps: [
       "Abre el CRM en Safari. Necesitas iOS 16.4 o más reciente.",
       "Toca el botón Compartir (el cuadro con una flecha hacia arriba). Si no lo ves, toca los tres puntos «•••» y ahí aparece.",
-      "Elige «Agregar a inicio» y confirma. Si no sale, baja en la lista o toca «Ver más».",
-      "Cierra Safari y abre Arveo desde el icono nuevo de tu pantalla de inicio. Puede pedirte entrar otra vez.",
+      "Elige «Agregar a inicio», deja el nombre «ARVEO CRM» y confirma. Es el que sale en cada aviso. Si no sale, baja en la lista o toca «Ver más».",
+      "Cierra Safari y abre ARVEO CRM desde el icono nuevo de tu pantalla de inicio. Puede pedirte entrar otra vez.",
       "Vuelve a esta misma pantalla, toca «Activar notificaciones» y elige «Permitir».",
       "Toca «Enviar una prueba» para comprobar que llega.",
     ],
-    help: "Si no suena: Ajustes del iPhone → Notificaciones → Arveo → Permitir notificaciones, y revisa que no esté en No molestar.",
+    help: "Si no suena: Ajustes del iPhone → Notificaciones → ARVEO CRM → Permitir notificaciones, y revisa que no esté en No molestar.",
   },
   android: {
     title: "Android",
