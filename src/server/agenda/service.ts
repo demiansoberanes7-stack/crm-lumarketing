@@ -421,6 +421,8 @@ export async function rescheduleBooking(input: {
   organizationId: string;
   bookingId: string;
   startUtc: string;
+  /** Sin indicarla, conserva la que tenía. */
+  durationMinutes?: number;
   now?: Date;
 }): Promise<BookingResult> {
   const booking = await getOwnBooking(input.organizationId, input.bookingId);
@@ -429,19 +431,24 @@ export async function rescheduleBooking(input: {
   }
 
   const settings = await getSettings(input.organizationId, booking.userId);
+  const durationMinutes = input.durationMinutes === undefined
+    ? booking.durationMinutes
+    : booking.kind === "block"
+      ? resolveBlockDuration(input.durationMinutes)
+      : resolveDuration(input.durationMinutes, settings.slotMinutes);
   // excludeBookingId: la propia cita no debe bloquearse a sí misma.
   const slot = await findSlot(input.organizationId, input.startUtc, {
     excludeBookingId: booking.id,
     now: input.now,
     settings,
     attendantId: booking.userId,
-    durationMinutes: booking.durationMinutes,
+    durationMinutes,
   });
   if (!slot) {
     const reason = slotRejectionMessage({
       settings,
       whenISO: input.startUtc,
-      durationMinutes: booking.durationMinutes,
+      durationMinutes,
     });
     throw new BookingError("slot_taken", reason ?? "Ese horario ya está ocupado");
   }
@@ -464,7 +471,7 @@ export async function rescheduleBooking(input: {
       }
       const rows = await tx
         .update(schema.booking)
-        .set({ scheduledAt: new Date(slot.startUtc), updatedAt: new Date() })
+        .set({ scheduledAt: new Date(slot.startUtc), durationMinutes, updatedAt: new Date() })
         .where(eq(schema.booking.id, booking.id))
         .returning();
       return rows[0]!;

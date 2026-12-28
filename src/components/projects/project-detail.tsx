@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DataFields } from "@/components/ui/data-fields";
-import { Archive, ArchiveRestore, ArrowLeft, CheckCircle2, Circle, FileText, Plus } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowLeft, CheckCircle2, Circle, FileText, FolderKanban, Plus } from "lucide-react";
 import { LimitedInput } from "@/components/ui/limited-field";
 import { PDF_TEXT_LIMITS } from "@/lib/pdf-text-limits";
 import { Button } from "@/components/ui/button";
+import { RecordHero, RecordIcon } from "@/components/ui/record-sheet";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useIsPhone } from "@/components/use-is-phone";
@@ -164,7 +165,7 @@ export function ProjectDetail({
             : <ProjectStatusButton projectId={projectId} status={project.status} pendingSteps={steps.length - completedSteps} onChanged={(label) => { setError(""); setNotice(`Proyecto en estado: ${label}`); void refetch(); onUpdated(); }} />}
         </div>
       </div>
-      <div className="min-w-0">
+      <RecordHero lead={<RecordIcon icon={FolderKanban} className="h-12 w-12 self-start rounded-[14px]" />} data-project-summary>
         <h1 className="break-words text-lg font-bold leading-snug sm:text-xl">{project.name}</h1>
         {project.service && <p className="text-sm">{project.service}</p>}
         <DataFields layout="lines" className="mt-1.5" items={[
@@ -172,7 +173,7 @@ export function ProjectDetail({
           { label: "Responsable", value: members.find((member) => member.userId === project.assignedUserId)?.name ?? "Sin asignar" },
           { label: "Fechas", value: dates },
         ]} />
-      </div>
+      </RecordHero>
       {!phone && fileActions}
     </header>
     <div className="space-y-6 p-4 sm:p-6">

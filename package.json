@@ -66,6 +66,7 @@
     "test:e2e:programar": "node --env-file=.env scripts/e2e-programar-mensaje.mjs",
     "test:e2e:bandeja": "node --env-file=.env scripts/e2e-bandeja.mjs",
     "test:e2e:bandeja-paginas": "node --env-file=.env scripts/e2e-bandeja-paginas.mjs",
+    "test:e2e:desplegables": "node scripts/e2e-desplegables-fichas.mjs",
     "test:e2e:ux": "node scripts/e2e-ux-base.mjs",
     "test:e2e:vidrio": "node scripts/e2e-vidrio.mjs",
     "test:e2e:fichas": "node --env-file=.env scripts/e2e-fichas-instancias.mjs",

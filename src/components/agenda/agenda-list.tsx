@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronRight } from "lucide-react";
-import type { DayListItem } from "@/components/agenda/day-list";
+import { ItemNotes, type DayListItem } from "@/components/agenda/day-list";
 import { activityTypeColor } from "@/lib/agenda/activity-types";
 import { dayLabelFullISO, hhmm } from "@/lib/agenda/view-model";
 import { Pill } from "@/components/phone-list";
@@ -31,6 +31,7 @@ export function AgendaList({ items, today, onOpen }: {
                   <span className="min-w-0 flex-1">
                     <span className={cn("block break-words text-[15px] font-semibold leading-snug", item.tone === "cancelada" && "line-through opacity-60")}>{item.label}</span>
                     {item.sub && <span className="block break-words text-[13px] text-text-2">{item.sub}</span>}
+                    <ItemNotes notes={item.notes} />
                     {item.statusLabel && <span className="mt-1.5 block"><Pill>{item.statusLabel}</Pill></span>}
                   </span>
                   {item.canOpen && <ChevronRight className="h-4 w-4 shrink-0 text-text-3" aria-hidden />}

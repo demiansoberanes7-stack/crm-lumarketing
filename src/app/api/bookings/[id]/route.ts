@@ -18,7 +18,11 @@ export const dynamic = "force-dynamic";
 type Params = { params: Promise<{ id: string }> };
 
 const patchSchema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("reschedule"), startUtc: z.string().min(1) }),
+  z.object({
+    action: z.literal("reschedule"),
+    startUtc: z.string().min(1),
+    durationMinutes: z.number().int().min(5).max(1440).optional(),
+  }),
   z.object({ action: z.literal("cancel") }),
   z.object({
     action: z.literal("status"),
@@ -56,6 +60,7 @@ export const PATCH = withOwnRecord("booking", "Cita no encontrada", async (sessi
           organizationId: session.organizationId,
           bookingId: id,
           startUtc: body.data.startUtc,
+          durationMinutes: body.data.durationMinutes,
         });
         return Response.json({ ok: true, label: result.label });
       }

@@ -56,7 +56,7 @@ try {
   await services.getByText("Impresión de lona", { exact: true }).first().waitFor();
   const brief = await services.innerText();
   check("a la vista solo nombre, costo y ganancia", ["Impresión de lona", "$1,000.00", "$400.00"].every((part) => brief.includes(part)) && !brief.includes("$1,400.00") && !brief.includes("Eliminar"), brief);
-  await services.locator("summary").first().tap();
+  await services.locator("button[aria-expanded]").first().tap();
   const text = await services.innerText();
   check("se ve cuánto cuesta, cuánto ganamos y a cuánto se vende", ["$1,000.00", "$400.00", "$1,400.00", "40%"].every((part) => text.includes(part)), text);
   const above = await page.evaluate(() => document.querySelector("[data-supplier-services]").getBoundingClientRect().top < document.querySelector("[data-supplier-record]").getBoundingClientRect().top);

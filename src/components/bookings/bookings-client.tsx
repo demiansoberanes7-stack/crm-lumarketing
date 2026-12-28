@@ -300,7 +300,9 @@ function BookingsBoard({ formOpen, setFormOpen, query, onFound, onFilter }: {
       }
       return {
         ...block,
-        sub: [booking.title ? booking.contact?.name : null, booking.assigneeName].filter(Boolean).join(" · ") || undefined,
+        sub: (booking.title && booking.contact?.name) || undefined,
+        // Un bloqueo de horario sin notas no necesita decirlo.
+        notes: booking.notes?.trim() || (booking.kind === "block" ? undefined : null),
         statusLabel: STATUS_LABEL[booking.status],
         canOpen: true,
         canDelete: true,

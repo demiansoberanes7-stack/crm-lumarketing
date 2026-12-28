@@ -9,7 +9,9 @@ import {
   Upload,
   UserCheck,
   X,
+  NotebookPen,
 } from "lucide-react";
+import { RecordSection } from "@/components/ui/record-sheet";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -694,8 +696,7 @@ function ContactDetailDialog({
         />
 
         <HealthCard contactId={contact.id} />
-        <div className="form-dialog-section mt-4 space-y-3" data-contact-note-history>
-          <h3 className="text-xs font-semibold uppercase text-muted-foreground">Historial de notas</h3>
+        <RecordSection icon={NotebookPen} title="Historial de notas" className="mt-4 space-y-3" data-contact-note-history>
           <div className="space-y-2">
             <label className="sr-only" htmlFor="contact-detail-new-note">Registrar nota en el historial</label>
             <Textarea
@@ -756,7 +757,7 @@ function ContactDetailDialog({
               ))}
             </ol>
           )}
-        </div>
+        </RecordSection>
         </div>
 
         <footer className="panel-actions flex shrink-0 flex-wrap gap-2 border-t px-5 py-4">

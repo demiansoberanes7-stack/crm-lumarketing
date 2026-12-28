@@ -6,14 +6,23 @@ import type { GridBlock } from "@/components/agenda/calendar-grid";
 import { Button } from "@/components/ui/button";
 import { activityTypeColor } from "@/lib/agenda/activity-types";
 import { dayLabelFullISO, hhmm } from "@/lib/agenda/view-model";
+import { cn } from "@/lib/utils";
 
 export type DayListItem = GridBlock & {
   statusLabel?: string;
+  /** Notas de la cita, en un renglón. `null` si no tiene; sin definir si no aplica. */
+  notes?: string | null;
   /** Una deuda no tiene pantalla de detalle a la que ir desde aquí. */
   canOpen: boolean;
   /** Tareas y deudas se borran en su propio módulo: el calendario solo las refleja. */
   canDelete: boolean;
 };
+
+/** Dos renglones bastan para reconocer la cita; completas se leen al abrirla. */
+export function ItemNotes({ notes }: { notes?: string | null }) {
+  if (notes === undefined) return null;
+  return <span data-item-notes className={cn("mt-0.5 line-clamp-2 break-words text-[13px]", notes ? "text-text-2" : "text-text-3")}>{notes ?? "Sin notas"}</span>;
+}
 
 /** Todo lo de un día, sin el tope de tres que impone la casilla del mes. */
 export function DayList({
@@ -116,6 +125,7 @@ export function DayList({
                     </span>
                     <span className="mt-1 block break-words text-sm font-semibold">{item.label}</span>
                     {item.sub && <span className="mt-0.5 block break-words text-sm text-text-2">{item.sub}</span>}
+                    <ItemNotes notes={item.notes} />
                     {item.meta && <span className="mt-0.5 block break-words text-xs text-text-3">{item.meta}</span>}
                   </>
                 );

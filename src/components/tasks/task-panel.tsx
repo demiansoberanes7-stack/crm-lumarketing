@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { Check, ChevronDown } from "lucide-react";
+import { CalendarDays, Check, ChevronDown } from "lucide-react";
 import { dayLabel, daysUntil } from "@/lib/inicio-pending";
 import { ContactPicker } from "@/components/contact-picker";
 import { partyFields, partyId } from "@/lib/party";
@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { ChoiceField } from "@/components/ui/choice-field";
 import { Badge } from "@/components/ui/badge";
 import { EditableField } from "@/components/ui/editable-field";
+import { DateTile, RecordGrid, RecordHero, RecordIcon } from "@/components/ui/record-sheet";
 import { Input } from "@/components/ui/input";
 import { LimitedInput, LimitedTextarea } from "@/components/ui/limited-field";
 import { PDF_TEXT_LIMITS } from "@/lib/pdf-text-limits";
@@ -177,6 +178,9 @@ export function TaskRow({ task, members, onUpdated, showProject, archived = fals
         ? "bg-info-tint text-info"
         : "bg-subtle text-text-3";
   const done = task.estado === "terminado";
+  const dueText = done ? "Tarea terminada"
+    : task.dueDate ? dayLabel(daysUntil(task.dueDate, new Date())).replace(/^./, (letter) => letter.toUpperCase())
+      : "Sin fecha límite";
   const summary = [
     task.dueDate && (done ? dueDateLabel(task.dueDate) : dayLabel(daysUntil(task.dueDate, new Date())).replace(/^./, (letter) => letter.toUpperCase())),
     showProject && task.projectName,
@@ -200,23 +204,28 @@ export function TaskRow({ task, members, onUpdated, showProject, archived = fals
     </div>
     <div className={expanded || archived || error || deleting ? "mt-3 space-y-3" : "hidden"}>
     {archived && <Badge variant="secondary">Archivada</Badge>}
-    {expanded && <div className="space-y-4 border-t pt-3">
-      {showProject && (task.projectId
-        ? <Link href={`/projects?projectId=${encodeURIComponent(task.projectId)}&taskId=${encodeURIComponent(task.id)}`} className="text-sm underline">{task.projectName}</Link>
-        : <span className="text-sm text-muted-foreground">Sin proyecto</span>)}
-      <EditableField label="Título" value={task.title} display={task.title} disabled={busy}
-        validate={(draft) => draft.trim() ? null : "La tarea necesita un título."}
-        onSave={(title) => save({ title: title.trim() })}>
-        {(draft, setDraft) => <LimitedTextarea aria-label="Título" rows={2} limit={PDF_TEXT_LIMITS.taskTitle} value={draft} onChange={(e) => setDraft(e.target.value)} />}
-      </EditableField>
-      <EditableField label="Descripción" value={task.description ?? ""} disabled={busy}
-        display={<span className="whitespace-pre-wrap">{task.description || "Sin descripción capturada."}</span>}
-        onSave={(description) => save({ description: description.trim() || null })}>
-        {(draft, setDraft) => <LimitedTextarea aria-label="Descripción" rows={5} limit={PDF_TEXT_LIMITS.taskDescription} value={draft} onChange={(e) => setDraft(e.target.value)} />}
-      </EditableField>
-      <div className="grid gap-4 sm:grid-cols-2">
+    {expanded && <div className="space-y-3 border-t pt-3" data-task-record>
+      <RecordHero lead={task.dueDate
+        ? <DateTile top={new Date(task.dueDate).toLocaleDateString("es-MX", { month: "short", timeZone: "UTC" }).replace(".", "")} day={Number(task.dueDate.slice(8, 10))} tone={overdue ? "danger" : undefined} />
+        : <RecordIcon icon={CalendarDays} className="h-12 w-12 rounded-[14px]" />}>
+        <p className={`text-base font-bold leading-snug ${overdue ? "text-danger-text" : ""}`}>{dueText}</p>
+        {showProject && (task.projectId
+          ? <Link href={`/projects?projectId=${encodeURIComponent(task.projectId)}&taskId=${encodeURIComponent(task.id)}`} className="text-sm underline">{task.projectName}</Link>
+          : <span className="text-sm text-muted-foreground">Sin proyecto</span>)}
+      </RecordHero>
+      <RecordGrid>
+        <EditableField label="Descripción" className="col-span-full" value={task.description ?? ""} disabled={busy}
+          display={<span className="whitespace-pre-wrap">{task.description || "Sin descripción capturada."}</span>}
+          onSave={(description) => save({ description: description.trim() || null })}>
+          {(draft, setDraft) => <LimitedTextarea aria-label="Descripción" rows={5} limit={PDF_TEXT_LIMITS.taskDescription} value={draft} onChange={(e) => setDraft(e.target.value)} />}
+        </EditableField>
+        <EditableField label="Título" className="col-span-full" value={task.title} display={task.title} disabled={busy}
+          validate={(draft) => draft.trim() ? null : "La tarea necesita un título."}
+          onSave={(title) => save({ title: title.trim() })}>
+          {(draft, setDraft) => <LimitedTextarea aria-label="Título" rows={2} limit={PDF_TEXT_LIMITS.taskTitle} value={draft} onChange={(e) => setDraft(e.target.value)} />}
+        </EditableField>
         <EditableField<string> label="Estado" value={task.estado} disabled={busy}
-          display={<span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${stateTone}`}>{TASK_STATES[task.estado] ?? task.estado}</span>}
+          display={<span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${stateTone}`}>{TASK_STATES[task.estado] ?? task.estado}</span>}
           onSave={(estado) => save({ estado })}>
           {(draft, setDraft) => <ChoiceField
             label="Estado"
@@ -234,7 +243,7 @@ export function TaskRow({ task, members, onUpdated, showProject, archived = fals
           {(draft, setDraft) => <ContactPicker label="Elige con quién es" value={draft} selectedContact={draft ? { id: draft, name: task.contactName ?? null } : null} onChange={setDraft} />}
         </EditableField>
         <EditableField label="Prioridad" value={task.priority ?? ""} disabled={busy}
-          display={<span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-xs font-semibold capitalize ${priorityTone}`}>{task.priority ?? "Sin prioridad"}</span>}
+          display={<span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${priorityTone}`}>{task.priority ? task.priority.replace(/^./, (letter) => letter.toUpperCase()) : "Sin definir"}</span>}
           onSave={(prioridad) => save({ prioridad: prioridad || null })}>
           {(draft, setDraft) => <ChoiceField
             label="Prioridad"
@@ -258,7 +267,7 @@ export function TaskRow({ task, members, onUpdated, showProject, archived = fals
           onSave={(dueDate) => save({ dueDate: dueDate ? `${dueDate}T12:00:00.000Z` : null })}>
           {(draft, setDraft) => <Input aria-label="Fecha límite" type="date" value={draft} onChange={(e) => setDraft(e.target.value)} />}
         </EditableField>
-        <EditableField label="Horario" value={{ start: localDateTimeValue(task.startAt), end: localDateTimeValue(task.endAt) }} disabled={busy}
+        <EditableField label="Horario" className={task.startAt && task.endAt ? "col-span-full" : undefined} value={{ start: localDateTimeValue(task.startAt), end: localDateTimeValue(task.endAt) }} disabled={busy}
           display={<span className="tabular-nums">{task.startAt && task.endAt ? `${date(task.startAt)} – ${new Date(task.endAt).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" })}` : "Sin horario"}</span>}
           validate={({ start, end }) => !start && !end ? null : !start || !end ? "Captura inicio y fin, o deja los dos vacíos." : end <= start ? "El fin debe ser posterior al inicio." : null}
           onSave={({ start, end }) => save({ startAt: start ? new Date(start).toISOString() : null, endAt: end ? new Date(end).toISOString() : null })}>
@@ -267,7 +276,7 @@ export function TaskRow({ task, members, onUpdated, showProject, archived = fals
             <label className="block text-xs">Fin<Input type="datetime-local" value={draft.end} min={draft.start || undefined} onChange={(e) => setDraft({ ...draft, end: e.target.value })} /></label>
           </>}
         </EditableField>
-      </div>
+      </RecordGrid>
       <TaskControl task={task} />
       <p className="text-xs tabular-nums text-text-2">Creada: {date(task.createdAt)}<br />Última actualización: {date(task.updatedAt)}</p>
       <div className="flex flex-wrap items-center gap-2 border-t pt-3">

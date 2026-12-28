@@ -195,6 +195,9 @@ jobs:
       # Corren aunque uno falle, para ver la lista completa en una vuelta.
       - name: fichas, instancias y limpieza
         run: $RECORRIDO scripts/e2e-fichas-instancias.mjs
+      - name: desplegables, notas del calendario y fichas
+        if: ${{ !cancelled() }}
+        run: $RECORRIDO scripts/e2e-desplegables-fichas.mjs
       - name: menú, insumos, sucursales y conocimiento
         if: ${{ !cancelled() }}
         run: $RECORRIDO scripts/e2e-menu-modulos.mjs
