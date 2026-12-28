@@ -649,14 +649,20 @@ async function showNotice(event) {
   let data = {};
   try { data = event.data?.json() ?? {}; } catch { /* sin contenido legible */ }
   // Apple retira el permiso a quien recibe y no muestra: siempre se enseña algo.
+  const tag = String(data.tag || "aviso");
+  const alarm = Number.isInteger(data.ring);
+  const previous = alarm ? await self.registration.getNotifications().catch(() => []) : [];
   await self.registration.showNotification(String(data.title || "Aviso de Arveo").slice(0, 120), {
     body: String(data.body || "Toca para ver el detalle.").slice(0, 200),
     icon: "/api/branding/app-icon?size=192",
-    tag: String(data.tag || "aviso"),
+    // Cada timbrazo lleva su etiqueta para que vuelva a sonar; el anterior se quita.
+    tag: alarm ? `${tag}#${data.ring}` : tag,
     renotify: true,
+    ...(alarm ? { requireInteraction: true, vibrate: [500, 200, 500, 200, 500, 200, 900] } : {}),
     lang: "es",
     data: { id: typeof data.id === "string" ? data.id : null, href: data.href },
   });
+  for (const notice of previous) if (notice.tag.startsWith(`${tag}#`) && notice.tag !== `${tag}#${data.ring}`) notice.close();
   if (Number.isInteger(data.badge)) await (data.badge > 0 ? self.navigator.setAppBadge?.(data.badge) : self.navigator.clearAppBadge?.())?.catch(() => undefined);
 }
 

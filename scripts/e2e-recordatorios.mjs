@@ -1,7 +1,7 @@
 /**
  * E2E de recordatorios: alta guiada, aviso en campana y celular, repetición,
  * «Hecho» sin saltarse la siguiente, pausa, permisos de asesor, otra empresa,
- * atrasados tras una caída y pantalla en computadora y teléfono.
+ * atrasados tras una caída, alarma con timbre y pantalla en computadora y teléfono.
  *
  * Requiere NOTIFICATIONS, FUNCIONES_NUEVAS=push y PUSH_TRUSTED_HOSTS=127.0.0.1.
  * Con APP_BASE_URL_2 (otro proceso sobre la misma base) comprueba que no se
@@ -34,7 +34,8 @@ const email = (name) => `${name}-${run}@e2e.test`;
 
 let pushes = 0;
 const pushPort = Number(process.env.PUSH_MOCK_PORT ?? 4012);
-const pushService = createServer((req, res) => { req.resume(); pushes += 1; res.writeHead(201).end(); });
+// Solo cuentan los de este celular: las alarmas de una corrida anterior sobre la misma base siguen sonando unos minutos.
+const pushService = createServer((req, res) => { req.resume(); if (req.url === `/tel-${run}`) pushes += 1; else console.log(`  · aviso de otra corrida: ${req.url}`); res.writeHead(201).end(); });
 await new Promise((resolve, reject) => pushService.once("error", reject).listen(pushPort, "127.0.0.1", resolve));
 
 const browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE } : {});
@@ -80,7 +81,16 @@ try {
   const settle = async () => { await until(async () => (await sql`select count(*)::int as n from app_event where status = 'pending' and run_at <= (now() at time zone 'UTC')`)[0].n, (n) => n === 0); await wait(1_000); };
 
   // ── Alta guiada en computadora ──
+  /** Cuenta los golpes del timbre: sin bocinas es lo que se puede comprobar. */
+  const countStrikes = (context) => context.addInitScript(() => {
+    window.__strikes = 0;
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (...args) { window.__strikes += 1; return start.apply(this, args); };
+  });
+  const strikes = (target) => target.evaluate(() => window.__strikes);
+  await countStrikes(owner.context); await countStrikes(marta.context);
   const page = await owner.context.newPage();
+  const alarm = page.locator("[data-reminder-alarm]");
   await page.goto("/recordatorios");
   await page.getByText("No hay recordatorios").waitFor();
   await page.getByRole("button", { name: "Agregar recordatorio" }).click();
@@ -112,6 +122,33 @@ try {
   check("avisa al celular", (await until(async () => pushes, (n) => n > 0)) === 1, pushes);
   // Si lo entregó el otro proceso, la pantalla lo ve en su revisión de cada minuto.
   check("la pantalla se actualiza sola", await shown(page.locator("[data-reminder]").getByText(/Era para el/), process.env.APP_BASE_URL_2 ? 65_000 : 8_000));
+
+  // ── Suena como alarma con el CRM abierto y se repite en el celular ──
+  check("con el CRM abierto sale la alarma", await shown(alarm.getByText("Revisar mensajes sin contestar"), process.env.APP_BASE_URL_2 ? 65_000 : 8_000));
+  const heard = await strikes(page); await wait(2_500);
+  check("el timbre suena y sigue sonando", heard > 0 && (await strikes(page)) > heard, heard);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/alarma.png` });
+  const older = (minutes) => sql`update notification_delivery v set sent_at = (now() at time zone 'UTC') - make_interval(mins => ${minutes}) from notification n where n.id = v.notification_id and n.subject_id = ${hourly.id} and v.channel = 'push' and v.status = 'SENT'`;
+  const waitTick = () => wait(12_000);
+  await waitTick();
+  check("no insiste antes de tiempo", pushes === 1, pushes);
+  await older(4);
+  check("sin atender, vuelve a sonar en el celular", (await until(async () => pushes, (n) => n > 1)) === 2, pushes);
+  check("la campana sigue con un solo aviso", (await alerts(hourly.id)).length === 1);
+  await sql`update notification set occurrences = 5 where subject_id = ${hourly.id}`;
+  await older(4); await waitTick();
+  check("deja de insistir al llegar al tope", pushes === 2, pushes);
+  await sql`update notification set occurrences = 1 where subject_id = ${hourly.id}`;
+  await alarm.getByRole("button", { name: "En 10 minutos" }).click();
+  await alarm.waitFor({ state: "detached" });
+  const quiet = await strikes(page); await older(4); await waitTick();
+  check("posponer calla el timbre y el celular", (await strikes(page)) === quiet && pushes === 2 && (await find(owner, hourly.id)).waiting, pushes);
+  const snoozed = await sql`update app_event set run_at = (now() at time zone 'UTC') where subject_id = ${hourly.id} and status = 'pending' returning extract(epoch from run_at - created_at) as elapsed`;
+  check("deja listo un solo aviso para después", snoozed.length === 1, snoozed);
+  check("al cumplirse vuelve a sonar en los dos", await shown(alarm, 65_000) && (await until(async () => pushes, (n) => n > 2)) === 3, pushes);
+  await alarm.getByRole("button", { name: "Detener alarma" }).click();
+  await older(4); await waitTick();
+  check("detenerla también calla al celular y no lo da por hecho", pushes === 3 && (await alarm.count()) === 0 && (await find(owner, hourly.id)).waiting, pushes);
   let now = await find(owner, hourly.id);
   const [{ next_at: next }] = await sql`select next_at from reminder where id = ${hourly.id}`;
   check("ya tiene programada la siguiente vez", now.waiting && next > new Date(), { now, next });
@@ -127,6 +164,10 @@ try {
   check("en pausa no tiene próximo aviso", (await sql`select next_at from reminder where id = ${hourly.id}`)[0].next_at === null && (await find(owner, hourly.id)).group === "pausados");
   await owner.api(`/api/recordatorios/${hourly.id}/estado`, "POST", { action: "reanudar" });
   check("al reanudar calcula el siguiente", new Date((await find(owner, hourly.id)).at) > new Date());
+
+  /** Si el recorrido cruza una hora del plan, ese aviso real se metería en las cuentas. */
+  const park = () => sql`update reminder set next_at = (now() at time zone 'UTC') + interval '1 day' where id = ${hourly.id}`;
+  await park();
 
   // ── Una sola vez ──
   const once = (await owner.api("/api/recordatorios", "POST", { title: "Renovar el dominio", repeat: "once", startsOn: day(3 * DAY), atTime: "10:00" })).id;
@@ -181,6 +222,7 @@ try {
   await owner.api("/api/notifications/preferences", "PUT", { minPriority: "informativa", mutedModules: [], schedule: { days: [(weekday + 3) % 7], from: "03:00", to: "03:05" } });
   // Es la misma hora del plan una y otra vez: se libera la clave que impide repetirla.
   for (let i = 1; i <= 2; i++) { await sql`update app_event set dedupe_key = dedupe_key || ${`-${i}`} where subject_id = ${hourly.id}`; await dueNow(hourly.id, `${i} seconds`); await until(async () => (await sql`select 1 from reminder where id = ${hourly.id} and next_at > (now() at time zone 'UTC')`).length, (n) => n > 0); await settle(); }
+  await park();
   const held = await sql`select v.status from notification_delivery v join notification n on n.id = v.notification_id where n.subject_id = ${hourly.id} and v.channel = 'crm' and n.delivered_at is null`;
   check("en horario de silencio no se acumulan", held.filter((row) => row.status === "PENDING").length === 1 && held.some((row) => row.status === "CANCELLED"), held);
 
@@ -210,6 +252,17 @@ try {
   await dueNow(forMarta);
   const phone = await marta.context.newPage();
   await phone.goto("/recordatorios");
+  // Sin un toque el navegador no deja sonar: la persona ya venía usando el CRM.
+  await phone.locator("[data-reminder]").first().waitFor();
+  await phone.locator("h1").first().tap();
+  check("avisa que su celular no está activado", await shown(phone.locator('[data-alarm-status="sin-celular"]').getByRole("link", { name: "Activar en mi celular" })));
+  const ringing = phone.locator("[data-reminder-alarm]");
+  check("la alarma sale también en su teléfono", await shown(ringing.getByText("Confirmar visitas del día"), 65_000));
+  check("los botones de la alarma se tocan con el pulgar", (await ringing.locator("button").evaluateAll((items) => items.length === 3 && items.every((item) => item.getBoundingClientRect().height >= 44))));
+  if (SHOTS) { await wait(600); await phone.screenshot({ path: `${SHOTS}/celular-alarma.png` }); }
+  check("la alarma de la asesora no suena a la dueña", (await owner.api("/api/recordatorios/sonando")).reminders.length === 0);
+  await ringing.getByRole("button", { name: "Detener alarma" }).tap();
+  await ringing.waitFor({ state: "detached" });
   await phone.locator("[data-reminder]").first().waitFor();
   await phone.getByText(/Era para el/).waitFor({ timeout: 15_000 });
   const fits = () => phone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);

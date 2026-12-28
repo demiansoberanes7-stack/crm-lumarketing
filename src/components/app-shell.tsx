@@ -15,6 +15,7 @@ import { DeviceCache } from "@/components/device-cache";
 import { QuickStart } from "@/components/quick-start";
 import { OutcomeWindow } from "@/components/outcome-window";
 import { PushBridge } from "@/components/notifications/push-bridge";
+import { ReminderAlarm } from "@/components/reminders/reminder-alarm";
 import { VisitingBanner } from "@/components/visiting-banner";
 import { CommandPalette, useCommandPaletteShortcut } from "@/components/command-palette";
 import { useUnreadCount } from "@/components/use-unread-count";
@@ -283,6 +284,7 @@ export function AppShell({
       <DialogFocus />
       <SelectMenu />
       <ConfirmHost />
+      {notifications && <ReminderAlarm />}
       <CommandPalette open={searchOpen} agenda={agenda} navPreferences={navPreferences} role={role} onOpenChange={setSearchOpen} />
     </div>
   );
