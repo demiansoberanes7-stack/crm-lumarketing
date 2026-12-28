@@ -109,7 +109,7 @@ try {
   await page.getByRole("heading", { name: "Seguimiento", exact: true }).waitFor();
   check("la ficha separa Datos básicos y Seguimiento", (await page.locator("[data-contact-record]").getByText("Teléfono").count()) === 1 && (await page.locator("[data-contact-followup]").getByText("Etapa").count()) === 1);
   check("un prospecto no trae datos de contrato", (await page.locator("[data-contact-contract]").count()) === 0);
-  const pair = await Promise.all(["Nombre", "Teléfono"].map((label) => page.locator(`[data-contact-record] [data-inline-field="${label}"]`).boundingBox()));
+  const pair = await Promise.all(["Teléfono", "Canal"].map((label) => page.locator(`[data-contact-record] [data-inline-field="${label}"]`).boundingBox()));
   check("los datos van en dos columnas", pair[0].y === pair[1].y && pair[1].x > pair[0].x, pair);
   const spill = await page.locator(".panel-actions button").evaluateAll((buttons) => buttons.filter((button) => button.scrollWidth > button.clientWidth + 1).map((button) => button.textContent));
   check("los botones de abajo no se salen", spill.length === 0, spill);
@@ -169,7 +169,8 @@ try {
   await shot("proyecto-estados");
   await page.locator("[data-register-option=completado]").tap();
   await page.getByRole("dialog").getByRole("alert").waitFor();
-  check("con etapas pendientes no se termina y dice por qué", /Faltan? \d+/.test(await page.getByRole("dialog").getByRole("alert").innerText()));
+  const pending = await page.getByRole("dialog").getByRole("alert").innerText();
+  check("con etapas pendientes no se termina y dice por qué", /Faltan? \d+/.test(pending), pending);
   await page.getByRole("dialog").getByRole("button", { name: "Cerrar" }).tap();
   await setStatus("en_proceso"); await statusIs("en_proceso");
   await setStatus("cancelado"); await statusIs("cancelado");
@@ -182,7 +183,7 @@ try {
   const [linked] = await query(`select id from project_task where project_id = $1 and title = 'Medir la sala'`, [projectId]);
   await page.goto(`/projects?projectId=${projectId}&taskId=${linked.id}`);
   const row = page.getByRole("listitem", { name: "Tarea: Medir la sala" });
-  await row.getByText("Fecha límite").waitFor();
+  await row.getByText("Fecha límite", { exact: true }).waitFor();
   await page.waitForTimeout(500);
   check("un enlace a una tarea llega hasta ella", await row.evaluate((node) => { const { top } = node.getBoundingClientRect(); return top >= 0 && top < window.innerHeight; }));
 

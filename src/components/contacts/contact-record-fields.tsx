@@ -1,10 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { FileText, Flag, Target, UserRound } from "lucide-react";
 import type { ContactDto } from "@/lib/types";
 import type { CrmMember } from "@/components/member-picker";
 import { CONTRACT_FIELD_GROUPS, type ContractField } from "@/components/contacts/contract-data-fields";
 import { InlineField } from "@/components/ui/inline-field";
+import { RecordGrid, RecordHero, RecordIcon, RecordSection } from "@/components/ui/record-sheet";
+import { Pill } from "@/components/phone-list";
 import type { Choice } from "@/components/ui/choice-field";
 import { INSIGHT_TONES, type InsightTone } from "@/lib/chart-colors";
 import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
@@ -102,7 +105,7 @@ export function ContactRecordFields({ contact, stage, tones, isAdmin, contactTyp
     return (
       <InlineField
         key={key} label={label} value={value} placeholder={placeholder} limit={CONTRACT_DATA_LIMITS[key]}
-        className={kind === "area" ? "sm:col-span-2" : undefined}
+        className={kind === "area" ? "col-span-full" : undefined}
         kind={key === "MONEDA" ? "select" : kind === "fecha" ? "date" : kind === "monto" ? "money" : kind === "area" ? "area" : "text"}
         allowText={kind === "monto"}
         display={kind === "fecha" ? longDay(value) : undefined}
@@ -114,45 +117,61 @@ export function ContactRecordFields({ contact, stage, tones, isAdmin, contactTyp
 
   return (
     <>
-      <section className="form-dialog-section" data-contact-record>
-        <h3 className="mb-3 text-base font-bold">Datos básicos</h3>
-        <div className="grid grid-cols-2 gap-x-5 gap-y-3">
-          <InlineField label="Nombre" value={contact.name} required limit={120} onSave={(name) => save({ name })} />
+      <RecordHero
+        className="mb-3"
+        data-contact-summary
+        lead={<RecordIcon icon={Target} className="h-12 w-12 rounded-[14px]" />}
+        aside={contact.amountCents == null ? null : <>
+          <p className="text-xs text-text-2">Monto</p>
+          <p className="text-base font-bold tabular-nums text-success-text">{formatMoneyCents(contact.amountCents, "MXN")}</p>
+        </>}
+        footer={<>
+          <Pill>{contactTypeLabels[tipo as keyof ContactTypeLabels] ?? tipo}</Pill>
+          {contact.priority && <Pill tone={contact.priority === "alta" ? "danger" : contact.priority === "media" ? "warning" : "neutral"}>Prioridad {contact.priority}</Pill>}
+          {contact.archivedAt && <Pill tone="warning">Archivado</Pill>}
+        </>}
+      >
+        <p className="text-xs text-text-2">Va en la etapa</p>
+        <p className="break-words text-lg font-bold leading-snug">{stage?.name ?? contact.stageName ?? "Sin etapa"}</p>
+      </RecordHero>
+
+      <RecordSection icon={UserRound} title="Datos básicos" data-contact-record>
+        <RecordGrid>
+          <InlineField label="Nombre" className="col-span-full" value={contact.name} required limit={120} onSave={(name) => save({ name })} />
           <InlineField label="Teléfono" kind="tel" value={contact.phone ?? ""} display={contact.phone ? formatPhone(contact.phone) : null} limit={20} tone="text-success-text" onSave={text("phone")} />
-          <InlineField label="Correo" className="col-span-2" kind="email" value={fichaText("email")} onSave={(email) => save({ ficha: { email: email || null } })} />
           <InlineField label="Canal" value={CHANNEL_LABEL[contact.channel as Channel] ?? contact.channel} tone={tone("channel")} />
+          <InlineField label="Correo" className="col-span-full" kind="email" value={fichaText("email")} onSave={(email) => save({ ficha: { email: email || null } })} />
           <InlineField
-            label="Medio de contacto" kind="select" value={medium} tone={tone("medium")} options={withCurrent(MEDIUM_CHOICES, medium, MEDIUM_LABELS.red_social)}
+            label="Medio de contacto" className="col-span-full" kind="select" value={medium} tone={tone("medium")} options={withCurrent(MEDIUM_CHOICES, medium, MEDIUM_LABELS.red_social)}
             onSave={(value) => { const [kind, detail] = value.split(":"); return save({ medium: kind || null, mediumDetail: detail || null }); }}
           />
-        </div>
-      </section>
+        </RecordGrid>
+      </RecordSection>
 
-      <section className="form-dialog-section mt-3" data-contact-followup>
-        <h3 className="mb-3 text-base font-bold">Seguimiento</h3>
-        <div className="grid grid-cols-2 gap-x-5 gap-y-3">
+      <RecordSection icon={Flag} title="Seguimiento" className="mt-3" data-contact-followup>
+        <RecordGrid>
           <InlineField label="Tipo de contacto" kind="select" value={tipo} options={contactTypeOptions(contactTypeLabels)} onSave={(value) => save({ tipo: value })} />
+          <InlineField label="Prioridad" kind="select" value={contact.priority ?? ""} options={PRIORITY_CHOICES} tone={tone("priority")} onSave={text("priority")} />
           {stage || stages.length > 0 ? (
             <InlineField
-              label="Etapa" kind="select" value={stage?.id ?? ""} tone={tone("stage")}
+              label="Etapa" className="col-span-full" kind="select" value={stage?.id ?? ""} tone={tone("stage")}
               options={withCurrent(stages, stage?.id ?? "", stage?.name ?? "Sin capturar")}
               onSave={(stageId) => save({ stageId })}
             />
-          ) : <InlineField label="Etapa" value={contact.stageName ?? ""} tone={tone("stage")} />}
+          ) : <InlineField label="Etapa" className="col-span-full" value={contact.stageName ?? ""} tone={tone("stage")} />}
           {isAdmin ? (
             <InlineField
-              label="Responsable" kind="select" value={contact.assignedUserId ?? ""}
+              label="Responsable" className="col-span-full" kind="select" value={contact.assignedUserId ?? ""}
               options={withCurrent([{ value: "", label: "Sin asignar" }, ...members.map((member) => ({ value: member.userId, label: member.name || member.email }))], contact.assignedUserId ?? "", contact.assignedUserName ?? "Miembro no disponible")}
               onSave={text("assignedUserId")}
             />
-          ) : <InlineField label="Responsable" value={contact.assignedUserName ?? "Sin asignar"} />}
-          <InlineField label="Prioridad" kind="select" value={contact.priority ?? ""} options={PRIORITY_CHOICES} tone={tone("priority")} onSave={text("priority")} />
+          ) : <InlineField label="Responsable" className="col-span-full" value={contact.assignedUserName ?? "Sin asignar"} />}
           <InlineField label="Monto" kind="money" value={pesos(contact.amountCents)} display={formatMoneyCents(contact.amountCents, "MXN")} tone="text-success-text" onSave={async (value) => save({ amountCents: toCents(value) })} />
           {contact.estado === "cliente" && !contact.archivedAt
             ? <InlineField label="Estado" kind="select" value={contact.customerStatus ?? "activo"} options={STATUS_CHOICES} tone={tone("status")} onSave={(customerStatus) => save({ customerStatus })} />
             : <InlineField label="Estado" value={contact.archivedAt ? "Archivado" : "Prospecto"} tone={tone("status")} />}
           <InlineField
-            label="Fuente" kind="select" value={captured ? contact.source!.value : ""} tone={tone("source")}
+            label="Fuente" className="col-span-full" kind="select" value={captured ? contact.source!.value : ""} tone={tone("source")}
             options={[
               { value: "", label: contact.source && !captured ? `${SOURCE_LABELS[contact.source.value]} · deducida` : "Sin identificar" },
               ...SOURCE_VALUES.map((value) => ({ value, label: SOURCE_LABELS[value] })),
@@ -166,29 +185,29 @@ export function ContactRecordFields({ contact, stage, tones, isAdmin, contactTyp
               <InlineField label="Monto de compra" kind="money" value={pesos(contact.purchaseAmountCents)} display={formatMoneyCents(contact.purchaseAmountCents ?? null, "MXN")} onSave={async (value) => save({ purchaseAmountCents: toCents(value) })} />
             </>
           )}
-          <InlineField label="Intereses" kind="area" className="col-span-2" value={fichaText("interests")} onSave={(interests) => save({ ficha: { interests: interests || null } })} />
+          <InlineField label="Intereses" kind="area" className="col-span-full" value={fichaText("interests")} onSave={(interests) => save({ ficha: { interests: interests || null } })} />
           {extra.map(([key, value]) => (
             <InlineField key={key} label={fichaLabel(key)} value={fichaValueText(value)} onSave={(next) => save({ ficha: { [key]: next ? parseFichaValue(next, value) : null } })} />
           ))}
-        </div>
-      </section>
+        </RecordGrid>
+      </RecordSection>
 
       {/* Los datos para contrato se piden cuando ya es cliente. */}
-      {contact.estado === "cliente" && <details className="form-dialog-section mt-3" data-contact-contract>
-        <summary className="min-h-11 cursor-pointer content-center text-sm font-bold">Datos del contrato</summary>
+      {contact.estado === "cliente" && <details className="record-section mt-3" data-contact-contract>
+        <summary className="cursor-pointer text-base font-bold"><span className="inline-flex w-[calc(100%-1.5rem)] items-center gap-3 align-middle"><RecordIcon icon={FileText} />Datos del contrato</span></summary>
         <p data-contract-missing className={`my-3 rounded-md border p-2 text-xs ${missing.length ? "border-warning-soft bg-warning-tint text-warning-text" : "border-success-soft bg-success-tint text-success-text"}`}>
           {missing.length ? `Para el contrato falta: ${missing.join(", ")}.` : "El contrato de este cliente se llenará completo."}
         </p>
-        <div className="grid gap-x-5 gap-y-3 sm:grid-cols-2">
+        <RecordGrid>
           <InlineField label="RFC" value={contact.rfc ?? ""} limit={20} onSave={text("rfc")} />
           <InlineField label="Fecha de nacimiento" kind="date" value={birthDate} display={longDay(birthDate)} onSave={text("birthDate")} />
-          <InlineField label="Domicilio" className="sm:col-span-2" value={contact.address ?? ""} limit={500} onSave={text("address")} />
+          <InlineField label="Domicilio" className="col-span-full" value={contact.address ?? ""} limit={500} onSave={text("address")} />
           <InlineField label="Lugar de nacimiento" value={contact.birthPlace ?? ""} limit={120} onSave={text("birthPlace")} />
           <InlineField label="Ocupación" value={contact.occupation ?? ""} limit={120} onSave={text("occupation")} />
           <InlineField label="Estado civil" kind="select" value={contact.maritalStatus ?? ""} options={withCurrent(MARITAL_CHOICES, contact.maritalStatus ?? "")} onSave={text("maritalStatus")} />
           {contractField({ key: "REPRESENTANTE_COMPRADOR", label: "Representante legal (opcional)" })}
           {CONTRACT_FIELD_GROUPS.flatMap((group) => group.fields).map(contractField)}
-        </div>
+        </RecordGrid>
       </details>}
     </>
   );

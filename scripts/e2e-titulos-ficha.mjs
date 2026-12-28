@@ -77,9 +77,10 @@ for (const theme of ["light", "dark"]) {
   await event.click();
   const detalle = page.getByRole("dialog", { name: `Detalle de ${cita}` });
   await detalle.waitFor();
-  for (const label of ["Fecha y hora", "Duración", "Contacto", "Responsable", "Lugar o modalidad", "Notas"]) {
-    const color = await colorOf(detalle.getByText(label, { exact: true }));
-    check(`${theme}: «${label}» de la cita lleva el color de título`, color === EXPECTED[theme], color);
+  // En la cita, cada dato va en su tarjeta: el valor arriba y su nombre, más tenue, abajo.
+  for (const label of ["Contacto", "Responsable", "Lugar o modalidad", "Notas"]) {
+    const [name, value] = await detalle.getByText(label, { exact: true }).evaluate((el) => [el, el.parentElement.querySelector("[data-field-value]")].map((part) => getComputedStyle(part).color));
+    check(`${theme}: «${label}» de la cita se distingue de su valor`, name !== value, { name, value });
   }
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/cita-${theme}.png` });
 }

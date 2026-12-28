@@ -5,14 +5,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { EditableField } from "@/components/ui/editable-field";
-import { Label } from "@/components/ui/label";
+import { DateTile, RecordGrid, RecordHero, RecordItem } from "@/components/ui/record-sheet";
 import { Textarea } from "@/components/ui/textarea";
-import { MessageCircle, Pencil, Trash2, X, Check, UserX, CalendarX } from "lucide-react";
-import { zonedInputToUtc } from "@/lib/caltodo";
+import { CalendarClock, CalendarX, Check, ChevronDown, ChevronRight, MessageCircle, Trash2, UserX, X } from "lucide-react";
 import { webHref } from "@/lib/safe-url";
-import { formatPhone } from "@/lib/utils";
+import { cn, formatPhone } from "@/lib/utils";
 import { whatsappLink } from "@/lib/whatsapp-link";
 import { hhmm } from "@/lib/agenda/view-model";
+import { durationLabel, RescheduleForm } from "@/components/agenda/reschedule-form";
 import { STATUS_LABEL } from "@/components/agenda/labels";
 import type { BookingDto, SlotDto } from "@/lib/agenda/dto";
 import { ContactPicker } from "@/components/contact-picker";
@@ -59,35 +59,10 @@ export function BookingDetail({
   const chatLink = whatsappLink(booking.contact?.phone ?? "");
   const maxDuration = isBlock ? 1440 : 600;
   const [rescheduling, setRescheduling] = useState(false);
-  const [customDay, setCustomDay] = useState("");
-  const [customStart, setCustomStart] = useState("");
-  const [moveError, setMoveError] = useState<string | null>(null);
-
-  // Se ofrecen TODOS los huecos del rango visible, no solo los de otro día: el
-  // que ya no esté libre lo dirá el servidor, y ese mensaje es más útil que un
-  // filtrado hecho aquí con la zona del navegador.
-  const nearSlots = slots.filter((s) => s.startUtc !== booking.scheduledAtUtc);
 
   // Solo viaja el dato que se tocó: corregir una nota jamás debe re-validar el
   // hueco ni pisar lo que otra persona cambió mientras tanto.
   const update = (fields: Record<string, unknown>) => onAct({ action: "update", ...fields });
-
-  async function moveUtc(startUtc: string) {
-    setMoveError(null);
-    if (await onAct({ action: "reschedule", startUtc })) setRescheduling(false);
-  }
-
-  // La hora se lee en la ZONA DEL CALENDARIO, igual que en el alta: si se
-  // interpretara con la del navegador, la cita llegaría corrida.
-  async function moveCustom() {
-    if (!customDay || !customStart) return;
-    const when = zonedInputToUtc(`${customDay}T${customStart}`, timezone);
-    if (!when) {
-      setMoveError("Esa fecha y hora no se pueden interpretar.");
-      return;
-    }
-    await moveUtc(when.toISOString());
-  }
 
   return (
     <aside className="space-y-4 p-4 sm:p-5">
@@ -100,7 +75,7 @@ export function BookingDetail({
               label="Motivo"
               hideLabel
               value={booking.title ?? ""}
-              display={<h3 className="text-base font-semibold leading-snug">{booking.title ?? "Cita"}</h3>}
+              display={<span className="flex items-center gap-1"><h3 className="min-w-0 text-lg font-semibold leading-snug">{booking.title ?? "Cita"}</h3><ChevronRight className="h-4 w-4 shrink-0 text-text-2" aria-hidden /></span>}
               disabled={busy}
               error={error}
               onSave={(title) => update({ title: title.trim() || null })}
@@ -117,109 +92,65 @@ export function BookingDetail({
       </div>
       {error && <p role="alert" className="rounded-lg bg-danger-tint px-3 py-2 text-sm text-danger-text">{error}</p>}
 
-      <div className="flex flex-wrap gap-1">
-        <Badge variant={STATUS_BADGE[booking.status]}>
-          {STATUS_LABEL[booking.status]}
-        </Badge>
-        {isBlock ? (
-          <Badge variant="secondary">Bloqueo</Badge>
-        ) : (
-          <Badge variant="secondary">
-            {booking.source === "ai"
-              ? "Agendó la IA"
-              : booking.source === "google"
-                ? "Google Calendar"
-                : "Manual"}
+      <RecordHero
+        data-booking-when
+        className="relative"
+        lead={<DateTile top={new Date(`${booking.dayIso}T12:00:00Z`).toLocaleDateString("es-MX", { month: "short", timeZone: "UTC" }).replace(".", "")} day={Number(booking.dayIso.slice(8, 10))} />}
+        aside={booking.status === "agendada" ? <ChevronDown className={cn("h-5 w-5 text-text-2 transition-transform", rescheduling && "rotate-180")} aria-hidden /> : null}
+        footer={<>
+          <Badge variant={STATUS_BADGE[booking.status]}>
+            {STATUS_LABEL[booking.status]}
           </Badge>
+          {isBlock ? (
+            <Badge variant="secondary">Bloqueo</Badge>
+          ) : (
+            <Badge variant="secondary">
+              {booking.source === "ai"
+                ? "Agendó la IA"
+                : booking.source === "google"
+                  ? "Google Calendar"
+                  : "Manual"}
+            </Badge>
+          )}
+          {booking.isTest && <Badge variant="secondary">Prueba</Badge>}
+          {booking.linkPending && booking.status !== "cancelada" && (
+            <Badge variant="warning">Sin enlace</Badge>
+          )}
+        </>}
+      >
+        <p className="text-lg font-bold leading-snug tabular-nums">{booking.time} – {hhmm(booking.endMinutes)}</p>
+        <p className="text-sm text-text-2">{booking.weekday} {booking.date} · {durationLabel(booking.durationMinutes)}</p>
+        {booking.status === "agendada" && (
+          <button
+            type="button"
+            disabled={busy}
+            aria-label="Reagendar"
+            title="Reagendar"
+            aria-expanded={rescheduling}
+            onClick={() => setRescheduling((r) => !r)}
+            className="absolute inset-0 rounded-[17px] hover:bg-foreground/5 active:bg-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed"
+          />
         )}
-        {booking.isTest && <Badge variant="secondary">Prueba</Badge>}
-        {booking.linkPending && booking.status !== "cancelada" && (
-          <Badge variant="warning">Sin enlace</Badge>
-        )}
-      </div>
+      </RecordHero>
+      {rescheduling && <RescheduleForm booking={booking} timezone={timezone} slots={slots} busy={busy} onAct={onAct} onDone={() => setRescheduling(false)} />}
 
-      <div className="space-y-3 border-t pt-3">
-        <div className="flex items-start gap-2">
-          <div className="min-w-0 flex-1">
-            <p className="text-xs font-medium text-field-label">Fecha y hora</p>
-            <p className="text-sm">
-              {booking.weekday} {booking.date} · {booking.time} – {hhmm(booking.endMinutes)}
-            </p>
-          </div>
-          {booking.status === "agendada" && (
-            <button
-              type="button"
-              disabled={busy}
-              aria-label="Reagendar"
-              title="Reagendar"
-              aria-expanded={rescheduling}
-              onClick={() => setRescheduling((r) => !r)}
-              className="-my-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-text-2 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-            >
-              {rescheduling ? <X className="h-4 w-4" aria-hidden /> : <Pencil className="h-4 w-4" strokeWidth={1.8} aria-hidden />}
-            </button>
-          )}
-        </div>
-      {rescheduling && (
-        <div className="space-y-2 rounded-sm bg-subtle p-2">
-          <p className="text-xs text-text-3">
-            Huecos libres de tu horario. Si el que quieres no está, impón la hora
-            y el servidor dirá por qué no.
-          </p>
-          {nearSlots.length === 0 && (
-            <p className="text-sm text-text-3">
-              No hay huecos libres en el rango que estás viendo.
-            </p>
-          )}
-          <div className="flex max-h-40 flex-wrap gap-1 overflow-y-auto">
-            {nearSlots.slice(0, 40).map((s) => (
-              <Button
-                key={s.startUtc}
-                size="sm"
-                variant="secondary"
-                disabled={busy}
-                onClick={() => void moveUtc(s.startUtc)}
-              >
-                {s.dayLabel}, {s.time}
-              </Button>
-            ))}
-          </div>
-          <div className="flex flex-wrap items-end gap-2">
-            <div className="space-y-1">
-              <Label htmlFor="res-day">Día</Label>
-              <Input
-                id="res-day"
-                type="date"
-                value={customDay}
-                onChange={(e) => setCustomDay(e.target.value)}
-                className="w-40"
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="res-start">Hora</Label>
-              <Input
-                id="res-start"
-                type="time"
-                step={300}
-                value={customStart}
-                onChange={(e) => setCustomStart(e.target.value)}
-                className="w-32"
-              />
-            </div>
-            <Button
-              size="sm"
-              disabled={busy || !customDay || !customStart}
-              onClick={() => void moveCustom()}
-            >
-              Mover
-            </Button>
-          </div>
-          {moveError && <p className="text-xs text-danger">{moveError}</p>}
-        </div>
-      )}
+      <RecordGrid>
         <EditableField
+          label="Notas"
+          className="col-span-full"
+          value={booking.notes ?? ""}
+          display={<span className="whitespace-pre-wrap">{booking.notes ?? "Sin notas"}</span>}
+          disabled={busy}
+          error={error}
+          onSave={(notes) => update({ notes: notes.trim() || null })}
+        >
+          {(draft, setDraft) => (
+            <Textarea aria-label="Notas" rows={4} value={draft} onChange={(e) => setDraft(e.target.value)} />
+          )}
+        </EditableField>
+        {/* En una cita agendada va junto a la fecha y se cambia al reagendar. */}
+        {booking.status !== "agendada" && <EditableField
           label="Duración"
-          labelClassName="text-field-label"
           value={booking.durationMinutes}
           display={`${booking.durationMinutes} min`}
           disabled={busy}
@@ -241,11 +172,11 @@ export function BookingDetail({
               onChange={(e) => setDraft(Number(e.target.value) || 0)}
             />
           )}
-        </EditableField>
+        </EditableField>}
         {!isBlock && (
           <EditableField
             label="Contacto"
-            labelClassName="text-field-label"
+            className="col-span-full"
             value={booking.contact?.id ?? null}
             display={booking.contact?.name || "Sin contacto"}
             disabled={busy}
@@ -262,28 +193,26 @@ export function BookingDetail({
           </EditableField>
         )}
         {!isBlock && booking.contact && (
-          <div>
-            <p className="text-xs font-medium text-field-label">Teléfono</p>
+          <RecordItem label="Teléfono" className="col-span-full">
             {booking.contact.phone && chatLink ? (
               <a
                 href={chatLink}
                 target="_blank"
                 rel="noreferrer noopener"
                 aria-label={`Escribir por WhatsApp a ${booking.contact.name}, ${formatPhone(booking.contact.phone)}`}
-                className="-my-2 inline-flex min-h-10 items-center gap-1.5 text-sm text-brand-text underline underline-offset-4"
+                className="-my-2.5 inline-flex min-h-10 items-center gap-1.5 text-brand-text underline underline-offset-4"
               >
                 <MessageCircle className="h-4 w-4" aria-hidden />
                 <span className="tabular-nums">{formatPhone(booking.contact.phone)}</span>
                 · Abrir WhatsApp
               </a>
             ) : (
-              <p className="text-sm">{booking.contact.phone || "Sin teléfono"}</p>
+              <p>{booking.contact.phone || "Sin teléfono"}</p>
             )}
-          </div>
+          </RecordItem>
         )}
         <EditableField
           label="Responsable"
-          labelClassName="text-field-label"
           value={booking.userId}
           display={booking.assigneeName ?? "Sin asignar"}
           disabled={busy}
@@ -294,7 +223,6 @@ export function BookingDetail({
         </EditableField>
         <EditableField
           label="Lugar o modalidad"
-          labelClassName="text-field-label"
           value={booking.location ?? ""}
           display={booking.location ?? "Sin indicar"}
           disabled={busy}
@@ -306,8 +234,7 @@ export function BookingDetail({
           )}
         </EditableField>
         {booking.meetingLink && (
-          <div>
-            <p className="text-xs font-medium text-field-label">Enlace</p>
+          <RecordItem label="Enlace" className="col-span-full">
             <a
               href={webHref(booking.meetingLink) ?? undefined}
               target="_blank"
@@ -316,22 +243,9 @@ export function BookingDetail({
             >
               Unirse a la reunión
             </a>
-          </div>
+          </RecordItem>
         )}
-        <EditableField
-          label="Notas"
-          labelClassName="text-field-label"
-          value={booking.notes ?? ""}
-          display={<span className="whitespace-pre-wrap">{booking.notes ?? "Sin notas"}</span>}
-          disabled={busy}
-          error={error}
-          onSave={(notes) => update({ notes: notes.trim() || null })}
-        >
-          {(draft, setDraft) => (
-            <Textarea aria-label="Notas" rows={4} value={draft} onChange={(e) => setDraft(e.target.value)} />
-          )}
-        </EditableField>
-      </div>
+      </RecordGrid>
 
       {booking.linkPending && booking.status !== "cancelada" && (
         <div className="space-y-2 rounded-sm bg-subtle p-2">
@@ -363,9 +277,15 @@ export function BookingDetail({
             </>
           )}
           {booking.status === "agendada" && (
-            <Button variant="outline" className="h-12" disabled={busy} onClick={() => void onAct({ action: "cancel" })}>
-              <CalendarX aria-hidden /> {isBlock ? "Quitar bloqueo" : "Cancelar cita"}
-            </Button>
+            isBlock ? (
+              <Button variant="outline" className="h-12" disabled={busy} onClick={() => void onAct({ action: "cancel" })}>
+                <CalendarX aria-hidden /> Quitar bloqueo
+              </Button>
+            ) : (
+              <Button variant="outline" className="h-12" disabled={busy} onClick={() => setRescheduling(true)}>
+                <CalendarClock aria-hidden /> Reagendar cita
+              </Button>
+            )
           )}
           <Button
             className="h-12 bg-danger-text text-background hover:opacity-90"

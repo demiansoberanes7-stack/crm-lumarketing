@@ -199,7 +199,7 @@ export const MODULOS = [
     pasos: [
       { t: "Agendar una cita", s: ["Toca «Nueva actividad».", "Deja el tipo en «Cita».", "Elige a la persona de la lista.", "Elige responsable, fecha, hora y duración.", "Escribe el lugar.", "Toca «Crear cita»."] },
       { t: "Cambiar de día u hora", s: ["Toca la cita.", "Toca el lápiz junto a la fecha.", "Elige el nuevo horario y guarda.", "Avisa a la persona: puedes tocar su teléfono para abrir WhatsApp."] },
-      { t: "Registrar el resultado", s: ["Después de la cita, ábrela.", "Toca «Más acciones».", "Elige «Realizada», «No asistió» o «Cancelar cita»."] },
+      { t: "Registrar el resultado", s: ["Después de la cita, ábrela.", "Baja a «Acciones».", "Elige «Realizada» o «No asistió». Si cambió la fecha, usa «Reagendar cita»."] },
     ],
     despues: ["La cita aparece en el calendario del responsable y en «Próximas citas».", "El Dashboard cuenta las citas del periodo.", "La cita no mueve la tarjeta sola: cámbiala tú en Pipeline."],
     errores: [
