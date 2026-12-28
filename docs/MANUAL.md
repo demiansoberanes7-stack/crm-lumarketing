@@ -110,6 +110,10 @@ al WhatsApp que esa persona guardó; si no guardó ninguno, al número general. 
 abiertas, tiempo de lectura y clics salen en el Dashboard, en «Catálogo web», con el filtro por
 asesor de siempre. Se guardan sumadas por día, sin datos de quien visita, y no cuentan las del equipo.
 
+En la ficha de una propiedad publicada, «Sitio web» trae solo el enlace de esa propiedad con el número
+de su asesor asignado, listo para copiar. Si escribes otra dirección, se usa la tuya; al borrarla vuelve
+la automática.
+
 ### Panel SaaS
 
 Está en Ajustes → Panel SaaS y solo lo ve quien opera la instancia, con `saas` en

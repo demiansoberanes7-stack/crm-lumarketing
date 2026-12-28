@@ -19,6 +19,7 @@ import { canManageTeam } from "@/lib/auth/team-roles";
 import { validateProjectMember } from "@/server/projects/members";
 import { galleryByProducts, primaryImagesByProducts } from "@/server/catalog/images";
 import { costSummariesByProducts } from "@/server/catalog/costs";
+import { propertyPages } from "@/server/catalog/property-pages";
 import {
   createCatalogProduct,
   listCatalogProducts,
@@ -42,10 +43,13 @@ export const GET = withPermission("catalog:access", async (session, req: Request
   // la vez. Si falla el costo, falla la rejilla entera: «sin receta» (`null`) es
   // un estado real, un error disfrazado de catálogo vacío no.
   const ids = products.map((p) => p.id);
-  const [images, costs, imagesByProduct] = await Promise.all([
+  const [images, costs, imagesByProduct, pages] = await Promise.all([
     primaryImagesByProducts(session.organizationId, ids),
     costSummariesByProducts(session.organizationId, canManageTeam(session.role) ? ids : []),
     galleryByProducts(session.organizationId, ids),
+    // Un enlace que falla no tumba el inventario: la ficha sale sin él.
+    propertyPages(session.organizationId, products, canManageTeam(session.role) || session.visiting ? null : session.userId)
+      .catch((error): Awaited<ReturnType<typeof propertyPages>> => { console.error("[catalogo] sin enlaces públicos:", error); return {}; }),
   ]);
   const supplierNames = new Map(supplierRows.map((supplier) => [supplier.id, supplier.tradeName || supplier.name]));
 
@@ -57,6 +61,7 @@ export const GET = withPermission("catalog:access", async (session, req: Request
     commissionRateBps: canManageTeam(session.role) ? p.commissionRateBps : null,
       primaryImage: images[p.id] ?? null,
       images: imagesByProduct[p.id] ?? [],
+      webPage: pages[p.id] ?? null,
       costSummary: canManageTeam(session.role) ? costs[p.id] ?? null : null,
     })),
   });

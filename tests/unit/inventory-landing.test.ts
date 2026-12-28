@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { landingLogo, landingPage, landingTypes, landingWhatsapp, landingWhatsappUrl, toLandingItem } from "@/lib/inventory-landing";
+import { landingLogo, landingPage, landingTypes, landingWhatsapp, landingWhatsappUrl, propertyPage, toLandingItem } from "@/lib/inventory-landing";
 
 const product = {
   id: "prod_12345678",
@@ -91,5 +91,30 @@ describe("botón de WhatsApp", () => {
     const url = new URL(landingWhatsappUrl("526645550140", item, "https://crm.test/x")!);
     expect(url.origin + url.pathname).toBe("https://wa.me/526645550140");
     expect(url.searchParams.get("text")).toBe("Hola, me interesa: Casa & jardín | Tijuana (LMK-1)\nhttps://crm.test/x");
+  });
+});
+
+describe("enlace de la propiedad para «Sitio web»", () => {
+  const input = {
+    landing: { enabled: true, path: "/inventario/norte", whatsapp: "526645550140" },
+    origin: "https://crm.example.test",
+    product: { id: "cat_1", available: true, estado: "disponible" },
+    advisor: { code: "abcdef1234", whatsapp: "526645550199" },
+  };
+
+  it("lleva la clave del asesor", () => {
+    expect(propertyPage(input)).toEqual({ url: "https://crm.example.test/inventario/norte/cat_1?a=abcdef1234", note: "Quien lo abra le escribe al WhatsApp del asesor." });
+  });
+
+  it("avisa cuando los mensajes no le llegan al asesor", () => {
+    expect(propertyPage({ ...input, advisor: { code: "abcdef1234", whatsapp: "" } }).note).toContain("no ha guardado su WhatsApp");
+    const sinAsesor = propertyPage({ ...input, advisor: null, landing: { ...input.landing, whatsapp: "" } });
+    expect(sinAsesor).toEqual({ url: "https://crm.example.test/inventario/norte/cat_1", note: "Sin asesor asignado: la página no muestra botón de WhatsApp." });
+  });
+
+  it("no da enlace a una página que respondería 404", () => {
+    expect(propertyPage({ ...input, landing: { ...input.landing, enabled: false } }).url).toBeNull();
+    expect(propertyPage({ ...input, product: { ...input.product, estado: "vendido" } }).url).toBeNull();
+    expect(propertyPage({ ...input, product: { ...input.product, available: false } }).url).toBeNull();
   });
 });
