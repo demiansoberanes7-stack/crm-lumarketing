@@ -271,7 +271,7 @@ try {
   const settings = await open("admin", { width: 1280, height: 900 });
   await settings.goto("/settings/notifications");
   await settings.getByRole("button", { name: "Agregar regla" }).click();
-  await settings.getByLabel("Nombre").fill("Cotización grande");
+  await settings.getByLabel("Nombre", { exact: true }).fill("Cotización grande");
   await settings.getByLabel("Evento").selectOption("quote.accepted");
   await settings.getByRole("button", { name: "Agregar condición" }).click();
   await settings.getByLabel("Valor de la condición 1").fill("500000");

@@ -65,6 +65,7 @@ try {
   check("un insumo no pide ganancia", (await page.getByLabel(/^Ganancia/).count()) === 0);
   await shot("proveedor-insumo-form");
   await page.getByRole("button", { name: "Guardar insumo" }).tap();
+  await page.locator("summary", { hasText: "Cera de soya" }).tap();
   const cost = page.locator('[data-inline-field="Costo por kilo"]');
   await cost.waitFor();
   check("muestra el costo por kilo", /180\.50.*por kilo/.test(await cost.innerText()), await cost.innerText());
