@@ -1,3 +1,4 @@
+import { notifySoon } from "@/server/notifications/events";
 import { and, eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
@@ -85,6 +86,7 @@ async function upsertCommentIntoInbox(input: {
 
   // ── Ingest en la Bandeja (solo comentarios nuevos) ──
   if (!isNew) return false;
+  notifySoon(organizationId, "comment.created");
 
   const identity = commentContactIdentity(platform, comment.authorExternalId);
   const { contact } = await getOrCreateContactByIdentity(organizationId, {

@@ -1,3 +1,4 @@
+import { notifySoon } from "@/server/notifications/events";
 import { and, eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
@@ -120,6 +121,7 @@ async function upsertReviewIntoInbox(input: {
       replyComment: review.replyComment,
       repliedAt,
     });
+    notifySoon(organizationId, "review.created");
   } else {
     await db
       .update(schema.googleBusinessReview)

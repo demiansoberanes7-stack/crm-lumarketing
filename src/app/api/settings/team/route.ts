@@ -1,3 +1,4 @@
+import { notifySoon } from "@/server/notifications/events";
 import { planBlock } from "@/server/saas/access";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -106,6 +107,7 @@ export const POST = withAdmin(async (session, req: Request) => {
       role: body.data.role,
     })
     .onConflictDoNothing();
+  notifySoon(session.organizationId, "team.joined");
 
   return Response.json({ ok: true }, { status: 201 });
 });

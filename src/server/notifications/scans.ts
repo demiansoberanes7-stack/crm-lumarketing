@@ -1,5 +1,6 @@
 import { and, eq, sql, type SQL } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
+import { scoped } from "@/lib/db/tenant";
 import type { EventType } from "@/lib/notifications/catalog";
 import { getBusinessSettings } from "@/server/business-settings";
 import { ensureNotificationDefaults } from "./defaults";
@@ -9,6 +10,10 @@ import { eventRow } from "./events";
 const LOOKBACK_MS = 3 * 86_400_000;
 const LIMIT = 200;
 const LOCK_KEY = 725_025;
+/** Lo que Markitos tiene para contestar antes de avisarle a una persona. */
+export const AI_HEAD_START_MS = 30_000;
+/** Holgura de una regla «al momento»: el reloj de la base puede ir un poco adelante. */
+const CLOCK_SLACK_MS = 5_000;
 
 type Found = { id: string; anchor: string; data: Record<string, unknown> };
 type Range = { organizationId: string; from: string; to: string; timezone: string };
@@ -172,6 +177,8 @@ const SCANS: Partial<Record<EventType, { subject: string; ahead?: true; fromNow?
       select c.id, c.last_inbound_at::text as anchor, jsonb_build_object('channel', c.channel) as data
       from conversation c join contact k on k.id = c.contact_id and k.archived_at is null
       where c.organization_id = ${organizationId} and c.is_test = false and c.unread_count > 0 and c.last_inbound_at between ${at(from)} and ${at(to)}
+        and (c.last_inbound_at <= ${at(new Date(Date.now() - AI_HEAD_START_MS).toISOString())} or c.ai_enabled = false or c.handoff_at is not null
+          or not exists (select 1 from agent_profile a where a.organization_id = c.organization_id and a.enabled = true and not a.disabled_channels ? c.channel))
         and not exists (select 1 from message o where o.organization_id = c.organization_id and o.conversation_id = c.id and o.direction = 'out' and o.status <> 'failed' and o.created_at > c.last_inbound_at)
       order by c.last_inbound_at limit ${LIMIT}`,
   },
@@ -274,46 +281,70 @@ const quotesExpiring = (organizationId: string, now: string, until: string) => s
     and q.valid_until > ${at(now)} and q.valid_until <= ${at(until)}
   order by q.valid_until limit ${LIMIT}`;
 
+type RuleRow = typeof schema.alertRule.$inferSelect;
+type Executor = Pick<ReturnType<typeof getDb>, "execute">;
+
+async function findEvents(db: Executor, rules: RuleRow[], now: Date): Promise<(typeof schema.appEvent.$inferInsert)[]> {
+  const rows: (typeof schema.appEvent.$inferInsert)[] = [];
+  for (const rule of rules) {
+    const type = rule.eventType as EventType;
+    const threshold = rule.thresholdMinutes! * 60_000;
+    const scan = SCANS[type];
+    let query: SQL | null = null;
+    if (type === "quote.expiring") {
+      query = quotesExpiring(rule.organizationId, now.toISOString(), new Date(now.getTime() + threshold).toISOString());
+    } else if (scan) {
+      // Una regla que acaba de nacer no avisa de lo que ya había pasado antes de ella.
+      const since = Math.max(now.getTime() - threshold - LOOKBACK_MS, scan.fromNow ? rule.createdAt.getTime() - threshold : 0);
+      const until = now.getTime() - threshold + (threshold === 0 ? CLOCK_SLACK_MS : 0);
+      if (!scan.ahead && since >= until) continue;
+      query = scan.query({
+        organizationId: rule.organizationId,
+        from: new Date(scan.ahead ? now.getTime() : since).toISOString(),
+        to: new Date(scan.ahead ? now.getTime() + threshold : until).toISOString(),
+        timezone: (await getBusinessSettings(rule.organizationId)).timezone,
+      });
+    }
+    if (!query) continue;
+    const found = (await db.execute(query)) as unknown as Found[];
+    rows.push(...found.map((item) => eventRow({
+      organizationId: rule.organizationId, type, ruleId: rule.id, actorUserId: null, severity: rule.priority,
+      subject: { type: scan?.subject ?? "quote", id: item.id }, data: item.data,
+      dedupeKey: `${rule.id}:${item.id}:${item.anchor}`,
+    }, now)));
+  }
+  return rows;
+}
+
+/** `dedupe_key` es única: encontrar lo mismo dos veces no avisa dos veces. */
+async function saveEvents(rows: (typeof schema.appEvent.$inferInsert)[]): Promise<number> {
+  let created = 0;
+  for (let start = 0; start < rows.length; start += LIMIT) {
+    created += (await getDb().insert(schema.appEvent).values(rows.slice(start, start + LIMIT)).onConflictDoNothing().returning({ id: schema.appEvent.id })).length;
+  }
+  return created;
+}
+
 /** Revisa las reglas por tiempo. Un turno en la base evita que dos procesos la hagan a la vez. */
 export async function scanOnce(now = new Date()): Promise<number> {
   const organizations = await getDb().select({ id: schema.organization.id }).from(schema.organization);
   for (const { id } of organizations) await ensureNotificationDefaults(id);
 
-  return getDb().transaction(async (tx) => {
+  const rows = await getDb().transaction(async (tx) => {
     const [lock] = (await tx.execute(sql`select pg_try_advisory_xact_lock(${LOCK_KEY}) as ok`)) as unknown as { ok: boolean }[];
-    if (!lock?.ok) return 0;
+    if (!lock?.ok) return [];
     const rules = await tx.select().from(schema.alertRule)
       .where(and(eq(schema.alertRule.active, true), sql`${schema.alertRule.thresholdMinutes} is not null`));
-    let created = 0;
-    for (const rule of rules) {
-      const type = rule.eventType as EventType;
-      const threshold = rule.thresholdMinutes! * 60_000;
-      const scan = SCANS[type];
-      let query: SQL | null = null;
-      if (type === "quote.expiring") {
-        query = quotesExpiring(rule.organizationId, now.toISOString(), new Date(now.getTime() + threshold).toISOString());
-      } else if (scan) {
-        // Una regla que acaba de nacer no avisa de lo que ya había pasado antes de ella.
-        const since = Math.max(now.getTime() - threshold - LOOKBACK_MS, scan.fromNow ? rule.createdAt.getTime() - threshold : 0);
-        const until = now.getTime() - threshold;
-        if (!scan.ahead && since >= until) continue;
-        query = scan.query({
-          organizationId: rule.organizationId,
-          from: new Date(scan.ahead ? now.getTime() : since).toISOString(),
-          to: new Date(scan.ahead ? now.getTime() + threshold : until).toISOString(),
-          timezone: (await getBusinessSettings(rule.organizationId)).timezone,
-        });
-      }
-      if (!query) continue;
-      const found = (await tx.execute(query)) as unknown as Found[];
-      if (found.length === 0) continue;
-      const rows = await tx.insert(schema.appEvent).values(found.map((item) => eventRow({
-        organizationId: rule.organizationId, type, ruleId: rule.id, actorUserId: null, severity: rule.priority,
-        subject: { type: scan?.subject ?? "quote", id: item.id }, data: item.data,
-        dedupeKey: `${rule.id}:${item.id}:${item.anchor}`,
-      }, now))).onConflictDoNothing().returning({ id: schema.appEvent.id });
-      created += rows.length;
-    }
-    return created;
+    return findEvents(tx, rules, now);
   });
+  return saveEvents(rows);
+}
+
+/** Lo mismo para un solo evento de un negocio, en cuanto acaba de pasar. */
+export async function scanEvent(organizationId: string, type: EventType, now = new Date()): Promise<number> {
+  await ensureNotificationDefaults(organizationId);
+  const rules = await getDb().select().from(schema.alertRule)
+    .where(scoped(schema.alertRule.organizationId, organizationId,
+      eq(schema.alertRule.eventType, type), eq(schema.alertRule.active, true), eq(schema.alertRule.thresholdMinutes, 0)));
+  return saveEvents(await findEvents(getDb(), rules, now));
 }
