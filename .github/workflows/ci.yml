@@ -113,7 +113,7 @@ jobs:
   recorridos:
     name: base limpia · arranque · recorridos
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45 # tarda 27; un equipo lento de GitHub pasó de 30 y lo cortó sin fallar nada
 
     services:
       postgres:
