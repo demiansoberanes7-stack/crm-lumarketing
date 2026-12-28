@@ -143,6 +143,8 @@ jobs:
       NOTIFICATIONS: "on"
       MEDIA_DIR: /tmp/crm-media
       OSV_BASE_URL: http://127.0.0.1:4012
+      # El servicio de avisos del celular, simulado por scripts/e2e-avisos-rapidos.mjs.
+      PUSH_TRUSTED_HOSTS: 127.0.0.1
       # Apagada por defecto; aquí se enciende para el recorrido de caídas.
       DEVICE_CACHE: "on"
       # Deja en cero el tope de altas de esta base entre un recorrido y otro.
@@ -187,6 +189,9 @@ jobs:
       # Primero: comprueba los avisos de plataforma, que son del primer negocio de la base.
       - name: centro de notificaciones
         run: $RECORRIDO scripts/e2e-notificaciones.mjs
+      - name: avisos al momento
+        if: ${{ !cancelled() }}
+        run: $RECORRIDO scripts/e2e-avisos-rapidos.mjs
       # Corren aunque uno falle, para ver la lista completa en una vuelta.
       - name: fichas, instancias y limpieza
         run: $RECORRIDO scripts/e2e-fichas-instancias.mjs

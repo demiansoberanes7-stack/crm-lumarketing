@@ -7,11 +7,16 @@ motor decide a quién, cuándo y por dónde.
 
 1. **Evento.** Llega por `publishWebhook`, por `recordEvent` o de la revisión de cada minuto
    (`src/server/notifications/scans.ts`), que detecta lo que depende del tiempo.
+   Lo que nace con plazo 0 avisa al momento: quien lo guarda llama a `notifySoon` y se revisa solo
+   ese evento. Hoy lo hacen mensaje, correo, comentario, reseña, oferta, contrato, encuesta y
+   persona nueva; los demás esperan a la revisión de cada minuto, que también recoge lo que se pierda.
+   Si a la IA le toca contestar un mensaje, tiene 30 segundos antes de que se avise a una persona.
 2. **Regla.** Cada negocio tiene las suyas en Ajustes → Notificaciones: evento, condiciones,
    prioridad, destinatarios, canales, horario y espera entre avisos iguales.
 3. **Destinatarios.** Un asesor solo recibe lo de sus clientes. Se vuelve a comprobar al entregar.
 4. **Preferencias.** Cada persona elige prioridad mínima, módulos, eventos, horario y zona horaria.
 5. **Cola.** Tabla `notification_delivery`, un renglón por canal, con hasta cinco intentos cada vez más espaciados.
+   La campana, el celular y el correo se entregan por separado: uno lento no detiene a los otros.
 6. **Canales.** `crm` (campana), `email` (lista del negocio) y `push` (celular y computadora). Para
    agregar otro basta un proveedor en `dispatcher.ts`.
 

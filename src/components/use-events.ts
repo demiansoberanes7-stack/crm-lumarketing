@@ -108,7 +108,18 @@ export function useEvents(handlers: EventHandlers): void {
     };
     connect();
 
+    // Al volver a la pantalla o a la red no se agota la espera del reintento.
+    const wake = () => {
+      if (document.visibilityState !== "visible" || source.readyState !== EventSource.CLOSED) return;
+      clearTimeout(retry);
+      connect();
+    };
+    document.addEventListener("visibilitychange", wake);
+    window.addEventListener("online", wake);
+
     return () => {
+      document.removeEventListener("visibilitychange", wake);
+      window.removeEventListener("online", wake);
       clearTimeout(retry);
       source.close();
     };

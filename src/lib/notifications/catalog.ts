@@ -49,7 +49,7 @@ export type EventDefinition = {
   priority: Priority;
   /** Datos del evento que una regla puede comparar. */
   fields: Record<string, EventField>;
-  /** Evento por tiempo: el CRM lo revisa cada minuto con el plazo de cada regla. */
+  /** Evento por tiempo: el CRM lo revisa cada minuto con el plazo de cada regla. Los que nacen en 0 avisan al momento. */
   threshold?: { label: string; defaultMinutes: number };
 };
 
@@ -59,25 +59,25 @@ const amount: EventField = { label: "Monto", type: "money" };
 export const EVENTS = {
   "saas.due_soon": { label: "Un negocio de tu instancia está por vencer", module: "sistema", category: "negocio", scope: "plataforma", priority: "media", fields: {}, threshold: { label: "Minutos antes de vencer", defaultMinutes: 4320 } },
   "saas.overdue": { label: "Un negocio de tu instancia venció", module: "sistema", category: "negocio", scope: "plataforma", priority: "alta", fields: {}, threshold: { label: "Minutos después de vencer", defaultMinutes: 1 } },
-  "supply.low": { label: "Un insumo se está terminando", module: "insumos", category: "negocio", scope: "empresa", priority: "alta", fields: { quedan: { label: "Cantidad que queda", type: "number" } }, threshold: { label: "Minutos después de llegar al mínimo", defaultMinutes: 1 } },
-  "supply.out": { label: "Un insumo se terminó", module: "insumos", category: "negocio", scope: "empresa", priority: "alta", fields: {}, threshold: { label: "Minutos después de terminarse", defaultMinutes: 1 } },
-  "production.created": { label: "Se registró una elaboración", module: "insumos", category: "negocio", scope: "empresa", priority: "informativa", fields: { pieces: { label: "Piezas", type: "number" } }, threshold: { label: "Minutos después", defaultMinutes: 1 } },
-  "branch.product_out": { label: "Un producto se agotó en una sucursal", module: "inventario", category: "negocio", scope: "empresa", priority: "media", fields: {}, threshold: { label: "Minutos después de agotarse", defaultMinutes: 1 } },
-  "offer.created": { label: "Oferta nueva por una propiedad", module: "inventario", category: "negocio", scope: "empresa", priority: "alta", fields: {}, threshold: { label: "Minutos después", defaultMinutes: 1 } },
-  "contact.customer": { label: "Cliente nuevo", module: "prospectos", category: "negocio", scope: "empresa", priority: "informativa", fields: {}, threshold: { label: "Minutos después", defaultMinutes: 1 } },
+  "supply.low": { label: "Un insumo se está terminando", module: "insumos", category: "negocio", scope: "empresa", priority: "alta", fields: { quedan: { label: "Cantidad que queda", type: "number" } }, threshold: { label: "Minutos después de llegar al mínimo", defaultMinutes: 0 } },
+  "supply.out": { label: "Un insumo se terminó", module: "insumos", category: "negocio", scope: "empresa", priority: "alta", fields: {}, threshold: { label: "Minutos después de terminarse", defaultMinutes: 0 } },
+  "production.created": { label: "Se registró una elaboración", module: "insumos", category: "negocio", scope: "empresa", priority: "informativa", fields: { pieces: { label: "Piezas", type: "number" } }, threshold: { label: "Minutos después", defaultMinutes: 0 } },
+  "branch.product_out": { label: "Un producto se agotó en una sucursal", module: "inventario", category: "negocio", scope: "empresa", priority: "media", fields: {}, threshold: { label: "Minutos después de agotarse", defaultMinutes: 0 } },
+  "offer.created": { label: "Oferta nueva por una propiedad", module: "inventario", category: "negocio", scope: "empresa", priority: "alta", fields: {}, threshold: { label: "Minutos después", defaultMinutes: 0 } },
+  "contact.customer": { label: "Cliente nuevo", module: "prospectos", category: "negocio", scope: "empresa", priority: "informativa", fields: {}, threshold: { label: "Minutos después", defaultMinutes: 0 } },
   "contact.birthday": { label: "Cumpleaños de un cliente", module: "prospectos", category: "negocio", scope: "empresa", priority: "baja", fields: {}, threshold: { label: "Minutos antes del día", defaultMinutes: 480 } },
-  "email.received": { label: "Correo nuevo en el buzón", module: "bandeja", category: "negocio", scope: "empresa", priority: "baja", fields: {}, threshold: { label: "Minutos sin leerlo", defaultMinutes: 1 } },
-  "comment.created": { label: "Comentario nuevo en tus páginas", module: "bandeja", category: "negocio", scope: "empresa", priority: "baja", fields: {}, threshold: { label: "Minutos sin contestarlo", defaultMinutes: 1 } },
-  "review.created": { label: "Reseña nueva en Google", module: "bandeja", category: "negocio", scope: "empresa", priority: "media", fields: { rating: { label: "Estrellas", type: "number" } }, threshold: { label: "Minutos después", defaultMinutes: 1 } },
-  "contract.created": { label: "Contrato guardado", module: "cotizaciones", category: "negocio", scope: "empresa", priority: "informativa", fields: {}, threshold: { label: "Minutos después", defaultMinutes: 1 } },
+  "email.received": { label: "Correo nuevo en el buzón", module: "bandeja", category: "negocio", scope: "empresa", priority: "baja", fields: {}, threshold: { label: "Minutos sin leerlo", defaultMinutes: 0 } },
+  "comment.created": { label: "Comentario nuevo en tus páginas", module: "bandeja", category: "negocio", scope: "empresa", priority: "baja", fields: {}, threshold: { label: "Minutos sin contestarlo", defaultMinutes: 0 } },
+  "review.created": { label: "Reseña nueva en Google", module: "bandeja", category: "negocio", scope: "empresa", priority: "media", fields: { rating: { label: "Estrellas", type: "number" } }, threshold: { label: "Minutos después", defaultMinutes: 0 } },
+  "contract.created": { label: "Contrato guardado", module: "cotizaciones", category: "negocio", scope: "empresa", priority: "informativa", fields: {}, threshold: { label: "Minutos después", defaultMinutes: 0 } },
   "charge.due_soon": { label: "Cobro por vencer", module: "finanzas", category: "negocio", scope: "empresa", priority: "media", fields: { pendiente: { ...amount, label: "Saldo pendiente" } }, threshold: { label: "Minutos antes de vencer", defaultMinutes: 4320 } },
   "debt.due_soon": { label: "Pago de una deuda próximo", module: "finanzas", category: "negocio", scope: "empresa", priority: "alta", fields: {}, threshold: { label: "Minutos antes del pago", defaultMinutes: 4320 } },
   "rent.ending": { label: "Un contrato de renta está por terminar", module: "finanzas", category: "negocio", scope: "empresa", priority: "media", fields: {}, threshold: { label: "Minutos antes de terminar", defaultMinutes: 43200 } },
-  "task.completed": { label: "Tarea terminada", module: "tareas", category: "negocio", scope: "empresa", priority: "informativa", fields: {}, threshold: { label: "Minutos después", defaultMinutes: 1 } },
+  "task.completed": { label: "Tarea terminada", module: "tareas", category: "negocio", scope: "empresa", priority: "informativa", fields: {}, threshold: { label: "Minutos después", defaultMinutes: 0 } },
   "project.due_soon": { label: "Entrega de un proyecto próxima", module: "proyectos", category: "negocio", scope: "empresa", priority: "media", fields: {}, threshold: { label: "Minutos antes de la entrega", defaultMinutes: 4320 } },
-  "survey.answered": { label: "Un cliente contestó la encuesta de entrega", module: "proyectos", category: "negocio", scope: "empresa", priority: "media", fields: { overall: { label: "Calificación", type: "number" } }, threshold: { label: "Minutos después", defaultMinutes: 1 } },
-  "team.login": { label: "Alguien entró al CRM", module: "equipo", category: "negocio", scope: "empresa", priority: "informativa", fields: {}, threshold: { label: "Minutos después", defaultMinutes: 1 } },
-  "backup.failed": { label: "Falló un respaldo", module: "sistema", category: "aplicacion", scope: "plataforma", priority: "critica", fields: {}, threshold: { label: "Minutos después", defaultMinutes: 1 } },
+  "survey.answered": { label: "Un cliente contestó la encuesta de entrega", module: "proyectos", category: "negocio", scope: "empresa", priority: "media", fields: { overall: { label: "Calificación", type: "number" } }, threshold: { label: "Minutos después", defaultMinutes: 0 } },
+  "team.login": { label: "Alguien entró al CRM", module: "equipo", category: "negocio", scope: "empresa", priority: "informativa", fields: {}, threshold: { label: "Minutos después", defaultMinutes: 0 } },
+  "backup.failed": { label: "Falló un respaldo", module: "sistema", category: "aplicacion", scope: "plataforma", priority: "critica", fields: {}, threshold: { label: "Minutos después", defaultMinutes: 0 } },
   "property.submitted": { label: "Propiedad por aprobar", module: "inventario", category: "negocio", scope: "empresa", priority: "alta", fields: {} },
   "contact.assigned": { label: "Contacto asignado a un asesor", module: "prospectos", category: "negocio", scope: "empresa", priority: "media", fields: {} },
   "lead.created": { label: "Prospecto nuevo", module: "prospectos", category: "negocio", scope: "empresa", priority: "media", fields: {} },
@@ -88,7 +88,7 @@ export const EVENTS = {
   "lead.lost": { label: "Prospecto perdido", module: "prospectos", category: "negocio", scope: "empresa", priority: "baja", fields: { lossReason: { label: "Motivo", type: "text" } } },
   "contact.at_risk": { label: "Un cliente cayó en riesgo", module: "prospectos", category: "negocio", scope: "empresa", priority: "media", fields: { score: { label: "Calificación", type: "number" } } },
   "lead.stale": { label: "Prospecto sin seguimiento", module: "prospectos", category: "negocio", scope: "empresa", priority: "media", fields: {}, threshold: { label: "Minutos sin movimiento", defaultMinutes: 3 * 1440 } },
-  "conversation.message": { label: "Mensaje nuevo de un cliente", module: "bandeja", category: "negocio", scope: "empresa", priority: "baja", fields: { channel: { label: "Canal", type: "text" } }, threshold: { label: "Minutos sin leerlo", defaultMinutes: 1 } },
+  "conversation.message": { label: "Mensaje nuevo de un cliente", module: "bandeja", category: "negocio", scope: "empresa", priority: "baja", fields: { channel: { label: "Canal", type: "text" } }, threshold: { label: "Minutos sin leerlo", defaultMinutes: 0 } },
   "conversation.unanswered": { label: "Cliente sin respuesta", module: "bandeja", category: "negocio", scope: "empresa", priority: "alta", fields: { channel: { label: "Canal", type: "text" } }, threshold: { label: "Minutos sin respuesta", defaultMinutes: 15 } },
   "conversation.handoff": { label: "Markitos pide una persona", module: "bandeja", category: "negocio", scope: "empresa", priority: "alta", fields: { reason: { label: "Motivo", type: "option", options: { cliente: "Lo pidió el cliente", modelo: "Lo decidió la IA", error: "Falló la IA", ventana: "Se cerró la ventana de 24 horas" } } } },
   "message.failed": { label: "Un mensaje no se pudo enviar", module: "bandeja", category: "negocio", scope: "empresa", priority: "alta", fields: {} },
@@ -109,9 +109,9 @@ export const EVENTS = {
   "booking.soon": { label: "Cita próxima", module: "calendario", category: "negocio", scope: "empresa", priority: "alta", fields: {}, threshold: { label: "Minutos antes de la cita", defaultMinutes: 30 } },
   "booking.created": { label: "Cita nueva", module: "calendario", category: "negocio", scope: "empresa", priority: "media", fields: {} },
   "booking.updated": { label: "Cita modificada", module: "calendario", category: "negocio", scope: "empresa", priority: "media", fields: {} },
-  "campaign.finished": { label: "Terminó un envío masivo", module: "marketing", category: "negocio", scope: "empresa", priority: "informativa", fields: {}, threshold: { label: "Minutos después de terminar", defaultMinutes: 1 } },
-  "campaign.failed": { label: "Un envío masivo tuvo errores", module: "marketing", category: "negocio", scope: "empresa", priority: "alta", fields: { failed: { label: "Mensajes con error", type: "number" } }, threshold: { label: "Minutos después de terminar", defaultMinutes: 1 } },
-  "team.joined": { label: "Persona nueva en el equipo", module: "equipo", category: "negocio", scope: "empresa", priority: "media", fields: {}, threshold: { label: "Minutos después del alta", defaultMinutes: 1 } },
+  "campaign.finished": { label: "Terminó un envío masivo", module: "marketing", category: "negocio", scope: "empresa", priority: "informativa", fields: {}, threshold: { label: "Minutos después de terminar", defaultMinutes: 0 } },
+  "campaign.failed": { label: "Un envío masivo tuvo errores", module: "marketing", category: "negocio", scope: "empresa", priority: "alta", fields: { failed: { label: "Mensajes con error", type: "number" } }, threshold: { label: "Minutos después de terminar", defaultMinutes: 0 } },
+  "team.joined": { label: "Persona nueva en el equipo", module: "equipo", category: "negocio", scope: "empresa", priority: "media", fields: {}, threshold: { label: "Minutos después del alta", defaultMinutes: 0 } },
   "automation.failed": { label: "Una automatización falló", module: "ia", category: "aplicacion", scope: "empresa", priority: "alta", fields: {} },
   "ai.failed": { label: "La IA no pudo responder", module: "ia", category: "aplicacion", scope: "empresa", priority: "alta", fields: {} },
   "connection.failed": { label: "Falló una conexión", module: "conexiones", category: "aplicacion", scope: "empresa", priority: "alta", fields: { source: { label: "Servicio", type: "text" } } },
@@ -160,7 +160,7 @@ export type RuleRecipients = z.infer<typeof recipientsSchema>;
 export const RULE_CHANNELS = ["email", "push"] as const;
 export type RuleChannel = (typeof RULE_CHANNELS)[number];
 
-const minutes = (max: number) => z.number().int().min(1).max(max);
+const minutes = (max: number, min = 1) => z.number().int().min(min).max(max);
 export const ruleSchema = z
   .object({
     name: z.string().trim().min(3, "Escribe un nombre").max(120),
@@ -168,7 +168,7 @@ export const ruleSchema = z
     eventType: z.string().refine(isEventType, "Evento desconocido").transform((value) => value as EventType),
     match: z.enum(["all", "any"]).default("all"),
     conditions: z.array(conditionSchema).max(8).default([]),
-    thresholdMinutes: minutes(43_200).nullish().transform((value) => value ?? null),
+    thresholdMinutes: minutes(43_200, 0).nullish().transform((value) => value ?? null),
     minCount: z.number().int().min(1).max(1000).default(1),
     windowMinutes: minutes(1440).nullish().transform((value) => value ?? null),
     priority: z.enum(PRIORITIES),
@@ -192,7 +192,7 @@ export const ruleSchema = z
       if (field.options && !Object.hasOwn(field.options, String(condition.value))) issue("Elige una opción de la lista");
     }
     if (rule.minCount > 1 && !rule.windowMinutes) ctx.addIssue({ code: "custom", path: ["windowMinutes"], message: "Indica en cuántos minutos deben repetirse" });
-    if (event.threshold && !rule.thresholdMinutes) ctx.addIssue({ code: "custom", path: ["thresholdMinutes"], message: "Indica el plazo" });
+    if (event.threshold && !rule.thresholdMinutes && !(rule.thresholdMinutes === 0 && event.threshold.defaultMinutes === 0)) ctx.addIssue({ code: "custom", path: ["thresholdMinutes"], message: "Indica el plazo" });
     if (!event.threshold && rule.thresholdMinutes) ctx.addIssue({ code: "custom", path: ["thresholdMinutes"], message: "Este evento no usa plazo" });
   });
 export type RuleInput = z.infer<typeof ruleSchema>;

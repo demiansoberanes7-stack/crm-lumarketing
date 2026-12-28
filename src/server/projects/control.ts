@@ -1,3 +1,4 @@
+import { notifySoon } from "@/server/notifications/events";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
@@ -201,4 +202,5 @@ export async function saveSurvey(delivery: NonNullable<Awaited<ReturnType<typeof
   const saved = await getDb().insert(projectSurvey).values({ projectId: delivery.projectId, organizationId: delivery.organizationId, contactId: delivery.contactId, responsibleUserId: delivery.responsibleUserId, ...scores, comment: comment || null, answeredAt: new Date() })
     .onConflictDoNothing().returning({ id: projectSurvey.projectId });
   if (!saved.length) throw new ProjectError(409, "Esta encuesta ya se contestó. ¡Gracias!");
+  notifySoon(delivery.organizationId, "survey.answered");
 }
