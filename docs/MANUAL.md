@@ -98,7 +98,9 @@ prospecto o cliente: esa es una regla aparte.
 En las fichas se toca el texto para corregirlo: se guarda solo al salir del campo, y Escape
 lo deja como estaba. En los formularios, el buscador de contactos permite agregar a una persona sin salir. Los
 montos se escriben con comas y dos decimales. En el celular los botones de guardar se
-ocultan mientras se escribe; «Listo» los devuelve. El menú sale deslizando a la derecha, una
+ocultan mientras se escribe; «Listo» los devuelve. El menú sale deslizando a la derecha. Los
+datos de la persona salen deslizando a la izquierda un chat abierto, o su renglón en la Bandeja,
+Prospectos o Clientes; deslizar a la derecha los guarda. Una
 notificación se borra deslizándola a la izquierda, y tocar un espacio vacío quita los filtros.
 
 ### Catálogo web por asesor

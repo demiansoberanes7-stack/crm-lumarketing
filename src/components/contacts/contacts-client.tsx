@@ -45,6 +45,8 @@ import { PriorityBadge } from "@/components/pipeline/priority-picker";
 import { NewContactDialog } from "./new-contact-dialog";
 import { ImportContactsDialog } from "./import-contacts-dialog";
 import { InspectorPanel } from "@/components/inspector-panel";
+import { SwipeHint } from "@/components/swipe-hint";
+import { useSwipeRows } from "@/lib/use-swipe-rows";
 import { ScheduleMessageDialog } from "./schedule-message-dialog";
 import { PageHeader } from "@/components/page-header";
 import { ModuleSearch } from "@/components/module-search";
@@ -217,6 +219,12 @@ export function ContactsClient({ role, estado, health = false }: { role: string;
     void refetch();
   }
 
+  const rowsRef = useRef<HTMLDivElement>(null);
+  useSwipeRows(rowsRef, (id) => {
+    const contact = contacts.find((item) => item.id === id);
+    if (contact) setViewing(contact);
+  });
+
   // Cerrar menú al hacer click fuera
   useEffect(() => {
     if (!menuOpen) return;
@@ -268,7 +276,7 @@ export function ContactsClient({ role, estado, health = false }: { role: string;
         />
       </PageHeader>
 
-      <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+      <div ref={rowsRef} className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6">
         {converted && (
           <p role="status" className="form-status--info mb-4 rounded-xl border px-4 py-3 text-sm">
             {converted.name} ya está en Clientes, con su historial y sus notas.{" "}
@@ -311,7 +319,8 @@ export function ContactsClient({ role, estado, health = false }: { role: string;
               const money = formatMoneyCents(c.amountCents, "MXN");
               const origin = c.source?.source === "capturada" ? SOURCE_LABELS[c.source.value] : null;
               return (
-                <li key={c.id} className="group flex items-center gap-1 pr-2 first:rounded-t-2xl last:rounded-b-2xl hover:bg-bg-hover">
+                <li key={c.id} data-swipe-open={c.id} className="group/row [touch-action:pan-y_pinch-zoom] group relative flex items-center gap-1 pr-2 first:rounded-t-2xl last:rounded-b-2xl hover:bg-bg-hover">
+                  <SwipeHint />
                   <button
                     type="button"
                     aria-label={`Ver ficha de ${c.name}`}
@@ -646,7 +655,7 @@ function ContactDetailDialog({
       : "attention";
 
   return (
-    <InspectorPanel open onClose={onClose} title={`Ficha de ${contact.name}`}>
+    <InspectorPanel open onClose={onClose} title={`Ficha de ${contact.name}`} swipeToClose={!newNote.trim() && noteImages.length === 0}>
       <section className="flex min-h-0 flex-1 flex-col" aria-label={`Ficha de ${contact.name}`}>
         <header className="form-dialog-header">
           <div className="flex min-w-0 items-center gap-3">
