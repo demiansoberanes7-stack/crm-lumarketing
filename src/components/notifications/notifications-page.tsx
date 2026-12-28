@@ -21,6 +21,8 @@ type Page = { notifications: NotificationItem[]; hasMore: boolean; unread: numbe
 
 export function NotificationsPage({ admin, push = false }: { admin: boolean; push?: boolean }) {
   const [tab, setTab] = useState<"avisos" | "dispositivos" | "preferencias">("avisos");
+  // Recordatorios manda aquí a quien no tiene su celular activado.
+  useEffect(() => { if (push && new URLSearchParams(window.location.search).get("seccion") === "dispositivos") setTab("dispositivos"); }, [push]);
   return (
     <div className="flex h-full flex-col">
       <PageHeader module="Sistema" title="Notificaciones" description="Lo que necesita tu atención en el CRM."

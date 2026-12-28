@@ -57,6 +57,11 @@ Módulo `/recordatorios` (`src/lib/reminders.ts`, `src/server/reminders/`, tabla
 - Tras una caída solo cuenta la última vez de cada uno. Con más de tres atrasados, la persona recibe un solo aviso con el total.
 - En horario de silencio, el aviso nuevo de un recordatorio sustituye al que no había salido.
 - Nace con campana y celular. El correo es una lista del negocio, así que se enciende a propósito en Reglas → Recordatorio.
+- Suena como alarma (`src/lib/reminder-alarm.ts`). Con el CRM abierto, `ReminderAlarm` toca un timbre hasta 5 minutos. Con
+  el CRM cerrado, `ringAgain` manda el mismo aviso al celular cada 3 minutos, 5 veces en total. Leerlo, posponerlo 10
+  minutos o marcarlo hecho lo calla en todos los aparatos.
+- Límites del navegador: el sonido del aviso con el CRM cerrado lo pone el teléfono y respeta Silencio y No molestar; y
+  la página no suena hasta que alguien la toca una vez.
 - Un asesor solo ve y crea los suyos; administración puede ver los del equipo y crearlos para otra persona.
 
 ## Celular y computadora
