@@ -92,10 +92,10 @@ const dialog = crm.getByRole("dialog", { name: "Compartir inventario" });
 const link = dialog.getByLabel("Enlace del inventario");
 await dialog.getByRole("button", { name: "Activar página" }).click();
 const own = await link.inputValue();
-const landingPath = new URL(own).pathname;
+const landingPath = (await norte.api("/api/catalog/landing", "PATCH", { enabled: true })).json.path;
 // El enlace general, sin asesor.
 const url = new URL(landingPath, own).href;
-check("activar da el enlace del negocio con la clave de quien lo comparte", /^\/inventario\/[\w-]+$/.test(landingPath) && /^[a-z0-9]{10}$/.test(new URL(own).searchParams.get("a")), own);
+check("activar da el enlace del negocio con la clave de quien lo comparte", /^\/inventario\/[\w-]+$/.test(landingPath) && /^\/[a-z0-9-]+$/.test(new URL(own).pathname) && new URL(own).search === "", own);
 await dialog.getByRole("button", { name: "Apagar página" }).click();
 await dialog.getByRole("button", { name: "Activar página" }).waitFor();
 check("apagada responde 404", (await web.goto(url)).status() === 404);
@@ -152,7 +152,11 @@ check("el número queda con lada de país", (await dialog.getByLabel("WhatsApp g
 await shot(crm, "compartir-whatsapp");
 await web.reload();
 const chat = new URL(await whats.getAttribute("href"));
-check("la ficha abre el chat y dice qué propiedad es", chat.origin + chat.pathname === "https://wa.me/526645550140" && chat.searchParams.get("text").includes("Casa en Camino Verde") && chat.searchParams.get("text").endsWith(`${landingPath}/${casaId}`), chat.href);
+check("la ficha abre el chat y dice qué propiedad es", chat.origin + chat.pathname === "https://wa.me/526645550140" && chat.searchParams.get("text").includes("Casa en Camino Verde") && /\n\S+\/casa-en-camino-verde[\w-]*$/.test(chat.searchParams.get("text")) && !chat.searchParams.get("text").includes(casaId) && !/LMK|\(/.test(chat.searchParams.get("text")), chat.href);
+const shared = await visit.context.request.get(chat.searchParams.get("text").split("\n")[1]);
+const picture = (await shared.text()).match(/property="og:image" content="([^"]+)"/)?.[1];
+const photo = picture && await visit.context.request.get(new URL(new URL(picture).pathname, BASE).href);
+check("al compartir la ficha sale su foto, ligera", photo?.status() === 200 && photo.headers()["content-type"] === "image/jpeg" && (await photo.body()).length < 300_000, [picture, photo?.status()]);
 await web.goto(`${url}?q=camino`);
 check("cada tarjeta tiene su botón", (await whats.count()) === 2 && (await whats.count()) === (await web.locator("main li").count()));
 await shot(web, "landing-whatsapp");
@@ -188,7 +192,7 @@ check("un asesor sí puede compartir el enlace", await mariaPage.getByRole("butt
 const phoneOf = async (page) => new URL(await page.getByRole("link", { name: /Preguntar por WhatsApp/ }).first().getAttribute("href")).pathname.slice(1);
 const mariaDialog = mariaPage.getByRole("dialog", { name: "Compartir inventario" });
 const mariaUrl = await mariaDialog.getByLabel("Enlace del inventario").inputValue();
-check("la asesora tiene su propio enlace", new URL(mariaUrl).pathname === landingPath && new URL(mariaUrl).searchParams.get("a") !== new URL(own).searchParams.get("a"));
+check("la asesora tiene su propio enlace", /^\/maria[\w-]*$/.test(new URL(mariaUrl).pathname) && new URL(mariaUrl).search === "" && mariaUrl !== own);
 await web.goto(mariaUrl);
 check("sin número propio, escriben al general", (await phoneOf(web)) === "526645550140", await phoneOf(web));
 await mariaDialog.getByLabel("Tu WhatsApp").fill("664 555 0199");
@@ -213,10 +217,10 @@ const metric = async (who, query = "") => (await who.api(`/api/dashboard/catalog
 const mariaId = (await maria.api("/api/dashboard?period=7d")).json.scope.advisorId;
 const base = await metric(norte), baseMaria = await metric(maria);
 const seen = await visitor.context.newPage();
-await seen.goto(`${mariaUrl}&q=camino`);
+await seen.goto(`${mariaUrl}?q=camino`);
 await seen.locator("main li").getByRole("link", { name: /Casa en Camino Verde/ }).first().click();
 await seen.getByRole("heading", { level: 1, name: "Casa en Camino Verde" }).waitFor();
-check("al navegar se conserva el enlace de la asesora", new URL(seen.url()).searchParams.get("a") === new URL(mariaUrl).searchParams.get("a"), seen.url());
+check("al navegar se conserva el enlace de la asesora", /^[a-z0-9]{10}$/.test(new URL(seen.url()).searchParams.get("a") ?? "") && await phoneOf(seen) === "526645550199", seen.url());
 for (let i = 0; i < 4; i++) { await seen.mouse.wheel(0, 80); await seen.waitForTimeout(900); }
 await seen.evaluate(() => document.querySelector("a[data-whatsapp]").addEventListener("click", (event) => event.preventDefault()));
 await seen.getByRole("link", { name: /Preguntar por WhatsApp/ }).click();

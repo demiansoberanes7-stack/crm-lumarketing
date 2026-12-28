@@ -22,7 +22,9 @@ export function Menu({ label, icon, children, disabled, className, width = 220 }
     document.addEventListener("pointerdown", outside, true);
     document.addEventListener("keydown", escape);
     window.addEventListener("resize", resize);
-    return () => { document.removeEventListener("pointerdown", outside, true); document.removeEventListener("keydown", escape); window.removeEventListener("resize", resize); };
+    // Al desplazar la pantalla se separaría de su botón.
+    document.addEventListener("scroll", outside, true);
+    return () => { document.removeEventListener("pointerdown", outside, true); document.removeEventListener("keydown", escape); window.removeEventListener("resize", resize); document.removeEventListener("scroll", outside, true); };
   }, [at]);
 
   function toggle() {

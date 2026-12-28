@@ -272,7 +272,7 @@ function InventoryStatusSelect({
 }) {
   return (
     <label
-      className="relative inline-flex cursor-pointer rounded-full outline-none focus-within:ring-2 focus-within:ring-brand-soft"
+      className="relative inline-flex cursor-pointer items-center rounded-full outline-none focus-within:ring-2 focus-within:ring-brand-soft"
       title="Cambiar estado"
     >
       <InventoryStatusPill estado={product.estado} className="pr-6" />

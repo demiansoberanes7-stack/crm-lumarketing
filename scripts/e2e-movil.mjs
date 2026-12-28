@@ -180,7 +180,6 @@ ok("si falla, el texto escrito no se pierde", (await dialog.getByLabel("Lugar o 
 await dialog.getByRole("button", { name: "Guardar" }).click();
 await dialog.getByText("Oficina centro").waitFor();
 ok("el lápiz guarda el lugar", await dialog.getByRole("button", { name: "Editar lugar o modalidad" }).isVisible());
-await dialog.getByText("Más acciones").click();
 ok("las acciones se conservan", await dialog.getByRole("button", { name: "Eliminar cita" }).isVisible() && await dialog.getByRole("button", { name: "No asistió" }).isVisible());
 
 console.log("== Asistente ==");
@@ -421,6 +420,21 @@ for (const [name, path, open] of [
   await checkForm(name);
   await walkForm(name, page.locator('.sheet-overlay').locator('input[type="text"], input[type="tel"], input:not([type]), textarea').locator("visible=true").first());
 }
+// El ✓ del teclado del iPhone quita el foco sin tocar la página ni mandar tecla.
+await visit("/contacts");
+await options();
+await page.locator("main").getByRole("button", { name: /^Agregar cliente/ }).first().click();
+const typedFields = page.locator(".sheet-overlay").locator('input[type="text"], input[type="tel"], input:not([type])').locator("visible=true");
+await typedFields.first().tap();
+await guide.waitFor();
+await page.waitForTimeout(900);
+const checkmark = async () => { const before = await page.evaluate(() => { const field = document.activeElement; field.blur(); return field.id; }); await page.waitForTimeout(500); return [before, await page.evaluate(() => document.activeElement.id || document.activeElement.tagName)]; };
+const [from, to] = await checkmark();
+ok("el ✓ del teclado pasa al siguiente campo", from !== to && to !== "BODY" && await guide.isVisible(), JSON.stringify([from, to]));
+await page.waitForTimeout(700);
+await page.getByRole("button", { name: "Listo" }).tap();
+await page.waitForTimeout(400);
+ok("«Listo» sí cierra el llenado", (await guide.count()) === 0);
 await visit("/catalog");
 await options();
 await page.getByRole("button", { name: /^agregar propiedad/i }).first().click();

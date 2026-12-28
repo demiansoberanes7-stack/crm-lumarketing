@@ -9,10 +9,12 @@ export const pushPreferenceSchema = z.object({
   mutedEvents: z.array(z.string().refine(isEventType, "Evento desconocido").transform((value) => value as EventType)).max(Object.keys(EVENTS).length),
   /** ¿Lo crítico puede sonar fuera del horario elegido? */
   urgentAnytime: z.boolean(),
+  /** Nombre y datos en la pantalla bloqueada. Apagado, solo dice qué pasó. */
+  details: z.boolean().default(true),
 }).strict();
 export type PushPreferences = z.infer<typeof pushPreferenceSchema>;
 /** «Baja» deja fuera lo informativo: un celular que suena por todo termina silenciado. */
-export const DEFAULT_PUSH: PushPreferences = { mobile: true, desktop: true, minPriority: "baja", mutedEvents: [], urgentAnytime: true };
+export const DEFAULT_PUSH: PushPreferences = { mobile: true, desktop: true, minPriority: "baja", mutedEvents: [], urgentAnytime: true, details: true };
 
 export const wantsPush = (preferences: PushPreferences, event: string, priority: Priority): boolean =>
   (preferences.mobile || preferences.desktop)

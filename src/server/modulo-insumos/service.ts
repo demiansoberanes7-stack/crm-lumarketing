@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import {
   moduloInsumosInstructive,
@@ -356,7 +356,7 @@ export async function listModuloInstructives(organizationId: string): Promise<Mo
       WHERE v0.organization_id = i.organization_id AND v0.instruction_id = i.id
       ORDER BY version DESC LIMIT 1
     ) v ON true
-    WHERE i.organization_id = ${organizationId}
+    WHERE i.organization_id = ${organizationId} AND i.deleted_at IS NULL
     ORDER BY i.active DESC, lower(i.name)
   `);
   const instructions = rows as Array<Record<string, unknown>>;
@@ -446,7 +446,7 @@ export async function duplicateModuloInstruction(organizationId: string, instruc
     id: moduloInsumosInstructive.id, productId: moduloInsumosInstructive.productId,
     name: moduloInsumosInstructive.name,
   }).from(moduloInsumosInstructive)
-    .where(and(eq(moduloInsumosInstructive.organizationId, organizationId), eq(moduloInsumosInstructive.id, instructionId)))
+    .where(and(eq(moduloInsumosInstructive.organizationId, organizationId), eq(moduloInsumosInstructive.id, instructionId), isNull(moduloInsumosInstructive.deletedAt)))
     .limit(1);
   const original = originals[0];
   if (!original) throw new ModuloInsumosError("instruction_not_found", "Instructivo no encontrado.");
@@ -546,9 +546,23 @@ export async function updateModuloInstruction(input: {
 export async function setModuloInstructionActive(organizationId: string, instructionId: string, active: boolean): Promise<void> {
   const rows = await getDb().update(moduloInsumosInstructive)
     .set({ active, updatedAt: new Date() })
-    .where(and(eq(moduloInsumosInstructive.organizationId, organizationId), eq(moduloInsumosInstructive.id, instructionId)))
+    .where(and(eq(moduloInsumosInstructive.organizationId, organizationId), eq(moduloInsumosInstructive.id, instructionId), isNull(moduloInsumosInstructive.deletedAt)))
     .returning({ id: moduloInsumosInstructive.id });
   if (!rows[0]) throw new ModuloInsumosError("instruction_not_found", "Instructivo no encontrado.");
+}
+
+/** Borra el instructivo con sus versiones. Si ya se elaboró con él, solo sale de la lista: las elaboraciones y las existencias no cambian. */
+export async function deleteModuloInstruction(organizationId: string, instructionId: string): Promise<{ historyKept: boolean }> {
+  const mine = and(eq(moduloInsumosInstructive.organizationId, organizationId), eq(moduloInsumosInstructive.id, instructionId), isNull(moduloInsumosInstructive.deletedAt));
+  return getDb().transaction(async (tx) => {
+    const [row] = await tx.select({ id: moduloInsumosInstructive.id }).from(moduloInsumosInstructive).where(mine).limit(1).for("update");
+    if (!row) throw new ModuloInsumosError("instruction_not_found", "Instructivo no encontrado.");
+    const [used] = await tx.select({ id: moduloInsumosProduction.id }).from(moduloInsumosProduction)
+      .where(and(eq(moduloInsumosProduction.organizationId, organizationId), eq(moduloInsumosProduction.instructionId, instructionId))).limit(1);
+    if (used) await tx.update(moduloInsumosInstructive).set({ active: false, deletedAt: new Date(), updatedAt: new Date() }).where(mine);
+    else await tx.delete(moduloInsumosInstructive).where(mine);
+    return { historyKept: Boolean(used) };
+  });
 }
 
 async function projectionLines(organizationId: string, instructionId: string) {

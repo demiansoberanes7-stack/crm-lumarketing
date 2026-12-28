@@ -134,8 +134,9 @@ export async function pushPreferences(person: Person): Promise<PushPreferences> 
 }
 
 /**
- * Entrega al celular. En la pantalla bloqueada cualquiera puede leer: ahí va qué
- * pasó, nunca el nombre, el monto ni el mensaje de un cliente.
+ * Entrega al celular con los mismos datos que la campana. En la pantalla
+ * bloqueada cualquiera puede leer: quien lo prefiera apaga «Mostrar los datos»
+ * y ahí solo dice qué pasó.
  */
 export async function sendPushNotification(notification: NotificationRow): Promise<string | void> {
   if (!pushEnabled()) return "Los avisos al celular están apagados";
@@ -157,10 +158,11 @@ export async function sendPushNotification(notification: NotificationRow): Promi
   if (devices.length === 0) return "Sin dispositivos activos";
   const { accepted, problem } = await deliver(devices, {
     id: notification.id,
-    title: isEventType(notification.eventType) ? EVENTS[notification.eventType].label : "Aviso de Arveo",
-    body: total > 1 ? `Tienes ${total} avisos sin leer.` : "Toca para ver el detalle.",
+    title: preferences.details ? notification.title : isEventType(notification.eventType) ? EVENTS[notification.eventType].label : "Aviso de Arveo",
+    body: (preferences.details && notification.body) || (total > 1 ? `Tienes ${total} avisos sin leer.` : "Toca para ver el detalle."),
     href: notification.href?.startsWith("/") && !notification.href.startsWith("//") ? notification.href : "/notificaciones",
-    tag: notification.eventType, badge: total,
+    // Con datos, cada cliente o insumo tiene su propio aviso; sin ellos, el último de cada tipo.
+    tag: preferences.details ? `${notification.eventType}:${notification.subjectId ?? ""}` : notification.eventType, badge: total,
     // Sin prioridad alta, un teléfono en reposo guarda el aviso hasta que despierta.
   }, notification.priority !== "informativa");
   if (problem) throw new Error(problem);
