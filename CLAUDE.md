@@ -46,6 +46,7 @@ externas: el trabajo en segundo plano (agente, Laboratorio) es in-process.
 | Los respaldos en Google Drive | `src/server/backups/` · ejecutor externo: `scripts/backup-runner.ts` + `.github/workflows/backup.yml` · guía: [docs/respaldos.md](docs/respaldos.md) |
 | El canal web de todas las instancias (ADR-003) | `src/server/global-channel/` + `src/lib/global-channel/` — detrás de la bandera `GLOBAL_CHANNEL` (`flag.ts`) · guía: [docs/adr-003-canal-web-multi-instancia.md](docs/adr-003-canal-web-multi-instancia.md) |
 | El centro de notificaciones | `src/lib/notifications/` (catálogo de eventos, reglas) · `src/server/notifications/` (registro, motor, entrega) — detrás de la bandera `NOTIFICATIONS` (`flag.ts`) · guía: [specs/025-centro-notificaciones/spec.md](specs/025-centro-notificaciones/spec.md) |
+| Los recordatorios | `src/lib/reminders.ts` (cuándo toca) · `src/server/reminders/` (servicio y disparo) · guía: [docs/notificaciones.md](docs/notificaciones.md#recordatorios) |
 | Las notas de voz (transcripción) | `src/server/voice/` (cola, descarga, marcas de texto) + `src/server/ai/transcribe.ts` — detrás de la bandera `TRANSCRIPTION` · guía: [docs/notas-de-voz.md](docs/notas-de-voz.md) |
 | La landing pública del inventario | `src/lib/inventory-landing.ts` (qué se publica) · `src/server/catalog/inventory-landing.ts` · `src/app/inventario/` |
 | Agregar una propiedad desde un link | `src/lib/catalog/link-import.ts` (qué se lee de la página; sin adivinar) · `src/server/catalog/link-import.ts` (descarga con límites; no salta bloqueos ni sesiones) |

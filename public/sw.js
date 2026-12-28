@@ -37,7 +37,7 @@ const APP_PAGES = [
   "agent", "automations", "balance", "bookings", "branches", "broadcasts", "catalog", "commercial",
   "contacts", "contratos", "copiloto", "cuenta", "dashboard", "email", "expedientes", "fotos", "hojas",
   "ia-automatizacion", "inbox", "inicio", "inteligencia", "lab", "modulo-insumos", "notificaciones", "ofertas",
-  "pipeline", "projects", "prospectos", "quotes", "segmentos", "settings", "suppliers", "tareas", "volantes",
+  "pipeline", "projects", "prospectos", "quotes", "recordatorios", "segmentos", "settings", "suppliers", "tareas", "volantes",
 ];
 
 /** Ni se miran: sesión, conexiones en vivo, y el propio latido. */
@@ -53,7 +53,7 @@ const SAVEABLE = [
   ["Mensaje", `conversations/${ID}/messages`], ["Archivo o nota de voz", `conversations/${ID}/messages/media`],
   ["Correo", "email/messages"],
   ["Cita", "bookings"], ["Cita", `bookings/${ID}`],
-  ["Tarea", "tareas"], ["Tarea", `tareas/${ID}`],
+  ["Tarea", "tareas"], ["Tarea", `tareas/${ID}`], ["Recordatorio", `recordatorios(/${ID})?`],
   ["Proyecto", "projects"], ["Proyecto", `projects/${ID}`],
   ["Proyecto", `projects/${ID}/(items|quotes|status|transition)`], ["Proyecto", `projects/${ID}/(items|steps)/${ID}`],
   ["Tarea de proyecto", `projects/${ID}/tasks(/${ID}(/step)?)?`],

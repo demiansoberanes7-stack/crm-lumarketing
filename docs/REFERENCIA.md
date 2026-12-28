@@ -5,10 +5,10 @@
 
 | Qué | Cuántas |
 | --- | --- |
-| Pantallas | 98 |
-| Direcciones de API | 370 |
-| Tablas declaradas en `schema.ts` | 184 |
-| Migraciones registradas | 176 (última: `0185_short_links`, `when` 1798700000042) |
+| Pantallas | 99 |
+| Direcciones de API | 373 |
+| Tablas declaradas en `schema.ts` | 185 |
+| Migraciones registradas | 177 (última: `0186_reminders`, `when` 1798700000043) |
 | Procesos de fondo | 22 |
 | Variables de entorno | 87 |
 
@@ -61,6 +61,7 @@
 | `/projects` | `src/app/(app)/projects/page.tsx` |
 | `/prospectos` | `src/app/(app)/prospectos/page.tsx` |
 | `/quotes` | `src/app/(app)/quotes/page.tsx` |
+| `/recordatorios` | `src/app/(app)/recordatorios/page.tsx` |
 | `/recuperar` | `src/app/(auth)/recuperar/page.tsx` |
 | `/register` | `src/app/(auth)/register/page.tsx` |
 | `/segmentos` | `src/app/(app)/segmentos/page.tsx` |
@@ -642,6 +643,14 @@
 | `/api/quotes/[id]/send` | POST | `quotes:access` |
 | `/api/quotes/[id]/status` | POST | `quotes:access` |
 
+### /api/recordatorios
+
+| Dirección | Métodos | Acceso |
+| --- | --- | --- |
+| `/api/recordatorios` | GET, POST | Sesión |
+| `/api/recordatorios/[id]` | PATCH, DELETE | Sesión |
+| `/api/recordatorios/[id]/estado` | POST | Sesión |
+
 ### /api/rentas
 
 | Dirección | Métodos | Acceso |
@@ -981,6 +990,7 @@
 | `quote_event` | `quoteEvent` |  |
 | `quote_item` | `quoteItem` |  |
 | `rate_limit_bucket` | `rateLimitBucket` | Bucket atómico de rate limit compartido entre réplicas del monolito. |
+| `reminder` | `reminder` | Recordatorios (migración 0186). |
 | `rental_contract` | `rentalContract` |  |
 | `saas_backup_config` | `saasBackupConfig` | Configuración cifrada de respaldos externos de la instancia (Drive + Sheets). |
 | `saas_backup_job` | `saasBackupJob` | Durable queue for manual/daily backups and isolated restore tests. |
