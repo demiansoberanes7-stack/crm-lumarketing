@@ -1,3 +1,4 @@
+import { notifySoon } from "@/server/notifications/events";
 import { and, eq, gte, ne, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
@@ -699,6 +700,7 @@ export async function ingestInboundMessage(input: {
   });
 
   if (!isDuplicate) {
+    notifySoon(organizationId, "conversation.message");
     publishWebhook(organizationId, "message.inbound", {
       conversationId: conversation.id,
       contactId: contact.id,

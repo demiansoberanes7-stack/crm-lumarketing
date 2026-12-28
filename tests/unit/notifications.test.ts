@@ -44,6 +44,10 @@ describe("reglas", () => {
     expect(issues({ ...base, minCount: 3 })).toContain("Indica en cuántos minutos deben repetirse");
     expect(issues({ ...base, eventType: "conversation.unanswered" })).toContain("Indica el plazo");
     expect(issues({ ...base, thresholdMinutes: 5 })).toContain("Este evento no usa plazo");
+    // Solo lo que puede avisar al momento acepta 0; «sin respuesta» necesita un plazo.
+    expect(issues({ ...base, eventType: "conversation.message", thresholdMinutes: 0 })).toEqual([]);
+    expect(issues({ ...base, eventType: "conversation.message" })).toContain("Indica el plazo");
+    expect(issues({ ...base, eventType: "conversation.unanswered", thresholdMinutes: 0 })).toContain("Indica el plazo");
     expect(issues({ ...base, recipients: { responsible: false } })).toContain("Elige al menos un destinatario");
     expect(scheduleSchema.safeParse({ days: [1], from: "18:00", to: "09:00" }).success).toBe(false);
     expect(conditionSchema.safeParse({ field: "total", operator: "like", value: 1 }).success).toBe(false);

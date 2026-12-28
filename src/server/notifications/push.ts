@@ -141,23 +141,28 @@ export async function sendPushNotification(notification: NotificationRow): Promi
   if (!pushEnabled()) return "Los avisos al celular están apagados";
   const person = { organizationId: notification.organizationId, userId: notification.userId };
   const n = schema.notification;
-  const [current] = await getDb().select({ readAt: n.readAt, dismissedAt: n.dismissedAt }).from(n).where(scoped(n.organizationId, person.organizationId, eq(n.id, notification.id))).limit(1);
+  // Juntas viajan en una sola vuelta a la base.
+  const [[current], preferences, active, [{ total } = { total: 0 }]] = await Promise.all([
+    getDb().select({ readAt: n.readAt, dismissedAt: n.dismissedAt }).from(n).where(scoped(n.organizationId, person.organizationId, eq(n.id, notification.id))).limit(1),
+    pushPreferences(person),
+    getDb().select().from(d).where(own(person, eq(d.status, "activa"))),
+    getDb().select({ total: count() }).from(n)
+      .where(scoped(n.organizationId, person.organizationId, and(eq(n.userId, person.userId), isNull(n.readAt), isNull(n.dismissedAt), sql`(${n.deliveredAt} is not null or ${n.id} = ${notification.id})`, ne(n.priority, "informativa")))),
+  ]);
   if (current?.readAt || current?.dismissedAt) return "Ya lo había visto en el CRM";
-  const preferences = await pushPreferences(person);
-  const devices = (await getDb().select().from(d).where(own(person, eq(d.status, "activa"))))
+  const devices = active
     .filter((row) => (row.kind === "movil" ? preferences.mobile : preferences.desktop))
     // En un reintento, quien ya lo recibió no lo recibe otra vez.
     .filter((row) => row.lastNotificationId !== notification.id);
   if (devices.length === 0) return "Sin dispositivos activos";
-  const [{ total } = { total: 0 }] = await getDb().select({ total: count() }).from(n)
-    .where(scoped(n.organizationId, person.organizationId, and(eq(n.userId, person.userId), isNull(n.readAt), isNull(n.dismissedAt), sql`${n.deliveredAt} is not null`, ne(n.priority, "informativa"))));
   const { accepted, problem } = await deliver(devices, {
     id: notification.id,
     title: isEventType(notification.eventType) ? EVENTS[notification.eventType].label : "Aviso de Arveo",
     body: total > 1 ? `Tienes ${total} avisos sin leer.` : "Toca para ver el detalle.",
     href: notification.href?.startsWith("/") && !notification.href.startsWith("//") ? notification.href : "/notificaciones",
     tag: notification.eventType, badge: total,
-  }, notification.priority === "critica" || notification.priority === "alta");
+    // Sin prioridad alta, un teléfono en reposo guarda el aviso hasta que despierta.
+  }, notification.priority !== "informativa");
   if (problem) throw new Error(problem);
   if (accepted === 0) return "Los dispositivos dejaron de recibir avisos";
 }

@@ -26,7 +26,8 @@ export function describeRule(rule: RuleInput, names: { groups: Record<string, st
     ...rule.recipients.userIds.map((id) => names.users[id] ?? "una persona que ya no está"),
   ];
   let text = `Avisar a ${new Intl.ListFormat("es").format(who) || "nadie"} cuando ocurra «${event.label}»`;
-  if (event.threshold && rule.thresholdMinutes) text += ` (${event.threshold.label.replace("Minutos", humanMinutes(rule.thresholdMinutes))})`;
+  if (event.threshold && rule.thresholdMinutes === 0) text += " (al momento)";
+  else if (event.threshold && rule.thresholdMinutes) text += ` (${event.threshold.label.replace("Minutos", humanMinutes(rule.thresholdMinutes))})`;
   if (rule.conditions.length > 0) {
     const parts = rule.conditions.map(({ field, operator, value }) => {
       const definition = event.fields[field];
