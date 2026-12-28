@@ -11,7 +11,6 @@ import { ContactAvatar } from "@/components/avatar";
 import { AddButton } from "@/components/ui/add-button";
 import { Button } from "@/components/ui/button";
 import { ModuleSearch } from "@/components/module-search";
-import { PhoneOptions } from "@/components/phone-options";
 import { formatTime } from "@/components/inbox/helpers";
 import { PriorityBadge } from "./priority-picker";
 import type { BoardLead } from "./pipeline-client";
@@ -97,9 +96,8 @@ export function PipelineMobile({
         <div className="flex items-center justify-between gap-3">
           <h1 className="min-w-0 truncate text-[19px] font-semibold leading-tight tracking-[-0.02em]">{title}</h1>
           <AddButton onClick={onAdd} data-add-short className="ml-auto h-11">Agregar cliente</AddButton>
-          <PhoneOptions active={stageId !== null} />
         </div>
-        <div data-phone-extra className="mt-3 flex flex-wrap items-center gap-2">
+        <div className="mt-3 flex flex-wrap items-center gap-2">
           <div className="min-w-0 flex-1">{selector}</div>
           {canManage && (
             <div className="relative">
@@ -145,11 +143,11 @@ export function PipelineMobile({
             </div>
           )}
         </div>
-        <p data-phone-extra className="mt-3 text-sm text-text-2">
+        <p className="mt-3 text-sm text-text-2">
           <span className="text-lg font-semibold tabular-nums text-foreground">{formatMoneyCents(total(leads), currency)}</span>
           {" "}en {leads.length} {leads.length === 1 ? "oportunidad" : "oportunidades"}
         </p>
-        <ModuleSearch className="mt-3" value={query} onChange={onQueryChange} placeholder="Buscar nombre, teléfono o asesor…" resultCount={leads.length} />
+        <ModuleSearch className="mt-3" value={query} onChange={onQueryChange} placeholder="Buscar nombre, teléfono o asesor…" resultCount={leads.length} plain />
         {filterNotice && (
           <p role="status" className="mt-2 flex items-center justify-between gap-3 rounded-lg bg-subtle px-3 py-1 text-xs text-text-2">
             <span className="min-w-0 break-words">{filterNotice}</span>
@@ -166,7 +164,6 @@ export function PipelineMobile({
         <>
           <div
             role="group"
-            data-phone-extra
             aria-label="Etapas del pipeline"
             className="no-scrollbar sticky top-0 z-10 flex gap-2 overflow-x-auto overscroll-x-contain border-b bg-app px-4 py-2"
           >

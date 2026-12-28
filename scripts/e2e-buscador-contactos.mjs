@@ -201,7 +201,7 @@ try {
   check("cambiar a un contacto suelta al proveedor", task.contactName === "Beto Núñez" && task.supplierId === null, task);
   const project = must("proyecto", await owner.call("/api/projects", "POST", { name: "Pintar oficina", supplierId: pinturas.id })).projectId;
   await page.goto(`${BASE}/projects?projectId=${project}`);
-  await page.getByText("Proveedor: Pinturas Anáhuac").waitFor({ timeout: 60_000 });
+  await page.locator("[data-fields] > span").filter({ hasText: /^Proveedor\s*Pinturas Anáhuac$/ }).waitFor({ timeout: 60_000 });
   check("el proyecto muestra a su proveedor", true);
   await page.goto(`${BASE}/projects`);
   await page.getByRole("button", { name: "Agregar proyecto" }).first().click();
@@ -272,7 +272,6 @@ try {
   const mobile = await phone.newPage();
   mobile.on("pageerror", (error) => errors.push(error.message));
   await mobile.goto(`${BASE}/tareas`);
-  await mobile.getByRole("button", { name: "Opciones" }).tap();
   await mobile.getByRole("button", { name: "Agregar tarea" }).tap();
   field = picker(mobile, "Contacto (opcional)");
   await field.input.fill("ana");

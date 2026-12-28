@@ -3,13 +3,16 @@
 import { Search, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PhoneOptions } from "@/components/phone-options";
+import { useIsPhone } from "@/components/use-is-phone";
 import { Input } from "@/components/ui/input";
+import { shortPlaceholder } from "@/lib/short-placeholder";
 import { cn } from "@/lib/utils";
 
 /**
  * Único filtro visible de un módulo. Normaliza la URL `?q=` para que la
  * búsqueda global y el filtro local no discrepen nunca. En el teléfono lleva al
- * lado el botón de opciones de la cabecera, si la pantalla tiene.
+ * lado el botón de opciones de la cabecera, si la pantalla tiene. Con `plain`
+ * no lo lleva: la pantalla enseña todo, contador incluido.
  */
 export function ModuleSearch({
   value,
@@ -18,6 +21,8 @@ export function ModuleSearch({
   resultCount,
   action,
   className,
+  plain = false,
+  aside,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -26,7 +31,11 @@ export function ModuleSearch({
   /** Un botón de la pantalla que va pegado al buscador. */
   action?: ReactNode;
   className?: string;
+  plain?: boolean;
+  /** Junto al contador, solo en el teléfono. */
+  aside?: ReactNode;
 }) {
+  const isPhone = useIsPhone();
   const [draft, setDraft] = useState(value);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
@@ -77,7 +86,7 @@ export function ModuleSearch({
         <Input
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
-          placeholder={placeholder}
+          placeholder={isPhone ? shortPlaceholder(placeholder, plain ? 32 : undefined) : placeholder}
           aria-label={placeholder}
           className={cn("h-10 max-md:h-11 rounded-lg border-border bg-background pl-9 text-sm shadow-xs", draft ? "pr-9" : "pr-3")}
         />
@@ -94,12 +103,13 @@ export function ModuleSearch({
         ) : null}
       </div>
       {action}
-      <PhoneOptions inSearch />
+      {plain ? null : <PhoneOptions inSearch />}
       {resultCount !== undefined ? (
-        <span data-phone-extra={draft ? undefined : ""} className="max-md:basis-full text-xs tabular-nums text-text-2">
+        <span data-phone-extra={draft || plain ? undefined : ""} className={cn("text-xs tabular-nums text-text-2", aside ? "max-md:flex-1" : "max-md:basis-full")}>
           {resultCount} {resultCount === 1 ? "resultado" : "resultados"}
         </span>
       ) : null}
+      {aside}
     </div>
   );
 }

@@ -26,6 +26,7 @@ import { ContactAvatar } from "@/components/avatar";
 import { LoadError } from "@/components/load-error";
 import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { AddButton } from "@/components/ui/add-button";
+import { useIsPhone } from "@/components/use-is-phone";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -257,7 +258,7 @@ function InventoryStatusSelect({
       title="Cambiar estado"
     >
       <InventoryStatusPill estado={product.estado} className="pr-6" />
-      <ChevronDown className="pointer-events-none absolute right-1.5 h-3 w-3 opacity-60" aria-hidden />
+      <ChevronDown className="pointer-events-none absolute right-1.5 top-1/2 h-3 w-3 -translate-y-1/2 opacity-60" aria-hidden />
       <select
         aria-label={`Cambiar estado de ${product.name}`}
         title="Cambiar estado"
@@ -646,7 +647,9 @@ export function CatalogClient({
     );
     setForm((current) => current.name === generated ? current : { ...current, name: generated });
   }, [editingId, form.tipo, form.subtipo, form.operacion, form.ubicacion, form.colonia, form.ciudad]);
-  const [view, setView] = useState<"tarjetas" | "tabla" | "resumen">("tarjetas");
+  const [pickedView, setView] = useState<"tarjetas" | "tabla" | "resumen">("tarjetas");
+  // En el teléfono no hay selector: siempre tarjetas, aunque se gire desde una ventana ancha.
+  const view = useIsPhone() ? "tarjetas" : pickedView;
   const [prospectos, setProspectos] = useState(0);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState("");
@@ -984,12 +987,12 @@ export function CatalogClient({
         actions={
           <>
             {!compact && (
-              <Link href="/settings/inventory" className="inline-flex h-8 items-center justify-center rounded-lg border border-border-strong bg-transparent px-3 text-xs font-semibold text-foreground transition-colors hover:border-foreground">
+              <Link href="/settings/inventory" className="max-md:hidden inline-flex h-8 items-center justify-center rounded-lg border border-border-strong bg-transparent px-3 text-xs font-semibold text-foreground transition-colors hover:border-foreground">
                 Configurar inventario
               </Link>
             )}
             {!compact && (
-              <div className="flex items-center gap-0.5 rounded-lg border p-0.5" role="group" aria-label="Vista del inventario">
+              <div className="flex items-center gap-0.5 rounded-lg border p-0.5 max-md:hidden" role="group" aria-label="Vista del inventario">
                 <Button size="sm" aria-pressed={view === "tarjetas"} variant={view === "tarjetas" ? "secondary" : "ghost"} onClick={() => setView("tarjetas")}>
                   Tarjetas
                 </Button>
@@ -1004,7 +1007,7 @@ export function CatalogClient({
               </Link>
             )}
             {!compact && landing && <ShareInventory landing={landing} canManage={isAdmin} properties={showProperties} />}
-            <Button size="sm" variant="outline" onClick={() => { window.location.href = "/api/catalog/export"; }}>
+            <Button size="sm" variant="outline" className={compact ? undefined : "max-md:hidden"} onClick={() => { window.location.href = "/api/catalog/export"; }}>
               <Download className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
               {compact ? "Exportar" : "Ficha resumen"}
             </Button>
@@ -1525,7 +1528,7 @@ export function CatalogClient({
                     {form.tipo === "inmueble" && <section className="form-dialog-section space-y-2">
                       <h4 className="form-dialog-section-title">6. Título del anuncio</h4>
                       <Label htmlFor="prod-name">Título generado automáticamente</Label>
-                      <LimitedInput id="prod-name" limit={PDF_TEXT_LIMITS.productName} value={form.name} readOnly={!editingId} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} placeholder="Se genera al completar tipo, operación y ubicación" />
+                      <LimitedInput id="prod-name" limit={PDF_TEXT_LIMITS.productName} value={form.name} readOnly={!editingId} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} placeholder="Se genera con tipo y ubicación" />
                       {editingId && <p className="text-xs text-muted-foreground">Se conserva el título existente; puedes editarlo manualmente.</p>}
                     </section>}
                   </>

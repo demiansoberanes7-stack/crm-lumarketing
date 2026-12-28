@@ -532,7 +532,7 @@ function ProfileSection({
                     setEscalationBlocks((items) => moveBlock(items, from, index));
                     setDraggingRule(null);
                   }}
-                  className={cn("flex items-start gap-2 rounded-lg border bg-card p-2 shadow-sm transition-opacity", draggingRule === index && "opacity-50")}
+                  className={cn("flex items-start gap-2 rounded-lg border bg-card p-2 shadow-sm transition-opacity max-md:flex-wrap max-md:gap-y-1", draggingRule === index && "opacity-50")}
                 >
                   <button
                     type="button"
@@ -553,10 +553,10 @@ function ProfileSection({
                     aria-label={`Regla de escalado ${index + 1}`}
                     value={rule}
                     onChange={(event) => setEscalationBlocks((items) => items.map((item, itemIndex) => itemIndex === index ? event.target.value : item))}
-                    placeholder="Ej. Si hay una queja, transferir a un asesor"
+                    placeholder="Ej. Si hay una queja"
                     className="min-w-0 flex-1"
                   />
-                  <div className="flex shrink-0">
+                  <div className="flex shrink-0 max-md:w-full max-md:justify-end">
                     <Button type="button" size="icon" variant="ghost" disabled={index === 0} aria-label="Mover regla arriba" onClick={() => setEscalationBlocks((items) => moveBlock(items, index, index - 1))}><ArrowUp className="h-4 w-4" /></Button>
                     <Button type="button" size="icon" variant="ghost" disabled={index === escalationBlocks.length - 1} aria-label="Mover regla abajo" onClick={() => setEscalationBlocks((items) => moveBlock(items, index, index + 1))}><ArrowDown className="h-4 w-4" /></Button>
                     <Button type="button" size="icon" variant="ghost" aria-label={`Eliminar regla ${index + 1}`} onClick={() => setEscalationBlocks((items) => items.filter((_, itemIndex) => itemIndex !== index))}><Trash2 className="h-4 w-4" /></Button>
@@ -660,7 +660,7 @@ function ProfileSection({
           <Label htmlFor="agent-greeting">Saludo</Label>
           <Input
             id="agent-greeting"
-            placeholder="Saludo para conversaciones nuevas"
+            placeholder="Ej. ¡Hola! ¿En qué te ayudo?"
             value={form.greeting ?? ""}
             onChange={(e) => setForm({ ...form, greeting: e.target.value })}
           />
@@ -860,7 +860,7 @@ function BusinessInfoSection({
             <Label htmlFor="biz-industry">Industria</Label>
             <Input
               id="biz-industry"
-              placeholder="p. ej. Belleza, Construcción, Tecnología"
+              placeholder="p. ej. Belleza"
               value={industry}
               onChange={(e) => setIndustry(e.target.value)}
             />
