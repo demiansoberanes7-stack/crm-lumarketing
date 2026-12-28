@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DataFields } from "@/components/ui/data-fields";
-import { Archive, ArchiveRestore, ArrowLeft, CheckCircle2, Circle, FileText, Plus } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowLeft, CheckCircle2, Circle, Plus } from "lucide-react";
 import { LimitedInput } from "@/components/ui/limited-field";
 import { PDF_TEXT_LIMITS } from "@/lib/pdf-text-limits";
 import { Button } from "@/components/ui/button";
@@ -131,7 +131,6 @@ export function ProjectDetail({
 
   const typeLabel = projectTypeLabel(project);
   const completedSteps = steps.filter((s) => s.status === "completado").length;
-  const firstPending = steps.findIndex((s) => s.status !== "completado");
   const completedTasks = tasks.filter((t) => t.estado === "terminado").length;
   const dateFmt = (v: string | null) => (v ? new Date(v).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" }) : "—");
   const dates = project.startDate && project.endDate ? `${dateFmt(project.startDate)} – ${dateFmt(project.endDate)}`
@@ -209,12 +208,6 @@ export function ProjectDetail({
             })}
           </ol>
           {!steps.length && <p className="text-sm text-muted-foreground">Sin etapas todavía</p>}
-          <div className="mt-4 flex flex-wrap gap-2 border-t pt-4">
-            <Button size="sm" variant="outline" disabled={busy} onClick={() => onOpenWizard?.(firstPending >= 0 ? firstPending : 0)}>
-              <FileText className="mr-1.5 h-4 w-4" />
-              {completedSteps === steps.length ? "Revisar expediente" : "Continuar expediente"}
-            </Button>
-          </div>
         </CardContent>
       </Card>
 
