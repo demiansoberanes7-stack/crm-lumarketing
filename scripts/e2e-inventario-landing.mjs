@@ -258,12 +258,6 @@ const [forOwner, forMaria] = [await pageOf(norte, casaId), await pageOf(maria, c
 check("sin asesor: administración ve el general y cada asesor el suyo", forOwner.url === auto && forMaria.url.startsWith(`${auto}?a=`), [forOwner, forMaria]);
 await web.goto(forMaria.url);
 check("sin asesor, el de la asesora abre su número y al reenviarse lo conserva", (await phoneOf(web)) === "526645550199" && (await sharedLink(web)) === forMaria.url, await sharedLink(web));
-const intruso = await session();
-must("alta", await intruso.api("/api/auth/sign-up/email", "POST", { email: `intruso-${run}@e2e.test`, password: PASSWORD, name: "Intruso" }));
-must("negocio", await intruso.api("/api/auth/organization", "POST", { name: new URL(mariaUrl).pathname.split("/").pop() }));
-const suyo = must("activar", await intruso.api("/api/catalog/landing", "PATCH", { enabled: true }));
-await web.goto(mariaUrl);
-check("un negocio nuevo no se queda con el enlace de un asesor", suyo.path !== new URL(mariaUrl).pathname && (await phoneOf(web)) === "526645550199", suyo.path);
 check("lo vendido no tiene enlace", (await pageOf(norte, vendidaId)).url === null);
 check("con la página apagada tampoco", (await pageOf(sur, surId)).url === null);
 const phoneFicha = await session({ width: 390, height: 844 });

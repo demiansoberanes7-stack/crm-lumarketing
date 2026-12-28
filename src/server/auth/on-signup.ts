@@ -42,10 +42,7 @@ async function slugTaken(tx: Tx, slug: string): Promise<boolean> {
     .from(schema.organization)
     .where(eq(schema.organization.slug, slug))
     .limit(1);
-  if (rows.length > 0) return true;
-  // Ya es el enlace corto de una propiedad o de un asesor.
-  const links = await tx.select({ slug: schema.shortLink.slug }).from(schema.shortLink).where(eq(schema.shortLink.slug, slug)).limit(1);
-  return links.length > 0;
+  return rows.length > 0;
 }
 
 /** Candidatos deterministas: `mi-peluqueria`, `mi-peluqueria-2`, … y uno con sello de tiempo. */
