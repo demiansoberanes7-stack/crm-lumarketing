@@ -6,7 +6,7 @@
 | Qué | Cuántas |
 | --- | --- |
 | Pantallas | 100 |
-| Direcciones de API | 376 |
+| Direcciones de API | 377 |
 | Tablas declaradas en `schema.ts` | 187 |
 | Migraciones registradas | 178 (última: `0187_project_share`, `when` 1798700000044) |
 | Procesos de fondo | 22 |
@@ -404,6 +404,7 @@
 | `/api/expedientes/[id]` | PATCH, DELETE | `expedientes:access` |
 | `/api/expedientes/[id]/balance` | GET, PATCH | `finances:access` |
 | `/api/expedientes/[id]/balance/gastos` | GET, POST, DELETE | `expenses:access` |
+| `/api/expedientes/[id]/balance/ingresos` | GET | `finances:access` |
 | `/api/expedientes/carpetas` | GET, POST, DELETE | `expedientes:access` |
 | `/api/expedientes/documentos` | GET, POST | `expedientes:access` |
 | `/api/expedientes/documentos/[id]` | GET, DELETE | `expedientes:access` |
@@ -543,7 +544,7 @@
 | `/api/modulo-insumos/elaboraciones` | GET, POST | Sesión |
 | `/api/modulo-insumos/elaboraciones/[id]` | PATCH | Sesión |
 | `/api/modulo-insumos/instructivos` | GET, POST | Sesión |
-| `/api/modulo-insumos/instructivos/[id]` | GET, PUT, PATCH, DELETE | Sesión |
+| `/api/modulo-insumos/instructivos/[id]` | GET, PUT, PATCH, DELETE | Administración, Sesión |
 | `/api/modulo-insumos/instructivos/[id]/duplicate` | POST | Sesión |
 | `/api/modulo-insumos/insumos/[id]` | PATCH, DELETE | Sesión |
 | `/api/modulo-insumos/proyeccion` | POST | Sesión |
