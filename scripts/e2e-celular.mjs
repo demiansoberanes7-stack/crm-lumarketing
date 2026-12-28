@@ -155,6 +155,11 @@ try {
   await page.getByRole("button", { name: "Agregar etapa" }).tap();
   await page.getByRole("button", { name: /Acabados/ }).waitFor();
   check("la etapa nueva se puede elegir en la tarea", (await newTask.getByLabel("Etapa").locator("option", { hasText: "Acabados" }).count()) === 1);
+  check("las etapas ya no llevan el botón de expediente", (await page.getByRole("button", { name: /(Continuar|Revisar) expediente/ }).count()) === 0);
+  await page.getByRole("button", { name: /Acabados/ }).tap();
+  await page.getByRole("button", { name: "Salir del expediente" }).tap();
+  await page.locator("[data-project-status]").waitFor();
+  check("tocar una etapa abre sus datos y se puede salir", true);
   const status = page.locator("[data-project-status]");
   const setStatus = async (id) => { await status.tap(); await page.locator(`[data-register-option=${id}]`).tap(); };
   const statusIs = (value) => page.locator(`[data-project-status=${value}]`).waitFor();
