@@ -96,20 +96,21 @@ describe("botón de WhatsApp", () => {
 
 describe("enlace de la propiedad para «Sitio web»", () => {
   const input = {
-    landing: { enabled: true, path: "/inventario/norte", whatsapp: "526645550140" },
+    landing: { enabled: true, whatsapp: "526645550140" },
     origin: "https://crm.example.test",
+    short: "/casa-en-venta",
     product: { id: "cat_1", available: true, estado: "disponible" },
     advisor: { code: "abcdef1234", whatsapp: "526645550199" },
   };
 
   it("lleva la clave del asesor", () => {
-    expect(propertyPage(input)).toEqual({ url: "https://crm.example.test/inventario/norte/cat_1?a=abcdef1234", note: "Quien lo abra le escribe al WhatsApp del asesor." });
+    expect(propertyPage(input)).toEqual({ url: "https://crm.example.test/casa-en-venta?a=abcdef1234", note: "Quien lo abra le escribe al WhatsApp del asesor." });
   });
 
   it("avisa cuando los mensajes no le llegan al asesor", () => {
     expect(propertyPage({ ...input, advisor: { code: "abcdef1234", whatsapp: "" } }).note).toContain("no ha guardado su WhatsApp");
     const sinAsesor = propertyPage({ ...input, advisor: null, landing: { ...input.landing, whatsapp: "" } });
-    expect(sinAsesor).toEqual({ url: "https://crm.example.test/inventario/norte/cat_1", note: "Sin asesor asignado: la página no muestra botón de WhatsApp." });
+    expect(sinAsesor).toEqual({ url: "https://crm.example.test/casa-en-venta", note: "Sin asesor asignado: la página no muestra botón de WhatsApp." });
   });
 
   it("no da enlace a una página que respondería 404", () => {
