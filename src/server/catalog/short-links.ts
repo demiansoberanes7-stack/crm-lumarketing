@@ -7,11 +7,23 @@ import { resolveAdvisorLandingByPublishedSlug } from "@/server/advisor-catalog/l
 const S = schema.shortLink;
 type Kind = "catalogo" | "ficha";
 
+/** Nombres que ya son el enlace de un negocio: con el módulo abrirían ese negocio. */
+async function businessNames(slugs: string[]): Promise<Set<string | null>> {
+  const O = schema.organization;
+  return new Set((await getDb().select({ slug: O.slug }).from(O).where(inArray(O.slug, slugs))).map((row) => row.slug));
+}
+
+/** `/inventario/{nombre}`. `/{nombre}` también abre, y es la que se usa si el nombre es de un negocio. */
+async function pathsOf(links: Map<string, string>): Promise<Map<string, string>> {
+  const taken = links.size ? await businessNames([...links.values()]) : new Set();
+  return new Map([...links].map(([id, slug]) => [id, taken.has(slug) ? `/${slug}` : `/inventario/${slug}`]));
+}
+
 async function create(organizationId: string, kind: Kind, targetId: string, names: string[]): Promise<string> {
   const mine = () => getDb().select({ slug: S.slug }).from(S).where(scoped(S.organizationId, organizationId, and(eq(S.kind, kind), eq(S.targetId, targetId)))).limit(1);
   for (const slug of slugCandidates(names)) {
     // La web de un asesor vive en el mismo lugar: la suya se respeta.
-    if (await resolveAdvisorLandingByPublishedSlug(slug)) continue;
+    if (await resolveAdvisorLandingByPublishedSlug(slug) || (await businessNames([slug])).size > 0) continue;
     const added = await getDb().insert(S).values({ slug, organizationId, kind, targetId }).onConflictDoNothing().returning({ slug: S.slug });
     if (added[0]) return added[0].slug;
     // Chocó el nombre, o alguien más lo creó a la vez.
@@ -32,16 +44,15 @@ async function linksFor(organizationId: string, kind: Kind, targets: { id: strin
   return links;
 }
 
-/** `/casa-en-venta-camino-verde` para cada propiedad o producto publicado. */
+/** `/inventario/casa-en-venta-camino-verde` para cada propiedad o producto publicado. */
 export async function itemShortPaths(organizationId: string, items: { id: string; title: string }[]): Promise<Map<string, string>> {
-  const links = await linksFor(organizationId, "ficha", items.map((item) => ({ id: item.id, names: [item.title] })));
-  return new Map([...links].map(([id, slug]) => [id, `/${slug}`]));
+  return pathsOf(await linksFor(organizationId, "ficha", items.map((item) => ({ id: item.id, names: [item.title] }))));
 }
 
-/** El catálogo del negocio (`userId` vacío) o el de una persona: `/arveo`, `/axel`. */
+/** El catálogo del negocio (`userId` vacío) o el de una persona: `/inventario/arveo`, `/inventario/axel`. */
 export async function catalogShortPath(organizationId: string, business: string, person?: { userId: string; name: string }): Promise<string> {
   const names = person ? [person.name.trim().split(/\s+/)[0] ?? "", person.name, `${person.name} ${business}`] : [business];
-  return `/${(await linksFor(organizationId, "catalogo", [{ id: person?.userId ?? "", names }])).values().next().value!}`;
+  return (await pathsOf(await linksFor(organizationId, "catalogo", [{ id: person?.userId ?? "", names }]))).values().next().value!;
 }
 
 export async function resolveShortLink(slug: string): Promise<{ organizationId: string; kind: Kind; targetId: string } | null> {
