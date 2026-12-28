@@ -35,10 +35,10 @@ function sharedDevice(items: NavItem[]) {
 
 function navItemClass(active: boolean, collapsed: boolean, pillReady: boolean) {
   return cn(
-    "group relative flex items-center rounded-lg text-[14.5px] lg:text-[13.5px] font-semibold transition-colors duration-200",
+    "group relative flex items-center rounded-lg text-lg lg:text-[13.5px] font-semibold transition-colors duration-200",
     collapsed
-      ? "min-h-11 gap-3 px-3 py-2 lg:w-11 lg:gap-[10px] lg:justify-center lg:px-0"
-      : "min-h-11 gap-3 px-3 py-2 lg:min-h-10 lg:gap-[10px] lg:px-2.5",
+      ? "min-h-14 gap-4 px-3 py-2 lg:min-h-11 lg:w-11 lg:gap-[10px] lg:justify-center lg:px-0"
+      : "min-h-14 gap-4 px-3 py-2 lg:min-h-10 lg:gap-[10px] lg:px-2.5",
     // El fondo lo pinta la píldora deslizante; el propio solo cubre el instante
     // previo a medirla y la navegación con teclado.
     active
@@ -393,7 +393,7 @@ export function AppNav({
               {section.label ? (
                 <p
                   className={cn(
-                    "px-2.5 pb-1 pt-3 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-text-3",
+                    "px-2.5 pb-1 pt-3 text-xs lg:text-[10.5px] font-semibold uppercase tracking-[0.12em] text-text-3",
                     collapsed && "lg:hidden"
                   )}
                 >
@@ -598,7 +598,7 @@ function NavRow({
       <item.icon
         data-nav-icon
         className={cn(
-          "h-[18px] w-[18px] shrink-0 transition-transform duration-150 ease-out",
+          "h-6 w-6 shrink-0 transition-transform lg:h-[18px] lg:w-[18px] duration-150 ease-out",
           active ? "text-brand-text" : "text-text-3 group-hover:text-text-2"
         )}
         strokeWidth={1.8}
@@ -607,7 +607,7 @@ function NavRow({
       {(item.badge && unread ? unread : item.taskBadge === "pending" ? projectTaskCounts?.pending : item.taskBadge === "projects" ? projectTaskCounts?.projectsWithPending : null) ? (
         <span
           className={cn(
-            "flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold text-brand-fg",
+            "flex h-6 min-w-6 items-center justify-center rounded-full bg-brand px-1.5 text-[13px] font-bold text-brand-fg lg:h-4 lg:min-w-4 lg:px-1 lg:text-[10px]",
             collapsed
               ? "lg:absolute lg:right-0.5 lg:top-0.5 lg:h-3.5 lg:min-w-3.5 lg:px-0.5 lg:text-[9px]"
               : "ml-auto"
@@ -643,7 +643,7 @@ function ProjectTaskSublist({
           key={project.projectId}
           href={`/projects?projectId=${encodeURIComponent(project.projectId)}`}
           onClick={onNavigate}
-          className="flex min-h-7 items-center gap-1 rounded-md px-2 text-[11px] text-text-2 hover:bg-accent hover:text-foreground"
+          className="flex min-h-11 items-center gap-1 rounded-md px-2 text-[15px] lg:min-h-7 lg:text-[11px] text-text-2 hover:bg-accent hover:text-foreground"
         >
           <span className="min-w-0 flex-1 truncate">{project.projectName}</span>
           <span className="shrink-0 rounded-full bg-brand-soft px-1.5 font-semibold text-brand-text">{project.pending}</span>

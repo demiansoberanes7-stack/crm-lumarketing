@@ -10,7 +10,7 @@
 | Tablas declaradas en `schema.ts` | 179 |
 | Migraciones registradas | 169 (última: `0178_saas`, `when` 1798700000035) |
 | Procesos de fondo | 21 |
-| Variables de entorno | 89 |
+| Variables de entorno | 90 |
 
 ## Pantallas
 
@@ -1101,6 +1101,7 @@ La guía de cada una está en `.env.example`. Los valores reales nunca se escrib
 | `OPENROUTER_JUDGE_MODEL` | No |
 | `OPENROUTER_MODEL` | No |
 | `OSV_BASE_URL` | No |
+| `PHOTO_AI_API_KEY` | No |
 | `PHOTO_AI_MODEL` | No |
 | `PHOTO_AI_RETENTION_MINUTES` | No |
 | `POSTGRES_PASSWORD` | No |
