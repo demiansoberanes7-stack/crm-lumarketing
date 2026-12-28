@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { MetaLeadsCard } from "@/components/settings/meta-leads-card";
 
 /* ─── Types ─── */
 interface GoogleAdsCreds {
@@ -456,7 +457,7 @@ export function MarketingClient({ serviceAccounts = false }: { serviceAccounts?:
               onChange={e => setMetaAds(c => ({ ...c, accessToken: e.target.value }))}
             />
             <FieldHint>
-              Meta Business Suite → Configuración → <strong>Usuarios del sistema</strong> → token con permiso <em>ads_read</em>.
+              Meta Business Suite → Configuración → <strong>Usuarios del sistema</strong> → token con permiso <em>ads_read</em>. Para recibir formularios agrega también <em>ads_management, leads_retrieval, pages_show_list, pages_read_engagement</em> y <em>pages_manage_ads</em>.
               {metaAds.accessTokenLast4 && (
                 <> Guardado ····{metaAds.accessTokenLast4}. Déjalo en blanco para conservarlo.</>
               )}
@@ -473,6 +474,9 @@ export function MarketingClient({ serviceAccounts = false }: { serviceAccounts?:
           <TestMessage status={tests.meta_ads} />
         </div>
       </div>
+
+      {/* La conexión de Meta cambia al guardar o probar arriba: la llave la vuelve a leer. */}
+      <MetaLeadsCard key={String(tests.meta_ads.state === "connected")} />
 
       {/* ── Google Analytics 4 ── */}
       <div className="rounded-xl border bg-card space-y-4 p-4 shadow-sm sm:p-6">

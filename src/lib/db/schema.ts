@@ -1421,6 +1421,73 @@ export const capiSettings = pgTable(
 );
 
 /* ============================================================
+ * 026 — Formularios de Meta (Lead Ads)
+ * ============================================================ */
+
+/**
+ * Un envío de un formulario instantáneo de Meta. Las respuestas solo viven aquí
+ * mientras se da de alta el prospecto; después quedan en su nota. La fila se
+ * conserva sin datos personales aunque se borre el contacto: es lo que impide
+ * volver a importar el mismo envío.
+ */
+export const metaFormLead = pgTable(
+  "meta_form_lead",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    contactId: varchar("contact_id", { length: 255 }).references(() => contact.id, { onDelete: "set null" }),
+    /** Número con el que Meta identifica el envío: la llave para reportarle su avance. */
+    metaLeadId: varchar("meta_lead_id", { length: 64 }).notNull(),
+    formId: varchar("form_id", { length: 64 }).notNull(),
+    formName: varchar("form_name", { length: 255 }),
+    campaignId: varchar("campaign_id", { length: 64 }),
+    campaignName: varchar("campaign_name", { length: 255 }),
+    adName: varchar("ad_name", { length: 255 }),
+    platform: varchar("platform", { length: 20 }),
+    answers: jsonb("answers").$type<{ name: string; values: string[] }[]>(),
+    /** Envío de la herramienta de pruebas de Meta: entra, pero no se le reporta. */
+    isTest: boolean("is_test").notNull().default(false),
+    /** pending | imported. Uno que no se pudo dar de alta se reintenta en cada vuelta. */
+    status: varchar("status", { length: 20 }).notNull().default("pending"),
+    error: text("error"),
+    submittedAt: timestamp("submitted_at").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("meta_form_lead_org_lead_uq").on(t.organizationId, t.metaLeadId),
+    index("meta_form_lead_org_contact_idx").on(t.organizationId, t.contactId),
+    index("meta_form_lead_org_submitted_idx").on(t.organizationId, t.submittedAt),
+  ]
+);
+
+/** Avance de un prospecto que se le reporta a Meta. Una vez por etapa y envío. */
+export const metaLeadEvent = pgTable(
+  "meta_lead_event",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    formLeadId: varchar("form_lead_id", { length: 255 })
+      .notNull()
+      .references(() => metaFormLead.id, { onDelete: "cascade" }),
+    eventName: varchar("event_name", { length: 60 }).notNull(),
+    occurredAt: timestamp("occurred_at").notNull(),
+    /** pending | sent | failed */
+    status: varchar("status", { length: 20 }).notNull().default("pending"),
+    error: text("error"),
+    sentAt: timestamp("sent_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("meta_lead_event_lead_name_uq").on(t.formLeadId, t.eventName),
+    index("meta_lead_event_org_status_idx").on(t.organizationId, t.status, t.occurredAt),
+  ]
+);
+
+/* ============================================================
  * WAHA — Credenciales del adaptador WhatsApp HTTP
  * ============================================================ */
 
