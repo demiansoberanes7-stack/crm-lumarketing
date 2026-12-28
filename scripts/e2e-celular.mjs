@@ -35,6 +35,8 @@ try {
 
   const { today } = await call("/api/bookings");
   const month = today.slice(0, 7);
+  // La segunda cita va en otro día, también cuando la prueba corre un 28.
+  const later = `${month}-${today.endsWith("-28") ? "27" : "28"}`;
   const { contact: ana } = await call("/api/contacts", "POST", { name: "Ana Prueba", phone: "5216641110001", isCustomer: false, email: "ana@ejemplo.test" });
   await call("/api/contacts", "POST", { name: "Leo Cliente", phone: "5216641110002", isCustomer: true });
   const { projectId } = await call("/api/projects", "POST", { name: "Remodelación Vista Mar", contactId: ana.id, endDate: `${month}-28` });
@@ -45,7 +47,7 @@ try {
   await call("/api/modulo-insumos", "POST", { name: "Frasco 200 ml", unit: "pza", unitPriceCents: 1400, minimumQuantity: 40, openingQuantity: 120 });
   await call("/api/contratos", "POST", { title: "Contrato de Eva Cano", template: "corretaje", campos: { COMPRADOR: "Eva Cano", INMUEBLE: "Terreno El Refugio", MONTO: "800,000.00" }, contactId: null });
   await call("/api/expenses", "POST", { descripcion: "Luz de la oficina", categoria: "Servicios", monto: 145000, metodo: "transferencia" });
-  await query(`insert into booking (id, organization_id, contact_id, scheduled_at, title, status, duration_minutes) values ('bk1_${run}', $1, $2, ($3 || ' 18:30:00+00')::timestamptz, 'Visita a Vista Mar', 'agendada', 60), ('bk2_${run}', $1, $2, ($4 || ' 18:00:00+00')::timestamptz, 'Firma de contrato', 'agendada', 60)`, [me.org, ana.id, today, `${month}-28`]);
+  await query(`insert into booking (id, organization_id, contact_id, scheduled_at, title, status, duration_minutes) values ('bk1_${run}', $1, $2, ($3 || ' 18:30:00+00')::timestamptz, 'Visita a Vista Mar', 'agendada', 60), ('bk2_${run}', $1, $2, ($4 || ' 18:00:00+00')::timestamptz, 'Firma de contrato', 'agendada', 60)`, [me.org, ana.id, today, later]);
   await query(`insert into broadcast_campaign (id, organization_id, name, channel, message_text, subject, status) values ('ec_${run}', $1, 'Nuevas casas en Playas', 'email', 'Hola', 'Conócelas', 'draft')`, [me.org]);
 
   const page = await context.newPage();
