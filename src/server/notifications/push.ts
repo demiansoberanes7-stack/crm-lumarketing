@@ -10,6 +10,7 @@ import { EVENTS, isEventType } from "@/lib/notifications/catalog";
 import { DEFAULT_PUSH, describeDevice, pushPreferenceSchema, type PushDevice, type PushPreferences, type SubscriptionInput } from "@/lib/notifications/push";
 import type { SessionContext } from "@/lib/auth/session";
 import { featureOn } from "@/server/features";
+import { publish } from "@/server/events/bus";
 import { hostListed } from "@/server/net/address";
 
 type Person = Pick<SessionContext, "organizationId" | "userId">;
@@ -88,7 +89,11 @@ export async function removeDevice(person: Person, target: { id: string } | { en
   return rows.length > 0;
 }
 
-type Payload = { id: string | null; title: string; body: string; href: string; tag: string; badge: number };
+type Payload = {
+  id: string | null; title: string; body: string; href: string; tag: string; badge: number;
+  /** Qué vez suena la misma alarma. iPhone calla el que sustituye a otro con su misma etiqueta. */
+  ring?: number;
+};
 /** `gone`: el navegador ya no recibe ahí y no volverá a hacerlo. */
 async function pushTo(row: typeof d.$inferSelect, payload: Payload, urgent: boolean): Promise<"ok" | "gone" | string> {
   let subscription: { endpoint: string; keys: { p256dh: string; auth: string } };
@@ -163,6 +168,7 @@ export async function sendPushNotification(notification: NotificationRow): Promi
     href: notification.href?.startsWith("/") && !notification.href.startsWith("//") ? notification.href : "/notificaciones",
     // Con datos, cada cliente o insumo tiene su propio aviso; sin ellos, el último de cada tipo.
     tag: preferences.details ? `${notification.eventType}:${notification.subjectId ?? ""}` : notification.eventType, badge: total,
+    ...(notification.eventType === "reminder.due" ? { ring: notification.occurrences } : {}),
     // Sin prioridad alta, un teléfono en reposo guarda el aviso hasta que despierta.
   }, notification.priority !== "informativa");
   if (problem) throw new Error(problem);
@@ -180,8 +186,9 @@ export async function sendTestPush(person: Person, id: string): Promise<"ok" | "
 export async function markPushOpened(person: Person, id: string): Promise<void> {
   const n = schema.notification;
   const now = new Date();
-  await getDb().update(n).set({ pushOpenedAt: sql`coalesce(${n.pushOpenedAt}, ${now.toISOString()}::timestamp)`, readAt: sql`coalesce(${n.readAt}, ${now.toISOString()}::timestamp)` })
-    .where(scoped(n.organizationId, person.organizationId, and(eq(n.id, id), eq(n.userId, person.userId))));
+  const rows = await getDb().update(n).set({ pushOpenedAt: sql`coalesce(${n.pushOpenedAt}, ${now.toISOString()}::timestamp)`, readAt: sql`coalesce(${n.readAt}, ${now.toISOString()}::timestamp)` })
+    .where(scoped(n.organizationId, person.organizationId, and(eq(n.id, id), eq(n.userId, person.userId)))).returning({ id: n.id });
+  if (rows.length > 0) publish(person.organizationId, { type: "notification.new", data: { userId: person.userId } });
 }
 
 const STATS_DAYS = 30;

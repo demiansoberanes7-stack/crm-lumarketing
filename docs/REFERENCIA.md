@@ -6,7 +6,7 @@
 | Qué | Cuántas |
 | --- | --- |
 | Pantallas | 100 |
-| Direcciones de API | 377 |
+| Direcciones de API | 378 |
 | Tablas declaradas en `schema.ts` | 187 |
 | Migraciones registradas | 179 (última: `0188_payment_project`, `when` 1798700000045) |
 | Procesos de fondo | 22 |
@@ -655,6 +655,7 @@
 | `/api/recordatorios` | GET, POST | Sesión |
 | `/api/recordatorios/[id]` | PATCH, DELETE | Sesión |
 | `/api/recordatorios/[id]/estado` | POST | Sesión |
+| `/api/recordatorios/sonando` | GET | Sesión |
 
 ### /api/rentas
 
