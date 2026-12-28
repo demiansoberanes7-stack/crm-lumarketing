@@ -6,7 +6,7 @@
 | Qué | Cuántas |
 | --- | --- |
 | Pantallas | 102 |
-| Direcciones de API | 384 |
+| Direcciones de API | 386 |
 | Tablas declaradas en `schema.ts` | 187 |
 | Migraciones registradas | 179 (última: `0188_payment_project`, `when` 1798700000045) |
 | Procesos de fondo | 23 |
@@ -733,6 +733,7 @@
 | `/api/settings/google-business` | GET, PUT, DELETE | Propietario |
 | `/api/settings/google-business/locations` | GET | Propietario |
 | `/api/settings/google-business/sync` | POST | Propietario |
+| `/api/settings/google-leads` | GET, POST, DELETE | Propietario |
 | `/api/settings/google/app` | PUT | Propietario |
 | `/api/settings/google/calendars` | GET | Sesión |
 | `/api/settings/google/oauth/callback` | GET | Sesión |
@@ -830,6 +831,7 @@
 
 | Dirección | Métodos | Acceso |
 | --- | --- | --- |
+| `/api/webhooks/google-leads/[org]` | POST | Propio de la ruta |
 | `/api/webhooks/ig/[webhookToken]` | GET, POST | Propio de la ruta |
 | `/api/webhooks/messenger/[webhookToken]` | GET, POST | Propio de la ruta |
 | `/api/webhooks/wa/[webhookToken]` | GET, POST | Propio de la ruta |

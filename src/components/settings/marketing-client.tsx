@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { GoogleLeadsCard } from "@/components/settings/google-leads-card";
 import { MetaLeadsCard } from "@/components/settings/meta-leads-card";
 
 /* ─── Types ─── */
@@ -477,6 +478,8 @@ export function MarketingClient({ serviceAccounts = false }: { serviceAccounts?:
 
       {/* La conexión de Meta cambia al guardar o probar arriba: la llave la vuelve a leer. */}
       <MetaLeadsCard key={String(tests.meta_ads.state === "connected")} />
+
+      <GoogleLeadsCard />
 
       {/* ── Google Analytics 4 ── */}
       <div className="rounded-xl border bg-card space-y-4 p-4 shadow-sm sm:p-6">

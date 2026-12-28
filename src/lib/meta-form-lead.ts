@@ -9,6 +9,8 @@ export type FormLeadContext = {
   campaignName: string | null;
   adName: string | null;
   platform: string | null;
+  /** Quién entrega el formulario, para la nota. */
+  provider?: "Meta" | "Google Ads";
 };
 
 export type ParsedFormLead = {
@@ -82,7 +84,7 @@ export function parseFormLead(answers: MetaAnswer[], context: FormLeadContext): 
     ["Plataforma", platformLabel(context.platform)],
   ];
   const note = [
-    `Llenó el formulario de Meta${context.formName ? ` «${context.formName}»` : ""}.`,
+    `Llenó el formulario de ${context.provider ?? "Meta"}${context.formName ? ` «${context.formName}»` : ""}.`,
     ...origin.filter(([, value]) => value).map(([label, value]) => `${label}: ${value}`),
     ...answers.map((answer) => `${questionLabel(answer.name)}: ${answer.values.join(", ")}`),
   ].join("\n");
