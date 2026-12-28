@@ -21,10 +21,10 @@ describe("actividad reciente del dashboard", () => {
 describe("presentación de citas en Inicio", () => {
   it("usa colores explícitos por estado y muestra citas/actividad antes del agente IA", () => {
     const source = readFileSync(new URL("../../src/components/dashboard/ops-overview.tsx", import.meta.url), "utf8");
-    expect(source).toContain('agendada: "bg-blue-100 text-blue-800');
-    expect(source).toContain('realizada: "bg-green-100 text-green-800');
-    expect(source).toContain('no_show: "bg-red-100 text-red-800');
-    expect(source).toContain('cancelada: "bg-red-100 text-red-800');
+    expect(source).toContain('agendada: "bg-blue-700 text-white');
+    expect(source).toContain('realizada: "bg-green-700 text-white');
+    expect(source).toContain('no_show: "bg-red-700 text-white');
+    expect(source).toContain('cancelada: "bg-red-700 text-white');
     expect(source.indexOf('title="Historial de citas"')).toBeLessThan(source.indexOf('title="Actividad reciente"'));
     expect(source.indexOf('title="Actividad reciente"')).toBeLessThan(source.indexOf('title="Agente de IA"'));
   });

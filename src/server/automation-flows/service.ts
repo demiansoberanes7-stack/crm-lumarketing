@@ -9,6 +9,7 @@ import { addContactNote, updateContact } from "@/server/contacts";
 import { sendText } from "@/server/inbox/send";
 import { moveLeadToStage } from "@/server/leads/stage-history";
 import { listEmailAccounts, sendEmail } from "@/server/email/service";
+import { isSuspended } from "@/server/saas/access";
 
 export async function getAutomationFlows(organizationId: string): Promise<AutomationFlow[]> {
   const integration = await getIntegration(organizationId, "automation_flows");
@@ -158,6 +159,7 @@ async function runFlows(
   input: FlowRunInput,
   disparador: "message_keyword" | "stage_change"
 ): Promise<{ executed: number; steps: string[] }> {
+  if (await isSuspended(input.organizationId)) return { executed: 0, steps: [] };
   const flows = (await getAutomationFlows(input.organizationId)).filter((flow) => flow.enabled);
   if (!flows.length) return { executed: 0, steps: [] };
 
