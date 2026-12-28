@@ -47,33 +47,46 @@ export function aiMockCompletion(messages: InMessage[]): string {
   const text = lastUser.toLowerCase();
 
   /**
-   * 015 — La agenda, ejercitando el camino REAL.
+   * 015 — La agenda, ejercitando el camino REAL: el mock solo puede usar lo que
+   * el turno le entrega. «mañana» sale del CALENDARIO y la hora aceptada, del
+   * último mensaje del agente; si alguno deja de llegar, la prueba falla.
    *
-   * El mock reserva copiando el `startUtc` del mapa de huecos, igual que tiene
-   * que hacer un modelo de verdad. Si ese mapa deja de llegar, aquí no hay de
-   * dónde sacar el instante y la reserva falla — que es exactamente el fallo
-   * que se vivió en producción (#50), en vez de un test que lo simula.
-   *
-   * Se buscan TODOS los mensajes `system`, no solo el primero: el mapa va al
-   * final, después del historial.
+   * Se buscan TODOS los mensajes `system`: ese estado va al final.
    */
-  const huecos = messages
-    .filter((m) => m.role === "system" && m.content.includes(CABECERA_HUECOS))
-    .flatMap((m) => m.content.match(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g) ?? []);
+  const estado = messages.filter((m) => m.role === "system").map((m) => m.content).join("\n");
+  const dias = [...(estado.match(/CALENDARIO: (.*)/)?.[1] ?? "").matchAll(/([^;=]+) = (\d{4}-\d{2}-\d{2})/g)]
+    .map((m) => ({ nombre: m[1]!.trim(), iso: m[2]! }));
+  const diaEn = (frase: string) =>
+    frase.match(/\d{4}-\d{2}-\d{2}/)?.[0] ??
+    dias.find((d) => (["hoy", "mañana"].some((p) => frase.includes(p) && d.nombre.startsWith(p))))?.iso;
+  const horaEn = (frase: string) => {
+    const m = /(\d{1,2})(?::(\d{2}))?\s*(am|pm)|(\d{1,2}:\d{2})/.exec(frase);
+    return m?.[4] ?? (m ? `${m[1]}:${m[2] ?? "00"} ${m[3]}` : undefined);
+  };
+  const huecos = (estado.split(CABECERA_HUECOS)[1] ?? "")
+    .split("\n")
+    .map((linea) => /^- (\d{4}-\d{2}-\d{2}): (.+)$/.exec(linea))
+    .filter((m) => m !== null)
+    .flatMap((m) => m[2]!.split(", ").map((time) => ({ date: m[1]!, time })));
 
-  const quiereCita = /cita|agendar|agenda|horario|reserv/.test(text);
-  if (quiereCita && huecos.length === 0) {
+  const cambia = /cambia|mueve/.test(text);
+  if (cambia || /cita|agendar|agenda|horario|reserv/.test(text)) {
     return JSON.stringify({
       action: "offer_slots",
-      reply: "Claro, tengo estos horarios:",
+      date: diaEn(text),
+      time: horaEn(text),
+      reply: "Claro, con gusto.",
     });
   }
-  const eligeUno = /primero|segundo|ese|esa|confirmo|quiero|me sirve/.test(text);
-  if (huecos.length > 0 && eligeUno) {
+  if (huecos.length > 0 && /primero|segundo|ese|esa|confirmo|quiero|me sirve|^s[ií](?![a-z])/.test(text)) {
+    const oferta = [...messages].reverse().find((m) => m.role === "assistant")?.content.toLowerCase() ?? "";
+    const dicho = /tengo lugar.*¿te agendo/.test(oferta) ? huecos.find((h) => h.time === horaEn(oferta) && h.date === (diaEn(oferta) ?? h.date)) : undefined;
     return JSON.stringify({
       action: "book_slot",
-      startUtc: huecos[0],
-      reply: "¡Listo! Te agendé.",
+      ...(dicho ?? huecos[0]),
+      title: "Visita de prueba",
+      reschedule: messages.some((m) => m.role === "user" && /cambia|mueve/.test(m.content.toLowerCase())),
+      reply: "¡Perfecto!",
     });
   }
 

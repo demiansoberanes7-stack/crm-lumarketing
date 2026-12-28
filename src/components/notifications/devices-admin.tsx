@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { DataFields } from "@/components/ui/data-fields";
 import { LoadError } from "@/components/load-error";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -48,7 +49,11 @@ export function DevicesAdmin() {
             <li key={device.id} className="flex flex-wrap items-center gap-3 p-3 text-sm">
               <div className="min-w-0 flex-1">
                 <p className="break-words font-semibold">{device.userName}</p>
-                <p className="text-text-2">{device.system} · {device.browser} · visto {when(device.lastSeenAt)}{device.lastAcceptedAt && ` · último aviso ${when(device.lastAcceptedAt)}`}</p>
+                <DataFields layout="lines" className="mt-0.5" items={[
+                  { label: "Equipo", value: `${device.system}, ${device.browser}` },
+                  { label: "Visto", value: when(device.lastSeenAt) },
+                  device.lastAcceptedAt && { label: "Último aviso", value: when(device.lastAcceptedAt) },
+                ]} />
               </div>
               <Badge variant={device.status === "activa" ? "success" : "secondary"}>{device.status === "activa" ? "Activo" : "Vencido"}</Badge>
               <Button variant="ghost" size="sm" className="min-h-11" onClick={() => void revoke(device)}>Quitar</Button>
@@ -58,11 +63,21 @@ export function DevicesAdmin() {
       </section>
       <section aria-label="Cifras">
         <h3 className="font-semibold">Últimos {data.days} días</h3>
-        <p className="text-sm text-text-2">{created} avisos creados · {read} leídos en el CRM · {opened} abiertos desde el celular</p>
+        <DataFields className="mt-2" columns={3} items={[
+          { label: "Avisos creados", value: created },
+          { label: "Leídos en el CRM", value: read },
+          { label: "Abiertos en celular", value: opened },
+        ]} />
         <ul className="mt-2 divide-y rounded-lg border bg-card text-sm sm:hidden">{Object.entries(CHANNELS).map(([key, label]) => (
           <li key={key} className="p-3">
             <p className="font-semibold">{label}</p>
-            <p className="tabular-nums text-text-2">{sum(key, "SENT")} aceptados · {sum(key, "FAILED")} con error · {sum(key, "PENDING", "PROCESSING", "RETRYING")} en espera · {sum(key, "CANCELLED")} no enviados · {retries(key)} reintentos</p>
+            <DataFields className="mt-1.5" columns={3} items={[
+              { label: "Aceptados", value: sum(key, "SENT") },
+              { label: "Con error", value: sum(key, "FAILED") },
+              { label: "En espera", value: sum(key, "PENDING", "PROCESSING", "RETRYING") },
+              { label: "No enviados", value: sum(key, "CANCELLED") },
+              { label: "Reintentos", value: retries(key) },
+            ]} />
           </li>
         ))}</ul>
         <div className="mt-2 hidden overflow-x-auto rounded-lg border bg-card sm:block">

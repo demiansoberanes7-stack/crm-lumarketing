@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { DataFields } from "@/components/ui/data-fields";
 import {
   ArrowRight,
   Briefcase,
@@ -238,10 +239,11 @@ export function ProjectTypePicker({
                     )}
                   </span>
                   <span className="text-xs text-muted-foreground">{template.description}</span>
-                  <span className="text-[11px] text-muted-foreground">
-                    {template.stepsCount + 1} pasos · {template.tasksCount} tareas iniciales ·{" "}
-                    {template.projectCount} proyectos
-                  </span>
+                  <DataFields className="mt-1.5 w-full" columns={3} items={[
+                    { label: "Pasos", value: template.stepsCount + 1 },
+                    { label: "Tareas iniciales", value: template.tasksCount },
+                    { label: "Proyectos", value: template.projectCount },
+                  ]} />
                 </button>
                 {canManage && (
                   <div className="flex items-center gap-1 border-t px-3 py-1.5">

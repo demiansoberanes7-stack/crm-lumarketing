@@ -251,7 +251,11 @@ export function ProjectsClient() {
                   icon={FolderKanban}
                   label={`Abrir proyecto ${p.name}`}
                   title={p.name}
-                  sub={[p.code, client, days === null ? null : `${days < 0 ? "debía entregarse" : "entrega"} ${dayLabel(days)}`].filter(Boolean).join(" · ")}
+                  fields={[
+                    { label: "Código", value: p.code },
+                    client && { label: "Contacto", value: client },
+                    days !== null && { label: days < 0 ? "Debía ser" : "Entrega", value: dayLabel(days), tone: days < 0 ? "text-danger-text" : undefined },
+                  ]}
                   pills={<>
                     <Pill tone={p.status === "completado" ? "success" : p.status === "cancelado" ? "danger" : "info"}>{PROJECT_STATUS_LABELS[p.status] ?? p.status}</Pill>
                     {p.prioridad === "alta" && <Pill tone="warning">Alta</Pill>}

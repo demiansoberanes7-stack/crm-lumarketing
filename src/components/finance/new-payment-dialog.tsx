@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { ContactPicker } from "@/components/contact-picker";
 import { partyFields } from "@/lib/party";
-import { Button } from "@/components/ui/button";
 import { ChoiceField } from "@/components/ui/choice-field";
 import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
@@ -11,15 +10,20 @@ import { LimitedInput, LimitedTextarea } from "@/components/ui/limited-field";
 import { PDF_TEXT_LIMITS } from "@/lib/pdf-text-limits";
 import { Label } from "@/components/ui/label";
 import { randomUuid } from "@/lib/utils";
+import { StepDialog } from "@/components/ui/step-dialog";
 import { zonedDateInput } from "@/lib/dates";
+import { pesos } from "./cartera-ui";
+import { Field, FIELD_CLASS, MoreOptions, PAYMENT_METHODS, SELECT_CLASS } from "./form-dialog";
 
 interface NewPaymentDialogProps {
   onClose: () => void;
+  /** Regresa a elegir qué registrar. */
+  onBack?: () => void;
   onSaved: () => void;
   timezone?: string;
 }
 
-export function NewPaymentDialog({ onClose, onSaved, timezone }: NewPaymentDialogProps) {
+export function NewPaymentDialog({ onClose, onBack, onSaved, timezone }: NewPaymentDialogProps) {
   const [monto, setMonto] = useState("");
   const [metodo, setMetodo] = useState("Efectivo");
   const [referencia, setReferencia] = useState("");
@@ -39,6 +43,7 @@ export function NewPaymentDialog({ onClose, onSaved, timezone }: NewPaymentDialo
   async function handleSave() {
     if (!monto || Number(monto) <= 0) return;
     setSaving(true);
+    setError("");
     const res = await fetch("/api/charges", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -56,81 +61,80 @@ export function NewPaymentDialog({ onClose, onSaved, timezone }: NewPaymentDialo
     }).catch(() => null);
     setSaving(false);
     if (res?.ok) onSaved();
-    else setError((await res?.json())?.error?.message ?? "No se pudo registrar el pago");
+    else setError((await res?.json().catch(() => null))?.error?.message ?? "No se pudo registrar el pago");
+  }
+
+  const charge = charges.find((item) => item.id === chargeId);
+  /** Al elegir una cuenta, el monto llega lleno con lo que falta; se puede cambiar. */
+  function chooseCharge(id: string) {
+    const next = charges.find((item) => item.id === id);
+    setChargeId(id);
+    setMonto(next ? ((next.totalAmount - next.paidAmount) / 100).toFixed(2) : "");
   }
 
   return (
-    <div
-      className="sheet-overlay fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-overlay p-4 sm:items-center"
-      onClick={onClose}
-    >
-      <div
-        className="sheet my-auto max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-lg border bg-card p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <h3 className="sheet-head mb-4 font-semibold">Registrar Pago</h3>
-        <div className="space-y-3">
-          {error && <p role="alert" className="text-destructive">{error}</p>}
-          <label className="block">Fecha<Input type="date" required value={fecha} onChange={(e) => setFecha(e.target.value)} /></label>
-          <label className="block">Cuenta por cobrar<select className="w-full rounded border bg-background p-2" value={chargeId} onChange={(e) => setChargeId(e.target.value)}><option value="">Ingreso independiente</option>{charges.map((c) => <option value={c.id} key={c.id}>{c.concept} · Pendiente ${((c.totalAmount - c.paidAmount) / 100).toFixed(2)}</option>)}</select></label>
-          {!chargeId && <ContactPicker label="¿Quién paga? (opcional)" defaultKind="cliente" value={party} onChange={setParty} />}
-          <div className="space-y-1.5">
-            <Label htmlFor="payment-monto">Monto (MXN)</Label>
-            <NumberInput
-              id="payment-monto"
-              min={0}
-              placeholder="0.00"
-              value={monto}
-              onValueChange={setMonto}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="payment-metodo">Método de pago</Label>
-            <ChoiceField
-              id="payment-metodo"
-              label="Método de pago"
-              value={metodo}
-              onChange={(next) => setMetodo(next)}
-              options={[
-                { value: "Efectivo", label: "Efectivo" },
-                { value: "Transferencia", label: "Transferencia" },
-                { value: "Tarjeta", label: "Tarjeta" },
-                { value: "Depósito", label: "Depósito" },
-              ]}
-              className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="payment-referencia">Referencia</Label>
-            <LimitedInput
-              limit={PDF_TEXT_LIMITS.financeReference}
-              id="payment-referencia"
-              placeholder="Opcional"
-              value={referencia}
-              onChange={(e) => setReferencia(e.target.value)}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="payment-notas">Notas</Label>
-            <LimitedTextarea
-              limit={PDF_TEXT_LIMITS.financeNotes}
-              id="payment-notas"
-              rows={3}
-              placeholder="Opcional"
-              value={notas}
-              onChange={(e) => setNotas(e.target.value)}
-            />
-          </div>
-        </div>
-        <div className="sheet-foot mt-4 flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>
-            Cancelar
-          </Button>
-          <Button disabled={!monto || Number(monto) <= 0 || saving} onClick={() => void handleSave()}>
-            Guardar
-          </Button>
-        </div>
-      </div>
-    </div>
+    <StepDialog
+      title="Registrar pago"
+      busy={saving}
+      error={error}
+      onSubmit={() => void handleSave()}
+      onClose={onClose}
+      onBack={onBack}
+      steps={[
+        {
+          title: "¿De quién es el pago?",
+          hint: "Dinero que entró a tu negocio.",
+          content: <>
+            <Field label="¿Es de una cuenta por cobrar?" hint={charge ? "Al guardar, se descuenta de lo que falta." : undefined}>
+              <select className={SELECT_CLASS} value={chargeId} onChange={(e) => chooseCharge(e.target.value)}>
+                <option value="">No, es un ingreso aparte</option>
+                {charges.map((c) => <option value={c.id} key={c.id}>{c.concept} · Pendiente {pesos(c.totalAmount - c.paidAmount)}</option>)}
+              </select>
+            </Field>
+            {!chargeId && <ContactPicker label="¿Quién paga? (opcional)" defaultKind="cliente" value={party} onChange={setParty} />}
+          </>,
+        },
+        {
+          title: "¿Cuánto y cómo te pagaron?",
+          hint: charge && `${charge.concept} · Faltan ${pesos(charge.totalAmount - charge.paidAmount)}`,
+          check: () => Number(monto) > 0 ? fecha ? null : "Elige la fecha del pago." : "Escribe cuánto te pagaron.",
+          content: <>
+            <div className="space-y-1.5">
+              <Label htmlFor="payment-monto">Monto (MXN)</Label>
+              <NumberInput id="payment-monto" className={FIELD_CLASS} min={0} placeholder="0.00" value={monto} onValueChange={setMonto} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="payment-metodo">Método de pago</Label>
+              <ChoiceField id="payment-metodo" label="Método de pago" value={metodo} onChange={setMetodo} options={PAYMENT_METHODS} className={SELECT_CLASS} />
+            </div>
+            <Field label="Fecha"><Input className={FIELD_CLASS} type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} /></Field>
+            <MoreOptions>
+              <div className="space-y-1.5">
+                <Label htmlFor="payment-referencia">Referencia</Label>
+                <LimitedInput
+                  limit={PDF_TEXT_LIMITS.financeReference}
+                  id="payment-referencia"
+                  className={FIELD_CLASS}
+                  placeholder="Opcional"
+                  value={referencia}
+                  onChange={(e) => setReferencia(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="payment-notas">Notas</Label>
+                <LimitedTextarea
+                  limit={PDF_TEXT_LIMITS.financeNotes}
+                  id="payment-notas"
+                  rows={3}
+                  placeholder="Opcional"
+                  value={notas}
+                  onChange={(e) => setNotas(e.target.value)}
+                />
+              </div>
+            </MoreOptions>
+          </>,
+        },
+      ]}
+    />
   );
 }

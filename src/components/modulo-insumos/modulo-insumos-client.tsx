@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
 import { Textarea } from "@/components/ui/textarea";
 import { confirmAction } from "@/components/ui/confirm";
+import { DataFields, type DataField } from "@/components/ui/data-fields";
 
 type Material = {
   id: string;
@@ -546,7 +547,11 @@ export function ModuloInsumosClient() {
                     icon={Beaker}
                     label={`Editar cantidad de inventario de ${material.name}`}
                     title={material.name}
-                    sub={<>{material.currentQuantity === null ? "Existencia sin capturar" : `Quedan ${numberText(material.currentQuantity, 2)} ${material.unit}`} · {material.minimumQuantity === null ? "sin mínimo" : `mínimo ${numberText(material.minimumQuantity, 2)}`}<span className="block">{reachText(usage.get(material.id) ?? [])}</span></>}
+                    fields={[
+                      { label: "Quedan", value: material.currentQuantity === null ? "Sin capturar" : `${numberText(material.currentQuantity, 2)} ${material.unit}` },
+                      { label: "Mínimo", value: material.minimumQuantity === null ? "Sin mínimo" : `${numberText(material.minimumQuantity, 2)} ${material.unit}` },
+                      reach(usage.get(material.id) ?? []),
+                    ]}
                     pills={isLow(material) ? <Pill tone="danger">Falta comprar</Pill> : undefined}
                     value={material.unitPriceCents === null ? "—" : money(material.unitPriceCents)}
                     valueNote={`por ${material.unit}`}
@@ -587,7 +592,11 @@ export function ModuloInsumosClient() {
                   {instructions.map((instruction) => <div key={instruction.id} className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3 ${instruction.active ? "bg-card" : "bg-subtle opacity-70"}`}>
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-semibold">{instruction.name}</p>
-                      <p className="mt-0.5 text-xs text-muted-foreground">{instruction.productName ?? "Sin producto vinculado"} · v{instruction.version} · {instruction.lines.length} insumos</p>
+                      <DataFields layout="lines" className="mt-1" items={[
+                        { label: "Producto", value: instruction.productName ?? "Sin vincular" },
+                        { label: "Versión", value: instruction.version },
+                        { label: "Insumos", value: instruction.lines.length },
+                      ]} />
                       <p className="mt-0.5 text-[11px] text-muted-foreground">{lastUpdated(instruction.updatedAt)}</p>
                       {instruction.sourceChanged && <p className="mt-1 text-xs text-warning-text">La receta del catálogo cambió; esta versión del módulo conserva su propia copia.</p>}
                       {(!instruction.lines.length || instruction.lines.some((line) => line.quantity === null || line.wastePercent === null)) && <Badge className="mt-1" variant="warning">Incompleto</Badge>}
@@ -679,8 +688,13 @@ export function ModuloInsumosClient() {
                         <h3 className="font-semibold">{production.productName}</h3>
                         {production.archivedAt && <Badge variant="secondary">Archivada</Badge>}
                       </div>
-                      <p className="mt-0.5 text-xs text-muted-foreground">{production.instructionName} · {production.pieces} pieza{production.pieces === 1 ? "" : "s"} · {new Date(production.createdAt).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" })}</p>
-                      <p className="mt-1 text-xs tabular-nums text-muted-foreground">Costo: {money(production.costCents)} · Merma: {money(production.wasteCostCents)}</p>
+                      <p className="mt-0.5 text-xs text-text-2">{new Date(production.createdAt).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" })}</p>
+                      <DataFields className="mt-2" columns={4} items={[
+                        { label: "Instructivo", value: production.instructionName },
+                        { label: "Piezas", value: production.pieces },
+                        { label: "Costo", value: money(production.costCents) },
+                        { label: "Merma", value: money(production.wasteCostCents) },
+                      ]} />
                     </div>
                     <Button type="button" size="sm" variant={production.archivedAt ? "outline" : "ghost"} disabled={saving} onClick={() => void archiveProduction(production)}>
                       {production.archivedAt ? "Restaurar" : "Archivar"}
@@ -723,9 +737,9 @@ function Summary({ label, value, note, tone, active, onClick }: { label: string;
 }
 
 /** Para cuántas piezas alcanza, según el instructivo que se queda corto primero. */
-function reachText(usedIn: Usage[]): string {
+function reach(usedIn: Usage[]): DataField | null {
   const first = usedIn.reduce<Usage | null>((worst, item) => (item.pieces !== null && (worst?.pieces == null || item.pieces < worst.pieces) ? item : worst), null);
-  return first ? `Alcanza para ${numberText(first.pieces, 0)} de ${first.name}` : "";
+  return first ? { label: "Alcanza para", value: `${numberText(first.pieces, 0)} de ${first.name}` } : null;
 }
 
 /** Un insumo: se toca para corregirlo. */
@@ -750,12 +764,12 @@ function MaterialCard({ material, usedIn, disabled, onOpen, onDelete }: { materi
             <span className={`block h-full rounded-full ${low ? "bg-danger" : "bg-success"}`} style={{ width: `${level}%` }} />
           </span>
         )}
-        <span className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-text-2">
-          {low && <strong className="text-danger-text">Reabastecer</strong>}
-          <span>{minimum === null ? "Sin mínimo" : `Mínimo ${numberText(minimum, 2)} ${material.unit}`}</span>
-          <span>{material.unitPriceCents === null ? "Sin precio" : `${money(material.unitPriceCents)} por ${material.unit}`}</span>
-          {value !== null && <span>Vale <strong className="text-foreground">{money(value)}</strong></span>}
-        </span>
+        {low && <strong className="mt-2 block text-xs text-danger-text">Reabastecer</strong>}
+        <DataFields className="mt-2" columns={3} items={[
+          { label: "Mínimo", value: minimum === null ? "Sin mínimo" : `${numberText(minimum, 2)} ${material.unit}` },
+          { label: `Precio por ${material.unit}`, value: material.unitPriceCents === null ? "Sin precio" : money(material.unitPriceCents) },
+          value !== null && { label: "Valor total", value: money(value) },
+        ]} />
         <span className="mt-1 block text-xs text-text-3">
           {usedIn.length === 0 ? "No se usa en ningún instructivo activo"
             : first ? <>Alcanza para <strong className="text-text-2">{numberText(first.pieces, 0)}</strong> de {first.name}{usedIn.length > 1 ? ` y se usa en ${usedIn.length - 1} más` : ""}</>
@@ -780,7 +794,14 @@ function InstructionView({ instruction, onClose }: { instruction: Instruction; o
     <section role="dialog" aria-modal="true" aria-label={`Instructivo ${instruction.name}`} className="form-dialog-shell my-auto max-w-3xl" onClick={(event) => event.stopPropagation()}>
       <header className="form-dialog-header"><div><h2 className="form-dialog-title">{instruction.name}</h2><p className="mt-1 text-sm text-muted-foreground">{instruction.productName ?? "Sin producto vinculado"} · Versión {instruction.version}</p></div><button aria-label="Cerrar" onClick={onClose} className="rounded-full p-2 text-muted-foreground hover:bg-bg-hover"><X /></button></header>
       <div className="form-dialog-scroll space-y-4">
-        <section className="form-dialog-section"><h3 className="form-dialog-section-title">Insumos por pieza</h3><div className="mt-3 divide-y">{instruction.lines.length ? instruction.lines.map((line) => <div key={line.id} className="flex flex-wrap justify-between gap-2 py-2 text-sm"><span className="font-medium">{line.name}</span><span className="text-right tabular-nums">{numberText(decimal(line.quantity ?? ""))} {line.unit} · {line.wastePercent == null ? "Merma sin capturar" : `${numberText(Number(line.wastePercent), 2)}% merma`} · {money(line.unitPriceCents)}</span></div>) : <p className="mt-2 text-sm text-muted-foreground">No tiene insumos. Edítalo para completarlo.</p>}</div></section>
+        <section className="form-dialog-section"><h3 className="form-dialog-section-title">Insumos por pieza</h3><div className="mt-3 divide-y" data-instruction-lines>{instruction.lines.length ? instruction.lines.map((line) => <div key={line.id} className="py-3">
+          <p className="break-words text-[15px] font-semibold leading-snug">{line.name}</p>
+          <DataFields className="mt-1.5" columns={3} items={[
+            { label: "Cantidad", value: `${numberText(decimal(line.quantity ?? ""))} ${line.unit}` },
+            { label: "Merma", value: line.wastePercent == null ? "Sin capturar" : `${numberText(Number(line.wastePercent), 2)}%`, tone: line.wastePercent == null ? "text-warning-text" : undefined },
+            { label: `Precio por ${line.unit}`, value: money(line.unitPriceCents) },
+          ]} />
+        </div>) : <p className="mt-2 text-sm text-muted-foreground">No tiene insumos. Edítalo para completarlo.</p>}</div></section>
         <section className="form-dialog-section"><h3 className="form-dialog-section-title">Pasos y notas</h3><p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed">{instruction.instructionsText || "Sin pasos capturados."}</p></section>
         <p className="form-status--info rounded-xl border px-4 py-3 text-xs">Versión propia de Insumos. La receta original del catálogo se conserva sin cambios.</p>
       </div>

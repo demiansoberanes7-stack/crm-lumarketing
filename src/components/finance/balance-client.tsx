@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { DataFields } from "@/components/ui/data-fields";
 import {
+  CalendarClock,
   DollarSign,
   TrendingDown,
   TrendingUp,
@@ -27,6 +29,14 @@ import { matchesAllTerms } from "@/lib/search";
 import { PageHeader } from "@/components/page-header";
 import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { confirmAction } from "@/components/ui/confirm";
+import { RegisterDialog, type RegisterOption } from "@/components/ui/register-options";
+
+type Registrable = "pago" | "gasto" | "cuenta";
+const REGISTER_OPTIONS: RegisterOption<Registrable>[] = [
+  { id: "pago", icon: TrendingUp, label: "Pago recibido", description: "Dinero que entró a tu negocio." },
+  { id: "gasto", icon: TrendingDown, label: "Gasto", description: "Dinero que salió de tu negocio." },
+  { id: "cuenta", icon: CalendarClock, label: "Cuenta por cobrar", description: "Dinero que te deben y aún no pagan." },
+];
 
 interface Balance {
   ingresos: number;
@@ -99,9 +109,7 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
   const [data, setData] = useState<BalanceData | null>(null);
-  const [showPaymentDialog, setShowPaymentDialog] = useState(false);
-  const [showExpenseDialog, setShowExpenseDialog] = useState(false);
-  const [showReceivable, setShowReceivable] = useState(false);
+  const [register, setRegister] = useState<"menu" | Registrable | null>(null);
   const [from, setFrom] = useState(() => zonedMonthBounds().from);
   const [to, setTo] = useState(() => zonedMonthBounds().to);
   const [period, setPeriod] = useState("");
@@ -225,22 +233,23 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
   const none = (empty: string) => query.trim() ? `Nada coincide con «${query.trim()}».` : empty;
   /** Entradas y salidas juntas, de la más reciente a la más antigua. */
   const movements = [
-    ...payments.map((item) => ({ id: item.id, kind: "payment" as const, title: item.contactName ?? "Pago", date: item.fecha, amount: item.monto, detail: [item.metodo, item.referencia] })),
-    ...expenses.map((item) => ({ id: item.id, kind: "expense" as const, title: item.descripcion, date: item.fecha, amount: item.monto, detail: [item.metodo, item.categoria, item.proveedor, item.expedienteTitle && `Expediente ${item.expedienteTitle}`] })),
+    ...payments.map((item) => ({ id: item.id, kind: "payment" as const, title: item.contactName ?? "Pago", date: item.fecha, amount: item.monto, detail: [{ label: "Método", value: item.metodo }, { label: "Referencia", value: item.referencia }] })),
+    ...expenses.map((item) => ({ id: item.id, kind: "expense" as const, title: item.descripcion, date: item.fecha, amount: item.monto, detail: [{ label: "Método", value: item.metodo }, { label: "Categoría", value: item.categoria }, { label: "Proveedor", value: item.proveedor }, { label: "Expediente", value: item.expedienteTitle }] })),
   ].sort((a, b) => b.date.localeCompare(a.date));
+
+  const registerProps = {
+    onClose: () => setRegister(null),
+    onBack: () => setRegister("menu"),
+    onSaved: () => { setRegister(null); void refetch(); },
+  };
 
   return (
     <div className="flex h-full flex-col">
       <PageHeader
         module="Comercial · Crédito y Balance"
         title="Balance general"
-        actions={
-          <>
-            <Button size="sm" variant="outline" onClick={() => setShowReceivable(true)}>Agregar cuenta por cobrar</Button>
-            <Button size="sm" variant="outline" onClick={() => setShowExpenseDialog(true)}>Agregar gasto</Button>
-            <AddButton onClick={() => setShowPaymentDialog(true)}>Registrar pago</AddButton>
-          </>
-        }
+        phoneExtras
+        actions={<AddButton onClick={() => setRegister("menu")}>Registrar</AddButton>}
       >
         <ModuleSearch className="mt-3" value={query} onChange={setQuery} placeholder="Buscar pago o gasto…" />
         {tabs}
@@ -255,12 +264,14 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
           <PdfActions url={`/api/finances/balance?format=pdf&${period}`} filename="Balance-ZORRO-TECH.pdf" />
         </div>
         {error && <p role="alert" className="text-destructive">{error}</p>}
-        {showReceivable && <NewReceivable onClose={() => setShowReceivable(false)} onSaved={() => { setShowReceivable(false); void refetch(); }} />}
         {phone && (
           <section aria-label="Neto del periodo" className="mb-6 rounded-[16px] border bg-card p-4 shadow-xs" data-net-card>
             <p className="text-sm text-text-2">{period ? "Neto del periodo" : "Neto de este mes"}</p>
             <p className="mt-0.5 text-[30px] font-bold leading-tight tabular-nums">{formatCurrency(netResult)}</p>
-            <p className="mt-1 text-sm text-text-2">Ingresos {formatCurrency(data?.balance.ingresos ?? 0)} · Egresos {formatCurrency(data?.balance.egresos ?? 0)}</p>
+            <DataFields className="mt-2" items={[
+              { label: "Ingresos", value: formatCurrency(data?.balance.ingresos ?? 0), tone: "text-success-text" },
+              { label: "Egresos", value: formatCurrency(data?.balance.egresos ?? 0), tone: "text-danger-text" },
+            ]} />
             {monthlyGoal && (
               <div role="progressbar" aria-label="Cumplimiento de la meta mensual" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.max(0, Math.min(100, Math.round(goalPercent ?? 0)))} className="mt-3 h-2 overflow-hidden rounded-full bg-accent">
                 <div className="h-full rounded-full bg-brand" style={{ width: `${Math.max(0, Math.min(100, goalPercent ?? 0))}%` }} />
@@ -288,7 +299,7 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
                     key={`${item.kind}-${item.id}`}
                     icon={item.kind === "payment" ? Plus : DollarSign}
                     title={item.title}
-                    sub={[formatDate(item.date, timezone), ...item.detail].filter(Boolean).join(" · ")}
+                    fields={[{ label: "Fecha", value: formatDate(item.date, timezone) }, ...item.detail.filter((field) => field.value)]}
                     value={`${item.kind === "payment" ? "+" : "−"} ${formatCurrency(item.amount)}`}
                     expanded={data?.canManageRecords ? openId === item.id : undefined}
                     onOpen={data?.canManageRecords ? () => setOpenId(openId === item.id ? null : item.id) : undefined}
@@ -321,7 +332,7 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
                 <p className="text-xs text-muted-foreground">Objetivo · {formatCurrency(monthlyGoal.targetAmount)}</p>
                 <p className={`text-xl font-bold ${goalDifference !== null && goalDifference >= 0 ? "text-success-text" : "text-danger-text"}`}>{formatCurrency(netResult)} netos</p>
                 <p className={`text-sm font-medium ${goalDifference !== null && goalDifference >= 0 ? "text-success-text" : "text-danger-text"}`}>
-                  Diferencia {formatCurrency(goalDifference ?? 0)} · {Math.round(goalPercent ?? 0)}% cumplido
+                  Diferencia {formatCurrency(goalDifference ?? 0)} ({Math.round(goalPercent ?? 0)}% cumplido)
                 </p>
                 <div role="progressbar" aria-label="Cumplimiento de la meta mensual" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.max(0, Math.min(100, Math.round(goalPercent ?? 0)))} className="h-2 overflow-hidden rounded-full bg-subtle">
                   <div className={`h-full ${goalDifference !== null && goalDifference >= 0 ? "bg-success" : "bg-danger"}`} style={{ width: `${Math.max(0, Math.min(100, goalPercent ?? 0))}%` }} />
@@ -352,11 +363,14 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
                   key={cuenta.id}
                   className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border bg-card px-4 py-3"
                 >
-                  <div className="min-w-[60%] flex-1 sm:min-w-0">
-                    <span className="text-sm font-medium">{cuenta.concept}</span>
-                    <p className="text-xs text-muted-foreground">
-                      {cuenta.contactName ? `${cuenta.contactName} · ` : ""}Total: {formatCurrency(cuenta.totalAmount)} · Pagado: {formatCurrency(cuenta.paidAmount)} · Pendiente: {formatCurrency(cuenta.totalAmount - cuenta.paidAmount)}
-                    </p>
+                  <div className="min-w-0 flex-1 basis-full sm:basis-0">
+                    <p className="break-words text-sm font-semibold">{cuenta.concept}</p>
+                    {cuenta.contactName && <p className="break-words text-xs text-text-2">{cuenta.contactName}</p>}
+                    <DataFields className="mt-2" columns={3} items={[
+                      { label: "Total", value: formatCurrency(cuenta.totalAmount) },
+                      { label: "Pagado", value: formatCurrency(cuenta.paidAmount) },
+                      { label: "Pendiente", value: formatCurrency(cuenta.totalAmount - cuenta.paidAmount) },
+                    ]} />
                   </div>
                   <Badge variant={cuenta.status === "pagado" ? "success" : "warning"}>
                     {cuenta.status === "pagado" ? "Pagado" : "Pendiente"}
@@ -432,10 +446,13 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
                   className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border bg-card px-4 py-3"
                 >
                   <div className="min-w-[60%] flex-1 sm:min-w-0">
-                    <span className="text-sm font-medium">{gasto.descripcion}</span>
-                    <p className="text-xs text-muted-foreground">
-                      {formatDate(gasto.fecha, data?.timezone ?? "America/Tijuana")} · {gasto.categoria}{gasto.proveedor ? ` · ${gasto.proveedor}` : ""}{gasto.expedienteTitle ? ` · Expediente ${gasto.expedienteTitle}` : ""}
-                    </p>
+                    <p className="break-words text-sm font-semibold">{gasto.descripcion}</p>
+                    <DataFields className="mt-1.5" columns={4} items={[
+                      { label: "Fecha", value: formatDate(gasto.fecha, data?.timezone ?? "America/Tijuana") },
+                      { label: "Categoría", value: gasto.categoria },
+                      gasto.proveedor && { label: "Proveedor", value: gasto.proveedor },
+                      gasto.expedienteTitle && { label: "Expediente", value: gasto.expedienteTitle },
+                    ]} />
                   </div>
                   <span className="text-sm font-semibold text-danger-text">
                     {formatCurrency(gasto.monto)}
@@ -477,27 +494,10 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
         </section>
       </div>
 
-      {showPaymentDialog && (
-        <NewPaymentDialog
-          timezone={data?.timezone}
-          onClose={() => setShowPaymentDialog(false)}
-          onSaved={() => {
-            setShowPaymentDialog(false);
-            void refetch();
-          }}
-        />
-      )}
-
-      {showExpenseDialog && (
-        <NewExpenseDialog
-          timezone={data?.timezone}
-          onClose={() => setShowExpenseDialog(false)}
-          onSaved={() => {
-            setShowExpenseDialog(false);
-            void refetch();
-          }}
-        />
-      )}
+      {register === "menu" && <RegisterDialog options={REGISTER_OPTIONS} onPick={setRegister} onClose={() => setRegister(null)} />}
+      {register === "pago" && <NewPaymentDialog timezone={data?.timezone} {...registerProps} />}
+      {register === "gasto" && <NewExpenseDialog timezone={data?.timezone} {...registerProps} />}
+      {register === "cuenta" && <NewReceivable {...registerProps} />}
     </div>
   );
 }

@@ -10,6 +10,8 @@ import { cn } from "@/lib/utils";
 export const FIELD_CLASS = "h-11 text-base sm:h-10 sm:text-sm";
 export const SELECT_CLASS = cn(FIELD_CLASS, "w-full min-w-0 rounded-md border border-input bg-background px-3");
 
+export const PAYMENT_METHODS = ["Efectivo", "Transferencia", "Tarjeta", "Depósito"].map((value) => ({ value, label: value }));
+
 /** Ventana de captura de Crédito y Deudas: el botón de guardar siempre queda a la vista. */
 export function FormDialog({ title, description, submitLabel, busy, error, onSubmit, onClose, children }: {
   title: string;

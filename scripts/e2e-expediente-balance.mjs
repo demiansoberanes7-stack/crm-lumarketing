@@ -91,16 +91,19 @@ await card.getByRole("button", { name: "Guardar ganancia" }).click();
 await utilidad.getByText("$85,000.50").waitFor();
 check("la ganancia se captura con comas y centavos", true);
 
-await card.getByRole("button", { name: "Usar uno de Contabilidad" }).click();
+await card.getByRole("button", { name: "Agregar gasto" }).click();
+await page.locator("[data-register-option=existente]").click();
 await card.getByLabel("Gasto de Contabilidad").selectOption(previo);
 await card.getByRole("button", { name: "Sumar al expediente" }).click();
 await utilidad.getByText("$80,500.50").waitFor();
 check("un gasto ya capturado en Contabilidad se resta sin volver a escribirlo", true);
 
 await card.getByRole("button", { name: "Agregar gasto" }).click();
+await page.locator("[data-register-option=nuevo]").click();
 const dialog = page.getByRole("dialog", { name: "Agregar gasto" });
 check("el gasto nuevo queda fijado a este expediente", await dialog.getByLabel("Expediente").inputValue() === id && await dialog.getByLabel("Expediente").isDisabled());
 await dialog.getByLabel("Descripción").fill("Publicidad del inmueble");
+await dialog.getByRole("button", { name: "Siguiente" }).click();
 await dialog.getByLabel("Monto (MXN)").fill("1500.25");
 await dialog.getByRole("button", { name: "Guardar" }).click();
 await utilidad.getByText("$79,000.25").waitFor();
