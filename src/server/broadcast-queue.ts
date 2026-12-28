@@ -1,4 +1,5 @@
 import { featureOn } from "@/server/features";
+import { isPersonalSend } from "@/lib/scheduled-send";
 import { and, asc, count, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
@@ -90,6 +91,7 @@ export async function runBroadcastWorkerOnce(): Promise<void> {
         subject: schema.broadcastCampaign.subject,
         senderAccountId: schema.broadcastCampaign.senderAccountId,
         messageText: schema.broadcastCampaign.messageText,
+        filters: schema.broadcastCampaign.filters,
         bodyHtml: schema.broadcastCampaign.bodyHtml,
         templateName: schema.broadcastCampaign.templateName,
         templateLanguage: schema.broadcastCampaign.templateLanguage,
@@ -161,6 +163,7 @@ type DeliveryRow = {
   subject: string | null;
   senderAccountId: string | null;
   messageText: string;
+  filters: unknown;
   bodyHtml: string | null;
   templateName: string | null;
   templateLanguage: string | null;
@@ -231,6 +234,7 @@ async function deliver(input: DeliveryRow) {
           organizationId: input.organizationId,
           conversationId: input.conversationId,
           text: input.messageText,
+          humanAgentTagAllowed: isPersonalSend(input.filters),
         });
     await db.update(schema.broadcastRecipient)
       .set({ status: "sent", messageId: result.messageId, sentAt: new Date(), updatedAt: new Date() })

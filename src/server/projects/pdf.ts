@@ -26,12 +26,7 @@ import {
   pdfHeaderRuleY,
   textWidth,
 } from "@/server/documents/pdf";
-import {
-  PROJECT_STATUS_LABELS,
-  formatFieldValue,
-  getProjectType,
-  type ProjectStatus,
-} from "@/lib/project-types";
+import { formatFieldValue } from "@/lib/project-types";
 import { getProject, listTasks } from "./service";
 import { listProjectSteps } from "./steps";
 import { listItems } from "./items";
@@ -102,12 +97,6 @@ export async function projectPdf(
         .where(and(eq(schema.member.organizationId, organizationId), inArray(schema.user.id, taskAssigneeIds)))
     : [];
   const taskAssigneeById = new Map(taskAssignees.map((user) => [user.id, user]));
-
-  const typeLabel =
-    project.projectTypeLabel ?? getProjectType(project.projectType)?.label ?? project.projectType;
-  const status = (project.status as ProjectStatus) ?? "borrador";
-  const defs = stepResult.steps;
-  const completed = stepResult.steps.filter((s) => s.status === "completado").length;
 
   const doc = await PDFDocument.create();
   const regular = await doc.embedFont(StandardFonts.Helvetica);
@@ -212,31 +201,14 @@ export async function projectPdf(
     page.drawText(clean(l), { x: MARGIN, y, size: 16, font: bold, color: DARK });
     y -= 20;
   }
-  y -= 4;
-  const summaryGap = 14;
-  const summaryColW = (CONTENT_W - summaryGap * 2) / 3;
-  const summary = [
-    `Tipo: ${typeLabel}`,
-    `Estado: ${PROJECT_STATUS_LABELS[status] ?? status}`,
-    `Avance: ${project.avance}%`,
-  ];
-  summary.forEach((value, index) => {
-    const x = MARGIN + index * (summaryColW + summaryGap);
-    const fitted = fitText(bold, clean(value), 10, summaryColW, 7);
-    page.drawText(fitted.text, { x, y, size: fitted.size, font: bold, color: DARK });
-  });
-  y -= 24;
+  y -= 8;
 
   // ─── DATOS GENERALES (2 columnas; omitir campos sin información) ───
-  checkPage(110);
   const leftCol = MARGIN;
-  const rightCol = MARGIN + CONTENT_W / 2 + 10;
-
   const leftEntries: [string, string][] = ([
     ["Servicio", project.service ?? ""],
     ["Prioridad", project.prioridad ?? ""],
     ["Riesgo", project.riesgo ?? ""],
-    ["Progreso", `${completed} de ${defs.length} pasos completados (${project.avance}%)`],
   ] as [string, string][]).filter((entry) => entry[1].trim().length > 0);
   const rightEntries: [string, string][] = ([
     ["Cliente", contact ? `${contact.name ?? "Sin nombre"}${contact.phone ? ` · ${contact.phone}` : ""}` : ""],
@@ -244,6 +216,8 @@ export async function projectPdf(
     ["Inicio", dateStr(project.startDate)],
     ["Término", dateStr(project.endDate)],
   ] as [string, string][]).filter((entry) => entry[1].trim().length > 0 && entry[1] !== "—");
+  // Sin datos a la izquierda, las partes y fechas ocupan su lugar.
+  const rightCol = leftEntries.length ? MARGIN + CONTENT_W / 2 + 10 : leftCol;
   const leftWrapped = leftEntries.map(([key, value]) => ({
     key,
     lines: wrapText(value || "—", regular, 10, CONTENT_W / 2 - 20),
@@ -253,32 +227,34 @@ export async function projectPdf(
     lines: wrapText(value || "—", regular, 10, CONTENT_W / 2 - 20),
   }));
   const entriesHeight = (entries: typeof leftWrapped) => entries.reduce((height, entry) => height + 12 + entry.lines.length * 13 + 4, 0);
-  checkPage(16 + Math.max(entriesHeight(leftWrapped), entriesHeight(rightWrapped)) + 8);
-  if (leftEntries.length) page.drawText("DATOS GENERALES", { x: leftCol, y, size: 9, font: bold, color: DARK });
-  if (rightEntries.length) page.drawText("PARTES Y FECHAS", { x: rightCol, y, size: 9, font: bold, color: DARK });
-  y -= 16;
-  const startY = y;
-  let leftY = startY;
-  for (const entry of leftWrapped) {
-    page.drawText(clean(entry.key), { x: leftCol, y: leftY, size: 8, font: bold, color: GRAY });
-    leftY -= 12;
-    for (const l of entry.lines) {
-      page.drawText(clean(l), { x: leftCol, y: leftY, size: 10, font: regular, color: DARK });
-      leftY -= 13;
+  if (leftEntries.length || rightEntries.length) {
+    checkPage(16 + Math.max(entriesHeight(leftWrapped), entriesHeight(rightWrapped)) + 8);
+    if (leftEntries.length) page.drawText("DATOS GENERALES", { x: leftCol, y, size: 9, font: bold, color: DARK });
+    if (rightEntries.length) page.drawText("PARTES Y FECHAS", { x: rightCol, y, size: 9, font: bold, color: DARK });
+    y -= 16;
+    const startY = y;
+    let leftY = startY;
+    for (const entry of leftWrapped) {
+      page.drawText(clean(entry.key), { x: leftCol, y: leftY, size: 8, font: bold, color: GRAY });
+      leftY -= 12;
+      for (const l of entry.lines) {
+        page.drawText(clean(l), { x: leftCol, y: leftY, size: 10, font: regular, color: DARK });
+        leftY -= 13;
+      }
+      leftY -= 4;
     }
-    leftY -= 4;
-  }
-  y = startY;
-  for (const entry of rightWrapped) {
-    page.drawText(clean(entry.key), { x: rightCol, y, size: 8, font: bold, color: GRAY });
-    y -= 12;
-    for (const l of entry.lines) {
-      page.drawText(clean(l), { x: rightCol, y, size: 10, font: regular, color: DARK });
-      y -= 13;
+    y = startY;
+    for (const entry of rightWrapped) {
+      page.drawText(clean(entry.key), { x: rightCol, y, size: 8, font: bold, color: GRAY });
+      y -= 12;
+      for (const l of entry.lines) {
+        page.drawText(clean(l), { x: rightCol, y, size: 10, font: regular, color: DARK });
+        y -= 13;
+      }
+      y -= 4;
     }
-    y -= 4;
+    y = Math.min(y, leftY) - 8;
   }
-  y = Math.min(y, leftY) - 8;
 
   // ─── DESCRIPCIÓN ───
   if (project.notas?.trim()) {
@@ -385,9 +361,10 @@ export async function projectPdf(
   }
 
   // ─── PASOS DEL EXPEDIENTE ───
+  y -= 6;
   checkPage(60);
   page.drawText("PROCESO DEL PROYECTO", { x: MARGIN, y, size: 10, font: bold, color: DARK });
-  y -= 16;
+  y -= 24;
 
   stepResult.steps.forEach((step, index) => {
     // Los datos generales ya están presentados arriba con nombres legibles.

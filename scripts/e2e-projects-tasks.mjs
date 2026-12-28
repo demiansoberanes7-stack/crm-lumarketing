@@ -286,7 +286,7 @@ try {
   const pdfBuffer = Buffer.from(await pdfRes.arrayBuffer());
   check("PDF real con encabezado y código", pdfBuffer.subarray(0, 5).toString("latin1") === "%PDF-" && pdfIncluye(pdfBuffer, "EXPEDIENTE DE PROYECTO") && pdfIncluye(pdfBuffer, wfDone.code));
   check("PDF omite IDs técnicos del paso general", !pdfIncluye(pdfBuffer, rawIdMarker) && !pdfIncluye(pdfBuffer, auth.data.user.id));
-  check("PDF conserva el progreso y no imprime el campo Riesgo vacío", pdfIncluye(pdfBuffer, "Progreso") && !pdfIncluye(pdfBuffer, "Riesgo"));
+  check("PDF sin tipo, estado ni avance del proyecto, ni el campo Riesgo vacío", !["Progreso", "Avance:", "Estado:", "Tipo:"].some((texto) => pdfIncluye(pdfBuffer, texto)) && !pdfIncluye(pdfBuffer, "Riesgo"));
   check("PDF desglosa título y descripción de tarea", pdfIncluye(pdfBuffer, wfTaskTitle) && pdfIncluye(pdfBuffer, wfTaskDescription));
   check("PDF incluye estado, prioridad, entrega y responsable", pdfIncluye(pdfBuffer, "Pendiente") && pdfIncluye(pdfBuffer, "Alta") && pdfIncluye(pdfBuffer, "octubre de 2026") && pdfIncluye(pdfBuffer, "Operador E2E"));
   check("PDF sin sesión rechazado", (await fetch(`${base}/api/projects/${wf}/pdf`)).status === 401);
@@ -374,7 +374,7 @@ try {
     const continueBtn = page.getByRole("button", { name: /Continuar expediente|Revisar expediente/ });
     await continueBtn.waitFor({ timeout: defaultTimeout });
     console.log("Expediente visible, abriendo stepper…");
-    check("UI muestra los pasos del expediente", await page.getByText("Información general").first().isVisible());
+    check("UI muestra los pasos del expediente", await page.getByRole("button", { name: /Información general/ }).first().isVisible());
     await continueBtn.click();
     await page.getByRole("dialog").waitFor({ timeout: defaultTimeout });
     await page.getByRole("button", { name: "Guardar borrador" }).click();
@@ -385,11 +385,12 @@ try {
     await page.waitForSelector('[role="dialog"]', { state: "detached", timeout: defaultTimeout });
     console.log("Creando tarea desde formulario…");
     const form = page.locator("form").filter({ has: page.getByText("Agregar tarea", { exact: true }) });
+    await form.getByText(/^Más datos/).click();
     await form.getByRole("combobox", { name: "Responsable", exact: true }).waitFor({ timeout: defaultTimeout });
-    await form.getByLabel("Título", { exact: true }).fill(`Tarea navegador ${suffix}`);
+    await form.getByLabel(/^Título/).fill(`Tarea navegador ${suffix}`);
     await form.getByRole("combobox", { name: "Responsable", exact: true }).selectOption(teamUser);
-    await form.getByRole("button", { name: "Agregar tarea" }).click();
-    await page.getByRole("heading", { name: `Tarea navegador ${suffix}` }).waitFor();
+    await form.getByRole("button", { name: "Guardar tarea" }).click();
+    await page.getByRole("listitem", { name: `Tarea: Tarea navegador ${suffix}`, exact: true }).waitFor();
     console.log("Navegando a Tareas…");
     // La navegación principal no tiene entrada "Tareas": la vista vive en /tareas.
     await page.goto(`${base}/tareas`, { waitUntil: "domcontentloaded" });
@@ -477,9 +478,9 @@ try {
       await page.getByRole("button", { name: "Descargar PDF", exact: true }).isVisible()
     );
     await page.getByRole("button", { name: "Ver expediente" }).click();
-    await page.getByText("Completado", { exact: true }).first().waitFor({ timeout: defaultTimeout });
+    await page.getByText("Terminado", { exact: true }).first().waitFor({ timeout: defaultTimeout });
     await page.getByText("8 de 8 pasos completados").waitFor({ timeout: defaultTimeout });
-    check("el expediente refleja 8 de 8 y estado Completado", true);
+    check("el expediente refleja 8 de 8 y estado Terminado", true);
     console.log("Verificando controles PDF en la lista y vista previa…");
     await page.goto(`${base}/projects`, { waitUntil: "domcontentloaded" });
     const verPdfBtn = page.getByRole("button", { name: /^Ver PDF de PRJ-/ }).first();

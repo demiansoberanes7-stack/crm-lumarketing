@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CalendarClock, X } from "lucide-react";
-import type { ContactDto } from "@/lib/types";
+import type { ContactDto, ConversationDto } from "@/lib/types";
 import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
+import { BROADCAST_CHANNELS, sendDeadline, sendsOnTime } from "@/lib/scheduled-send";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -20,11 +21,25 @@ import {
  * Usa el sistema de broadcasts: crea una campaña con un solo destinatario
  * y `scheduledAt` en el futuro; el worker la enviará cuando llegue la hora.
  *
- * Legalidad: fuera de la ventana de 24 h de WhatsApp solo sale una plantilla
- * aprobada (marketing con opt-in). En el resto de canales, si la ventana está
- * cerrada a esa hora, la fila espera al siguiente mensaje del cliente y se
- * envía en cuanto se abre; nunca se usa la etiqueta de agente humano.
+ * Basta con que el contacto tenga su chat en la Bandeja. El texto sale con la
+ * misma regla que «Enviar propiedades»: Instagram y Messenger lo aceptan hasta
+ * 7 días después del último mensaje del cliente. Pasado ese plazo (24 h en
+ * WhatsApp, donde solo sale una plantilla aprobada) la fila espera a que el
+ * cliente escriba, y aquí se avisa antes de programar.
  */
+/** undefined = buscando; null = sin chat; "error" = no se pudo saber. */
+type Chat = ConversationDto | null | undefined | "error";
+
+function localDay(date: Date): string {
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
+}
+
+function moment(date: Date): string {
+  // «a.m.» ya trae punto: sin esto la frase termina con dos.
+  return date.toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" }).replace(/\.$/, "");
+}
+
 export function ScheduleMessageDialog({
   contact,
   onClose,
@@ -44,10 +59,48 @@ export function ScheduleMessageDialog({
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState(false);
 
-  const channel = (contact.channel || "whatsapp") as Channel;
+  const [chat, setChat] = useState<Chat>(undefined);
+
+  useEffect(() => {
+    let active = true;
+    const params = new URLSearchParams({
+      contact: contact.id,
+      channels: Object.keys(CHANNEL_LABEL).join(","),
+    });
+    fetch(`/api/conversations?${params}`, { cache: "no-store" })
+      .then(async (res) => {
+        if (!res.ok) throw new Error(String(res.status));
+        const data = (await res.json()) as { conversations?: ConversationDto[] };
+        if (active) setChat(data.conversations?.find((c) => c.contact.id === contact.id) ?? null);
+      })
+      // Sin respuesta no se bloquea el botón: el servidor vuelve a comprobarlo.
+      .catch(() => { if (active) setChat("error"); });
+    return () => { active = false; };
+  }, [contact.id]);
+
+  const linked = chat && chat !== "error" ? chat : null;
+  const channel = (linked?.channel ?? (contact.channel || "whatsapp")) as Channel;
   const channelLabel = CHANNEL_LABEL[channel] ?? contact.channel;
   const isWhatsapp = channel === "whatsapp";
-  const templatesState = useWhatsappTemplates(isWhatsapp && useTemplate);
+  const lastInboundAt = linked?.lastInboundAt ? new Date(linked.lastInboundAt) : null;
+  const at = date && time ? new Date(`${date}T${time}`) : null;
+  const pastWindow = Boolean(linked && at && !sendsOnTime(channel, lastInboundAt, at));
+  // El proveedor también decide: por WAHA, WhatsApp no tiene ventana.
+  const templatesState = useWhatsappTemplates(isWhatsapp && (useTemplate || pastWindow));
+  const waits = !useTemplate && pastWindow && templatesState.provider !== "waha";
+  const deadline = sendDeadline(channel, lastInboundAt);
+  const blocked =
+    chat === null
+      ? `${contact.name} todavía no tiene un chat en la Bandeja. Podrás programarle un mensaje cuando escriba por alguno de tus canales.`
+      : linked && !(BROADCAST_CHANNELS as readonly string[]).includes(channel)
+        ? `En ${channelLabel} todavía no se pueden programar mensajes.`
+        : null;
+  const waitNote =
+    !lastInboundAt
+      ? `${contact.name} aún no te ha escrito por ${channelLabel}: el mensaje saldrá en cuanto escriba.`
+      : isWhatsapp
+        ? `A esa hora ya habrán pasado 24 horas desde su último mensaje y WhatsApp solo acepta una plantilla aprobada. Sin plantilla, saldrá en cuanto ${contact.name} escriba.`
+        : `${channelLabel} acepta mensajes hasta el ${deadline ? moment(deadline) : ""}. Con una fecha posterior, saldrá en cuanto ${contact.name} escriba.`;
   const marketing = templateRequiresOptIn(template?.category);
   const alreadyOptedIn = Boolean(contact.waMarketingOptInAt);
   const needsOptIn = useTemplate && marketing && !alreadyOptedIn;
@@ -119,15 +172,10 @@ export function ScheduleMessageDialog({
           <p className="font-semibold">Mensaje programado</p>
           <p className="mt-1 text-sm text-muted-foreground">
             Se enviará a <strong>{contact.name}</strong> por {channelLabel} el{" "}
-            {new Date(`${date}T${time}`).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" })}
+            {moment(new Date(`${date}T${time}`))}
             {template ? ` con la plantilla «${template.name}».` : "."}
           </p>
-          {!template && (
-            <p className="mt-2 text-xs text-muted-foreground">
-              Si la ventana de atención está cerrada a esa hora, el envío queda
-              en espera y sale en cuanto {contact.name} vuelva a escribir.
-            </p>
-          )}
+          {waits && <p className="mt-2 text-xs text-warning-text">{waitNote}</p>}
           <Button className="mt-4" onClick={onClose}>Entendido</Button>
         </div>
       </div>
@@ -136,7 +184,7 @@ export function ScheduleMessageDialog({
 
   // Mínimo: ahora + 5 minutos (el worker tarda ~2s por tick).
   const minDate = new Date(Date.now() + 5 * 60_000);
-  const minDateStr = minDate.toISOString().slice(0, 10);
+  const minDateStr = localDay(minDate);
   const minTimeStr = date === minDateStr
     ? `${String(minDate.getHours()).padStart(2, "0")}:${String(minDate.getMinutes()).padStart(2, "0")}`
     : "00:00";
@@ -263,11 +311,15 @@ export function ScheduleMessageDialog({
               />
             </div>
           </div>
-          <p className="text-[11px] leading-snug text-muted-foreground">
-            {template
-              ? `${channelLabel} acepta esta plantilla aprobada fuera de la ventana de atención.`
-              : `Si la ventana de atención de ${channelLabel} está cerrada a esa hora, el mensaje queda en espera y sale en cuanto el contacto vuelva a escribir.`}
-          </p>
+          {blocked ? (
+            <p role="status" className="text-xs leading-snug text-warning-text">{blocked}</p>
+          ) : waits ? (
+            <p role="status" className="text-xs leading-snug text-warning-text">{waitNote}</p>
+          ) : linked && at ? (
+            <p role="status" className="text-xs leading-snug text-muted-foreground">
+              Se enviará a esa hora por {channelLabel}.
+            </p>
+          ) : null}
         </div>
 
         {error && <p className="mt-3 text-sm text-destructive">{error}</p>}
@@ -275,7 +327,7 @@ export function ScheduleMessageDialog({
         <div className="sheet-foot mt-4 flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>Cancelar</Button>
           <Button
-            disabled={!contentReady || !date || !time || saving}
+            disabled={chat === undefined || Boolean(blocked) || !contentReady || !date || !time || saving}
             onClick={() => void guardar()}
           >
             <CalendarClock className="mr-1.5 h-4 w-4" />

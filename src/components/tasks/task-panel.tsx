@@ -59,11 +59,13 @@ export function TaskForm({ projectId, members, steps = [], onSaved }: {
   const [stepKey, setStepKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  return <form className="space-y-3 rounded-md border p-3" onSubmit={async (event) => {
+  const [saved, setSaved] = useState("");
+  const [more, setMore] = useState(false);
+  return <form className="space-y-3" onInvalidCapture={() => setMore(true)} onSubmit={async (event) => {
     event.preventDefault();
-    if ((startAt && !endAt) || (!startAt && endAt)) { setError("Captura inicio y fin para definir un horario."); return; }
-    if (startAt && endAt && new Date(`${endAt}:00.000Z`) <= new Date(`${startAt}:00.000Z`)) { setError("El fin debe ser posterior al inicio."); return; }
-    setBusy(true); setError("");
+    if ((startAt && !endAt) || (!startAt && endAt)) { setMore(true); setError("Captura inicio y fin para definir un horario."); return; }
+    if (startAt && endAt && new Date(`${endAt}:00.000Z`) <= new Date(`${startAt}:00.000Z`)) { setMore(true); setError("El fin debe ser posterior al inicio."); return; }
+    setBusy(true); setError(""); setSaved("");
     try {
       await taskRequest(projectId ? `/api/projects/${projectId}/tasks` : "/api/tareas", {
         method: "POST", headers: { "content-type": "application/json" },
@@ -81,13 +83,18 @@ export function TaskForm({ projectId, members, steps = [], onSaved }: {
         }),
       });
       setTitle(""); setDescription(""); setParty(null); setDueDate(""); setStartAt(""); setEndAt("");
+      setSaved(title.trim()); setMore(false);
       onSaved();
     } catch (e) { setError(e instanceof Error ? e.message : "No se pudo guardar la tarea"); }
     finally { setBusy(false); }
   }}>
     <fieldset disabled={busy} className="space-y-3">
-      <legend className="mb-2 font-semibold">Agregar tarea</legend>
+      <legend className="mb-3 text-base font-bold">Agregar tarea</legend>
       <label className="block text-sm">Título<LimitedInput required limit={PDF_TEXT_LIMITS.taskTitle} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
+      {/* Con el título basta; lo demás se abre solo si hace falta. */}
+      <details className="rounded-md border px-3" open={more} onToggle={(event) => setMore(event.currentTarget.open)}>
+      <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 text-sm font-semibold">Más datos (opcional)<ChevronDown className={`h-4 w-4 shrink-0 text-text-3 transition-transform ${more ? "rotate-180" : ""}`} aria-hidden /></summary>
+      <div className="space-y-3 pb-3">
       <label className="block text-sm">Descripción<LimitedTextarea limit={PDF_TEXT_LIMITS.taskDescription} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
       <ContactPicker label="Contacto (opcional)" value={party} onChange={setParty} disabled={busy} />
       <div className="grid gap-3 sm:grid-cols-2">
@@ -116,8 +123,11 @@ export function TaskForm({ projectId, members, steps = [], onSaved }: {
         <label className="block text-sm">Inicio<Input type="datetime-local" value={startAt} onChange={(e) => setStartAt(e.target.value)} /></label>
         <label className="block text-sm">Fin<Input type="datetime-local" value={endAt} min={startAt || undefined} onChange={(e) => setEndAt(e.target.value)} /></label>
       </div>
+      </div>
+      </details>
       {error && <p role="alert" className="text-destructive">{error}</p>}
-      <div className="flex gap-2"><Button disabled={!title.trim()} type="submit">{busy ? "Guardando…" : "Guardar tarea"}</Button></div>
+      {saved && <p role="status" className="text-sm text-success-text">Tarea guardada: {saved}</p>}
+      <div className="flex gap-2"><Button className="h-11 md:h-9" disabled={!title.trim()} type="submit">{busy ? "Guardando…" : "Guardar tarea"}</Button></div>
     </fieldset>
   </form>;
 }
