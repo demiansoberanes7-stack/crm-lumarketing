@@ -657,8 +657,9 @@ Tipos de acción disponibles (discriminated union Zod):
 - `update_lead`: Actualizar información del lead
 - `move_stage`: Mover lead a otra etapa
 - `handoff`: Transferir a humano
-- `offer_slots`: Ofrecer slots de cita
-- `book_slot`: Reservar cita
+- `offer_slots`: Consultar la agenda. `date` y `time` son el día y la hora que pidió el cliente (hora
+  del negocio); el motor contesta por ESE horario, explica por qué no se puede o propone lo más cercano
+- `book_slot`: Reservar el horario ofrecido (`date`, `time`, `title`); con `reschedule` mueve la cita vigente
 - `send_quote`: Enviar la ficha oficial de **uno o varios** productos del catálogo: `item_id`
   o `item_ids` (hasta 5). El pipeline recorre los IDs en el orden en que el cliente los pidió
   (el `ORDER` de `inArray` no lo garantiza), deduplica, y manda **un mensaje por ficha** porque
@@ -764,7 +765,11 @@ Con `AGENDA` encendida, el prompt recibe el horario real del negocio (días, hor
 buffer, aviso mínimo, tope de días) y la orden de no forzar un hueco que el motor no
 ofreció. `offer_slots` y `book_slot` delegan en `src/server/agenda/agent.ts`, y
 `availability.ts` descarta los solapamientos: dos citas encima es imposible aunque el
-modelo insista. Un fallo del motor degrada el turno a `reply`, nunca lo tumba.
+modelo insista. Cada turno recibe además la fecha y hora de AHORA, un calendario de 14 días
+(para traducir «mañana» o «el jueves»), las citas vigentes del cliente y lo ya ofrecido. Los días y
+las horas que lee el cliente los escribe siempre el motor. Si el motor falla, se le dice al cliente
+que se le confirmará; nunca se manda la confirmación redactada por el modelo.
+Prueba completa: `pnpm test:e2e:citas-ia`.
 
 ---
 

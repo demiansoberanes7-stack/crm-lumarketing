@@ -2,6 +2,7 @@ import { asc, eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
+import { dayIsoInTz, timeInTz } from "@/lib/time/slots";
 
 /**
  * 015 — Memoria de lo ofrecido a una conversación (requisito INNEGOCIABLE).
@@ -119,28 +120,32 @@ export function sameInstant(a: string, b: string): boolean {
  * a verde sin ejercitar nada.
  */
 export const CABECERA_HUECOS =
-  "Horarios vigentes de esta conversación. Para book_slot usa el startUtc " +
-  "EXACTO de la columna derecha, copiado tal cual:";
+  "Horarios ya ofrecidos en esta conversación, por día. Con book_slot solo " +
+  "puedes reservar uno de estos, con su fecha y su hora tal cual:";
 
 /**
- * Los huecos vigentes, en la forma en que el modelo puede usarlos.
- *
- * `book_slot` exige el `startUtc` y `findOffered` compara por epoch, sin
- * tolerancia. Pero al modelo solo le llegan el prompt y el historial de TEXTO,
- * donde están las etiquetas que leyó el cliente —«lun 7 sep, 11:00»— sin año,
- * sin zona y sin la fecha de hoy. Con eso, acertar el instante era cuestión de
- * suerte: el rechazo caía siempre en `slot_not_offered`, cuyo texto es fijo, y
- * la conversación se quedaba en bucle repitiendo la lista.
+ * Los huecos vigentes, en la forma en que el modelo puede usarlos: la misma
+ * fecha y la misma hora que tiene que devolver en `book_slot`. El instante UTC
+ * lo calcula el motor (issue #50: al modelo no se le puede pedir que lo adivine).
  *
  * Devuelve `null` sin oferta vigente, para que el modelo siga obligado a
  * ofrecer antes de reservar.
- *
- * Reportado por @Diony7004 en #50, con el diagnóstico ya hecho.
  */
-export function mapaDeHuecosParaModelo(ofertas: OfferedSlot[]): string | null {
-  if (ofertas.length === 0) return null;
+export function mapaDeHuecosParaModelo(
+  ofertas: OfferedSlot[],
+  timezone: string,
+  now = new Date()
+): string | null {
+  const days = new Map<string, string[]>();
+  for (const { startUtc } of ofertas) {
+    const at = new Date(startUtc);
+    if (at <= now) continue;
+    const day = dayIsoInTz(at, timezone);
+    days.set(day, [...(days.get(day) ?? []), timeInTz(startUtc, timezone)]);
+  }
+  if (days.size === 0) return null;
   return [
     CABECERA_HUECOS,
-    ...ofertas.map((o) => `- "${o.label}" → ${o.startUtc}`),
+    ...[...days].map(([day, times]) => `- ${day}: ${times.join(", ")}`),
   ].join("\n");
 }
