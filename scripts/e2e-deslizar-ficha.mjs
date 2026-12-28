@@ -105,7 +105,7 @@ try {
   check("deslizar un chat de la lista lo abre con sus datos", (await page.locator("[data-chat-open]").isVisible()) && (await shown()));
   await swipe(150, 340, 60);
   check("deslizar a la derecha guarda los datos y deja el chat", !(await shown()) && (await page.locator("[data-chat-open]").isVisible()) && !(await menuOpen()));
-  await page.getByText("Mensaje de prueba 29").first().waitFor();
+  await page.locator("[data-chat-open]").getByText("Mensaje de prueba 29").waitFor();
   await swipe(300, 280, 300, 200);
   check("recorrer los mensajes no saca los datos", !(await shown()));
   await swipe(320, 160, 400, 0, async () => {
