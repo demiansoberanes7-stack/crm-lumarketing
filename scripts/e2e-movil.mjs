@@ -443,6 +443,17 @@ await page.getByRole("button", { name: /^agregar propiedad/i }).first().click();
 await page.locator("[data-register-option=manual]").click();
 await walkForm("Agregar propiedad", page.locator(".sheet-overlay input").locator("visible=true").first());
 await visit("/catalog");
+await options();
+const pills = [page.getByRole("link", { name: "Limpiar fotos" }), page.getByRole("button", { name: "Compartir inventario" }), page.getByRole("button", { name: "Importar", exact: true })];
+for (const width of [360, 390, 430]) {
+  await page.setViewportSize({ width, height: 700 });
+  const row = [];
+  for (const pill of pills) if (await pill.isVisible()) row.push(await pill.evaluate((node) => ({ y: node.getBoundingClientRect().top, right: node.getBoundingClientRect().right, height: node.offsetHeight, cut: node.scrollWidth > node.clientWidth + 1 })));
+  ok(`inventario a ${width} px: sus botones caben en un renglón`, row.length > 0 && row.every((pill) => pill.y === row[0].y && pill.right <= width - 16 && pill.height >= 44 && !pill.cut), JSON.stringify(row));
+}
+await page.setViewportSize({ width: 390, height: 700 });
+await shot("inventario-botones");
+await page.locator("main [data-phone-toggle]:visible").first().tap();
 const download = page.getByRole("button", { name: /elegir archivo/ }).first();
 if (await download.waitFor({ timeout: 5000 }).then(() => true, () => false)) {
   await download.click();
