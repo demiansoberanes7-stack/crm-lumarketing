@@ -113,6 +113,13 @@ try {
   const wamid = `wamid.in.${run}`;
   const first = await deliver(wamid, QUESTION);
   check("el aviso de WhatsApp se acepta", first.ok, first.status);
+  const alerted = Date.now();
+  let alert = null;
+  while (!alert && Date.now() - alerted < 20_000) {
+    alert = (await api("/api/notifications?limit=20")).json?.notifications?.find((item) => item.title.startsWith("Mensaje nuevo de"));
+    if (!alert) await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  check(`un mensaje nuevo avisa en segundos (${((Date.now() - alerted) / 1000).toFixed(1)} s)`, alert && Date.now() - alerted < 12_000, alert);
 
   // Sesión nueva: se entra por la pantalla, no con la cookie del registro.
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, baseURL: BASE, locale: "es-MX", deviceScaleFactor: SHOTS ? 2 : 1 });

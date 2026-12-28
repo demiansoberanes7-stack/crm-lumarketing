@@ -911,27 +911,13 @@ function EditDialog({
         <header className="form-dialog-header">
           <div>
             <h3 className="form-dialog-title">Editar contacto</h3>
-            <p className="mt-1 text-sm text-muted-foreground">{contact.name} · {contact.stageName || "Sin etapa"}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{contact.name} · Paso {tabs.findIndex((item) => item.id === tab) + 1} de {tabs.length}: {tabs.find((item) => item.id === tab)!.label}</p>
           </div>
           <button type="button" aria-label="Cerrar" onClick={onClose} className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground">
             <X className="h-5 w-5" />
           </button>
         </header>
-        <div className="form-dialog-tabs" role="tablist" aria-label="Secciones del cliente">
-          {tabs.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="tab"
-              aria-selected={tab === item.id}
-              className="form-dialog-tab"
-              onClick={() => setTab(item.id)}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-        <div className="form-dialog-scroll space-y-4">
+        <div key={tab} className="form-dialog-scroll space-y-4">
         <div className={tab === "datos" ? "space-y-3" : "hidden"}>
           <div className="space-y-1.5">
             <label className="text-sm font-medium" htmlFor="edit-name">

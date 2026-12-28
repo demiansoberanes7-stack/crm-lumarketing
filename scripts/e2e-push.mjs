@@ -156,6 +156,15 @@ try {
 
   // ---- En el navegador: instalar, avisar y abrir.
   const manifest = await owner.must("/arveo.webmanifest");
+  const iconOf = async () => { const html = await (await owner.context.request.get(`${BASE}/notificaciones`)).text(); return html.match(/rel="apple-touch-icon" href="([^"]+)"/)?.[1]?.replaceAll("&amp;", "&"); };
+  const oldIcon = await iconOf();
+  const orange = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGN4UKDwoECBAUIBACtOBcHUMyyRAAAAAElFTkSuQmCC", "base64");
+  const uploaded = await owner.context.request.put(`${BASE}/api/settings/branding/favicon`, { headers: { origin: BASE }, multipart: { file: { name: "zorro.png", mimeType: "image/png", buffer: orange } } });
+  const newIcon = await iconOf();
+  check("al cambiar el icono, el de la pantalla de inicio cambia de dirección", uploaded.ok() && Boolean(newIcon) && newIcon !== oldIcon, [uploaded.status(), oldIcon, newIcon]);
+  const { default: sharp } = await import("sharp");
+  const drawn = await sharp(await (await owner.context.request.get(BASE + newIcon)).body()).resize(1, 1).removeAlpha().raw().toBuffer();
+  check("y lleva el icono que se subió, sin bordes blancos", drawn[0] > 200 && drawn[2] < 80, [...drawn]);
   check("se puede instalar", manifest.name === "ARVEO CRM" && manifest.display === "standalone");
   for (const icon of manifest.icons) {
     const res = await owner.context.request.get(BASE + icon.src);
@@ -166,7 +175,7 @@ try {
   check("las páginas públicas no ofrecen instalar", !publicPage.includes("arveo.webmanifest"));
   const page = await owner.context.newPage();
   await page.goto("/notificaciones");
-  check("el CRM sí", (await page.locator('link[rel="manifest"]').getAttribute("href")) === "/arveo.webmanifest");
+  check("el CRM sí", (await page.locator('link[rel="manifest"]').getAttribute("href")).startsWith("/arveo.webmanifest?v="));
   await page.getByRole("tab", { name: "Mis dispositivos" }).or(page.getByRole("button", { name: "Mis dispositivos" })).first().click();
   await page.locator('[data-push-state="sin-configurar"], [data-push-state="negado"]').waitFor();
   check("no pide permiso al entrar", true);
