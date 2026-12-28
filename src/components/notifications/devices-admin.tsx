@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { confirmAction } from "@/components/ui/confirm";
 import type { PushDevice } from "@/lib/notifications/push";
 import { request, when } from "./api";
+import { MyDevices } from "./my-devices";
 
 type Data = {
   days: number;
@@ -34,28 +35,15 @@ export function DevicesAdmin() {
 
   if (!data) return error ? <LoadError message={error} onRetry={() => void load()} /> : <p className="text-sm text-text-2">Cargando…</p>;
   const sum = (channel: string, ...status: string[]) => data.channels.filter((row) => row.channel === channel && status.includes(row.status)).reduce((total, row) => total + row.total, 0);
+  const retries = (channel: string) => data.channels.filter((row) => row.channel === channel).reduce((total, row) => total + row.retries, 0);
   const { created, read, opened } = data.notifications;
   return (
     <div className="space-y-6">
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      <section aria-label="Cifras">
-        <h3 className="font-semibold">Últimos {data.days} días</h3>
-        <p className="text-sm text-text-2">{created} avisos creados · {read} leídos en el CRM · {opened} abiertos desde el celular</p>
-        <div className="mt-2 overflow-x-auto rounded-lg border bg-card">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b text-text-2"><tr>{["Canal", "Aceptados", "Con error", "En espera", "No enviados", "Reintentos"].map((title) => <th key={title} scope="col" className="whitespace-nowrap px-3 py-2 font-medium">{title}</th>)}</tr></thead>
-            <tbody className="divide-y tabular-nums">{Object.entries(CHANNELS).map(([key, label]) => (
-              <tr key={key}><th scope="row" className="whitespace-nowrap px-3 py-2 font-semibold">{label}</th>
-                <td className="px-3">{sum(key, "SENT")}</td><td className="px-3">{sum(key, "FAILED")}</td><td className="px-3">{sum(key, "PENDING", "PROCESSING", "RETRYING")}</td><td className="px-3">{sum(key, "CANCELLED")}</td>
-                <td className="px-3">{data.channels.filter((row) => row.channel === key).reduce((total, row) => total + row.retries, 0)}</td></tr>
-            ))}</tbody>
-          </table>
-        </div>
-        <p className="mt-1 text-xs text-text-2">«Aceptados» quiere decir que Apple, Google o el servidor de correo lo recibieron. Si sonó o se vio no se puede saber.</p>
-      </section>
+      <MyDevices onChange={() => void load()} />
       <section aria-label="Dispositivos del equipo">
         <h3 className="mb-2 font-semibold">Dispositivos del equipo <span className="font-normal text-text-2">{data.devices.length}</span></h3>
-        {data.devices.length === 0 ? <p className="rounded-lg border border-dashed p-6 text-center text-sm text-text-2">Nadie ha activado avisos en su celular. Cada persona lo hace en Notificaciones → Mis dispositivos.</p> : (
+        {data.devices.length === 0 ? <p className="rounded-lg border border-dashed p-6 text-center text-sm text-text-2">Nadie ha activado avisos en su celular. Cada persona lo hace en el suyo, con los pasos de arriba, desde la campana → Notificaciones → Mis dispositivos.</p> : (
           <ul className="divide-y rounded-lg border bg-card">{data.devices.map((device) => (
             <li key={device.id} className="flex flex-wrap items-center gap-3 p-3 text-sm">
               <div className="min-w-0 flex-1">
@@ -67,6 +55,27 @@ export function DevicesAdmin() {
             </li>
           ))}</ul>
         )}
+      </section>
+      <section aria-label="Cifras">
+        <h3 className="font-semibold">Últimos {data.days} días</h3>
+        <p className="text-sm text-text-2">{created} avisos creados · {read} leídos en el CRM · {opened} abiertos desde el celular</p>
+        <ul className="mt-2 divide-y rounded-lg border bg-card text-sm sm:hidden">{Object.entries(CHANNELS).map(([key, label]) => (
+          <li key={key} className="p-3">
+            <p className="font-semibold">{label}</p>
+            <p className="tabular-nums text-text-2">{sum(key, "SENT")} aceptados · {sum(key, "FAILED")} con error · {sum(key, "PENDING", "PROCESSING", "RETRYING")} en espera · {sum(key, "CANCELLED")} no enviados · {retries(key)} reintentos</p>
+          </li>
+        ))}</ul>
+        <div className="mt-2 hidden overflow-x-auto rounded-lg border bg-card sm:block">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b text-text-2"><tr>{["Canal", "Aceptados", "Con error", "En espera", "No enviados", "Reintentos"].map((title) => <th key={title} scope="col" className="whitespace-nowrap px-3 py-2 font-medium">{title}</th>)}</tr></thead>
+            <tbody className="divide-y tabular-nums">{Object.entries(CHANNELS).map(([key, label]) => (
+              <tr key={key}><th scope="row" className="whitespace-nowrap px-3 py-2 font-semibold">{label}</th>
+                <td className="px-3">{sum(key, "SENT")}</td><td className="px-3">{sum(key, "FAILED")}</td><td className="px-3">{sum(key, "PENDING", "PROCESSING", "RETRYING")}</td><td className="px-3">{sum(key, "CANCELLED")}</td>
+                <td className="px-3">{retries(key)}</td></tr>
+            ))}</tbody>
+          </table>
+        </div>
+        <p className="mt-1 text-xs text-text-2">«Aceptados» quiere decir que Apple, Google o el servidor de correo lo recibieron. Si sonó o se vio no se puede saber.</p>
       </section>
     </div>
   );
