@@ -6,11 +6,11 @@
 | Qué | Cuántas |
 | --- | --- |
 | Pantallas | 98 |
-| Direcciones de API | 369 |
+| Direcciones de API | 368 |
 | Tablas declaradas en `schema.ts` | 181 |
-| Migraciones registradas | 170 (última: `0179_landing_metrics`, `when` 1798700000036) |
+| Migraciones registradas | 171 (última: `0180_message_alert_now`, `when` 1798700000037) |
 | Procesos de fondo | 21 |
-| Variables de entorno | 90 |
+| Variables de entorno | 87 |
 
 ## Pantallas
 
@@ -567,12 +567,6 @@
 | `/api/ofertas/[id]/events` | POST | Sesión; el asesor, solo lo suyo |
 | `/api/ofertas/[id]/pdf` | GET | Sesión; el asesor, solo lo suyo |
 
-### /api/photo-ai
-
-| Dirección | Métodos | Acceso |
-| --- | --- | --- |
-| `/api/photo-ai` | POST | Sesión |
-
 ### /api/pipeline
 
 | Dirección | Métodos | Acceso |
@@ -1107,9 +1101,6 @@ La guía de cada una está en `.env.example`. Los valores reales nunca se escrib
 | `OPENROUTER_JUDGE_MODEL` | No |
 | `OPENROUTER_MODEL` | No |
 | `OSV_BASE_URL` | No |
-| `PHOTO_AI_API_KEY` | No |
-| `PHOTO_AI_MODEL` | No |
-| `PHOTO_AI_RETENTION_MINUTES` | No |
 | `POSTGRES_PASSWORD` | No |
 | `PRODUCT_IMAGE_MAX_BYTES_MB` | No |
 | `PRODUCT_IMAGE_MAX_PER_PRODUCT` | No |

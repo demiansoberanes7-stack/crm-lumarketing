@@ -41,7 +41,7 @@ Funcionan con simuladores. Falta usarlos con la cuenta o el aparato de verdad.
 - La respuesta real de osv.dev en el panel de Seguridad.
 - La copia para caídas en un iPhone.
 - Avisos con el CRM cerrado, en iPhone y Android.
-- «Limpiar fotos» con el modelo de IA real.
+- «Limpiar fotos» en un iPhone y un Android reales.
 - Analytics, Search Console y Meta Ads con una cuenta real.
 - Conexión desde ChatGPT u otro asistente.
 - Envíos de WhatsApp y correo, Mercado Libre y Zoom.

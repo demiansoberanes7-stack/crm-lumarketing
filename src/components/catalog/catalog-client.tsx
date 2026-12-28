@@ -1344,41 +1344,14 @@ export function CatalogClient({
             <div className="form-dialog-header">
               <div>
                 <h3 className="form-dialog-title">{editingId ? `Editar ${form.tipo === "producto" ? "producto" : "propiedad"}` : `Agregar ${form.tipo === "producto" ? "producto" : "propiedad"}`}</h3>
-                <p className="text-xs text-muted-foreground">{form.tipo === "producto" ? "Registra el precio, las existencias y los costos para calcular el margen." : "Completa la ficha inmobiliaria por pasos."}</p>
+                <p className="text-xs text-muted-foreground">Paso {FORM_STEPS.findIndex((step) => step.id === formStep) + 1} de {FORM_STEPS.length} · {FORM_STEPS.find((step) => step.id === formStep)!.label}</p>
               </div>
               <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Cerrar" disabled={saving} onClick={dismissNew}>
                 <X className="h-4 w-4" />
               </Button>
             </div>
 
-            <div className="form-dialog-tabs" role="tablist" aria-label="Secciones de la ficha">
-              {FORM_STEPS.map((step, index) => {
-                const active = formStep === step.id;
-                return (
-                  <button
-                    key={step.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => setFormStep(step.id)}
-                      className="form-dialog-tab"
-                  >
-                    <span
-                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
-                        active ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground"
-                      }`}
-                    >
-                      {index + 1}
-                    </span>
-                    <span className={`min-w-0 text-left text-sm leading-tight ${active ? "font-semibold" : ""}`}>
-                      {step.label}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="form-dialog-scroll">
+            <div key={formStep} className="form-dialog-scroll">
             <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
               <div className="min-w-0 space-y-6">
                 {formStep === "esencial" && (

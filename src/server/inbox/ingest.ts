@@ -1,3 +1,4 @@
+import { recordEvent } from "@/server/notifications/events";
 import { and, eq, gte, ne, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
@@ -593,6 +594,8 @@ export async function ingestInboundMessage(input: {
     message.conversationId !== conversation.id
   ) return null;
   const isDuplicate = message.id !== msgId;
+  // Al momento: un cliente esperando no puede depender de la revisión de cada minuto.
+  if (!isDuplicate && !conversation.isTest && !tooOldToAnswer) void recordEvent({ organizationId, type: "conversation.message", subject: { type: "conversation", id: conversation.id }, data: { channel: conversation.channel }, actorUserId: null, dedupeKey: `mensaje:${message.id}` });
 
   let asset = input.media && !message.mediaAssetId
     ? await attachMediaAsset(organizationId, message.id, input.media)

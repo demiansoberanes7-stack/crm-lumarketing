@@ -202,7 +202,16 @@ for (const [name, description] of Object.entries(textos)) {
 }
 await admin.goto(`${BASE}/catalog`, { waitUntil: "networkidle" });
 const formulario = admin.getByRole("dialog", { name: /^(Agregar|Editar) propiedad$/ });
-const paso = (name) => formulario.getByRole("tab").filter({ hasText: name }).click();
+// Sin pestañas: se avanza o regresa hasta el paso que dice el encabezado.
+const PASOS = ["Ubicación", "Características", "Multimedia", "Publicación"];
+const paso = async (name) => {
+  for (let i = 0; i < 4; i++) {
+    const actual = Number((await formulario.getByText(/^Paso \d de 4/).innerText()).match(/\d/)[0]) - 1;
+    const meta = PASOS.findIndex((item) => name.startsWith(item));
+    if (actual === meta) return;
+    await formulario.getByRole("button", { name: actual < meta ? "Siguiente" : "Anterior", exact: true }).click();
+  }
+};
 const abrirEdicion = async (name) => {
   await admin.getByRole("button", { name: `Ver ficha de ${name}` }).getByText(name, { exact: true }).click();
   await fichaAdmin.getByRole("button", { name: "Fotos, ubicación y más" }).click();

@@ -1,7 +1,6 @@
 "use client";
 
 import { useId, useLayoutEffect, useRef, useState } from "react";
-import { Pencil } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
 import { Textarea } from "@/components/ui/textarea";
@@ -27,7 +26,7 @@ export async function patchRecord(url: string, body: Record<string, unknown>): P
 }
 
 const VALUE = "block w-full min-w-0 rounded-md py-1 text-left text-sm max-md:text-base";
-const UNDERLINE = "md:underline decoration-border-strong decoration-dotted underline-offset-4";
+const UNDERLINE = "underline decoration-border-strong decoration-dotted underline-offset-4";
 /** En el teléfono, todo el renglón se toca con el pulgar. */
 const EDITABLE = "cursor-pointer max-md:min-h-11 hover:bg-accent active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
@@ -114,18 +113,15 @@ export function InlineField({
       {!onSave ? (
         <p id={id} className={cn(VALUE, "break-words", shown ? tone : "text-muted-foreground", valueClassName)}>{shown || "Sin capturar"}</p>
       ) : kind === "select" ? (
-        <div className="relative">
         <select
           id={id}
           value={draft ?? value}
           disabled={busy}
           onChange={(event) => { setDraft(event.target.value); void commit(event.target.value); }}
-          className={cn(VALUE, EDITABLE, UNDERLINE, "appearance-none truncate border-0 max-md:!bg-none max-md:!pr-6 bg-transparent", value ? tone : "text-muted-foreground", valueClassName)}
+          className={cn(VALUE, EDITABLE, UNDERLINE, "appearance-none truncate border-0 max-md:!bg-none bg-transparent", value ? tone : "text-muted-foreground", valueClassName)}
         >
           {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select>
-        <Pencil className="pointer-events-none absolute right-0 top-1/2 h-4 w-4 -translate-y-1/2 text-text-3 md:hidden" aria-hidden />
-        </div>
       ) : draft === null ? (
         <button
           id={id}
@@ -135,7 +131,6 @@ export function InlineField({
           className={cn(VALUE, EDITABLE, "flex items-center gap-2", shown ? tone : "text-muted-foreground", valueClassName)}
         >
           <span className={cn("min-w-0 whitespace-pre-wrap break-words", UNDERLINE)}>{shown || "Sin capturar"}</span>
-          <Pencil className="ml-auto h-4 w-4 shrink-0 text-text-3" aria-hidden />
         </button>
       ) : kind === "money" ? (
         <NumberInput {...control} min={0} allowText={allowText} maxLength={limit} value={draft} onValueChange={setDraft} />

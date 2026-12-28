@@ -166,15 +166,6 @@ const SCANS: Partial<Record<EventType, { subject: string; ahead?: true; fromNow?
       select b.id, b.created_at::text as anchor, '{}'::jsonb as data from saas_backup_run b
       where b.status = 'failed' and coalesce(b.finished_at, b.created_at) between ${at(from)} and ${at(to)} limit ${LIMIT}`,
   },
-  "conversation.message": {
-    subject: "conversation", fromNow: true,
-    query: ({ organizationId, from, to }) => sql`
-      select c.id, c.last_inbound_at::text as anchor, jsonb_build_object('channel', c.channel) as data
-      from conversation c join contact k on k.id = c.contact_id and k.archived_at is null
-      where c.organization_id = ${organizationId} and c.is_test = false and c.unread_count > 0 and c.last_inbound_at between ${at(from)} and ${at(to)}
-        and not exists (select 1 from message o where o.organization_id = c.organization_id and o.conversation_id = c.id and o.direction = 'out' and o.status <> 'failed' and o.created_at > c.last_inbound_at)
-      order by c.last_inbound_at limit ${LIMIT}`,
-  },
   "lead.stale": {
     subject: "contact", fromNow: true,
     query: ({ organizationId, from, to }) => sql`
