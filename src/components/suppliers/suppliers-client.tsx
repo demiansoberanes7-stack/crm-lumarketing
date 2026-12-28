@@ -19,7 +19,6 @@ import { mailtoHref, webHref } from "@/lib/safe-url";
 import { AddButton } from "@/components/ui/add-button";
 import { Button } from "@/components/ui/button";
 import { InlineField, patchRecord } from "@/components/ui/inline-field";
-import { RecordGrid, RecordSection } from "@/components/ui/record-sheet";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { LoadError } from "@/components/load-error";
@@ -312,7 +311,7 @@ export function SuppliersClient({ canManageSuppliers }: { canManageSuppliers: bo
           placeholder="Buscar proveedor, teléfono o RFC…"
           resultCount={phone ? undefined : visible.length}
           action={phone ? (
-            // El selector va invisible sobre el icono: un toque abre la lista de categorías.
+            // El selector va invisible sobre el icono: un toque abre la lista de categorías del teléfono.
             <label data-category-filter title="Filtrar por categoría" className={cn("relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-border-strong text-text-2 focus-within:ring-2 focus-within:ring-ring", category && "bg-accent text-foreground")}>
               <SlidersHorizontal className="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden />
               {category && <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-brand ring-2 ring-background" aria-hidden />}
@@ -507,45 +506,41 @@ function SupplierDetailDialog({
         onClick={(event) => event.stopPropagation()}
       >
         <header className="sheet-head mb-5 flex items-start justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <ContactAvatar name={supplier.name} seed={supplier.id} size="lg" />
-            <div className="min-w-0">
-              <h2 className="break-words text-lg font-semibold leading-snug">{supplier.name}</h2>
-              <p className="text-sm text-muted-foreground">{canManageSupplier ? "Toca un dato para corregirlo" : "Ficha del proveedor"}</p>
-            </div>
+          <div>
+            <h2 className="text-lg font-semibold">{supplier.name}</h2>
+            <p className="text-sm text-muted-foreground">{canManageSupplier ? "Toca un dato para corregirlo" : "Ficha del proveedor"}</p>
           </div>
           <button type="button" aria-label="Cerrar ficha" onClick={onClose} className="-mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"><X className="h-5 w-5" aria-hidden /></button>
         </header>
 
         {supplier.archivedAt && <p className="mb-3 inline-flex rounded-full bg-warning-tint px-2.5 py-1 text-xs font-semibold text-warning-text">Proveedor archivado</p>}
         <SupplierServicesPanel supplierId={supplier.id} canManage={canManageServices} />
-        <RecordSection icon={Truck} title="Datos del proveedor" className="mt-5">
-        <RecordGrid data-supplier-record>
-          <InlineField label="Nombre" className="col-span-full" value={supplier.name} required limit={255} onSave={canManageSupplier ? (name) => save({ name }) : undefined} />
-          <InlineField label="Nombre comercial" className="col-span-full" value={supplier.tradeName ?? ""} limit={255} onSave={text("tradeName")} />
-          <InlineField label="Servicio o producto" className="col-span-full" value={supplier.contactName ?? ""} limit={255} onSave={text("contactName")} />
+        <h3 className="mb-3 mt-6 border-t pt-4 text-sm font-bold">Datos del proveedor</h3>
+        <div className="grid grid-cols-2 gap-x-5 gap-y-4" data-supplier-record>
+          <InlineField label="Nombre" value={supplier.name} required limit={255} onSave={canManageSupplier ? (name) => save({ name }) : undefined} />
+          <InlineField label="Nombre comercial" value={supplier.tradeName ?? ""} limit={255} onSave={text("tradeName")} />
+          <InlineField label="Servicio o producto" value={supplier.contactName ?? ""} limit={255} onSave={text("contactName")} />
           <InlineField label="Teléfono" kind="tel" value={supplier.phone ?? ""} limit={30} tone="text-info" action={link(supplier.phone ? dialHref(supplier.phone) : null, "Llamar")} onSave={text("phone")} />
+          <InlineField label="Correo" className="col-span-2 sm:col-span-1" kind="email" value={supplier.email ?? ""} limit={254} tone="text-brand-text" action={link(supplier.email ? mailtoHref(supplier.email) : null, "Escribir")} onSave={text("email")} />
           <InlineField label="RFC" value={supplier.rfc ?? ""} limit={20} tone="text-warning-text" onSave={text("rfc")} />
-          <InlineField label="Correo" className="col-span-full" kind="email" value={supplier.email ?? ""} limit={254} tone="text-brand-text" action={link(supplier.email ? mailtoHref(supplier.email) : null, "Escribir")} onSave={text("email")} />
           <InlineField
-            label="Categoría" className="col-span-full" kind="select" value={supplier.category ?? ""} tone="text-brand-text"
+            label="Categoría" kind="select" value={supplier.category ?? ""} tone="text-brand-text"
             display={categoryLabel(categories, supplier.category)}
             options={choices}
             action={canManageSupplier ? <Link className="shrink-0 text-xs text-primary underline" href="/settings/suppliers">Editar categorías</Link> : undefined}
             onSave={text("category")}
           />
-          <InlineField label="Condiciones de pago" className="col-span-full" value={supplier.paymentTerms ?? ""} limit={100} tone="text-success-text" onSave={text("paymentTerms")} />
-          <InlineField label="Dirección" className="col-span-full" value={supplier.address ?? ""} limit={500} onSave={text("address")} />
-          <InlineField label="Sitio web" className="col-span-full" value={supplier.website ?? ""} limit={254} tone="text-info" action={link(supplier.website ? webHref(supplier.website) : null, "Abrir")} onSave={text("website")} />
+          <InlineField label="Dirección" className="col-span-2 sm:col-span-1" value={supplier.address ?? ""} limit={500} onSave={text("address")} />
+          <InlineField label="Condiciones de pago" value={supplier.paymentTerms ?? ""} limit={100} tone="text-success-text" onSave={text("paymentTerms")} />
+          <InlineField label="Sitio web" value={supplier.website ?? ""} limit={254} tone="text-info" action={link(supplier.website ? webHref(supplier.website) : null, "Abrir")} onSave={text("website")} />
           <InlineField
-            label="Calificación" className="col-span-full" kind="select" value={supplier.rating ? String(supplier.rating) : ""} tone="text-warning-text"
+            label="Calificación" kind="select" value={supplier.rating ? String(supplier.rating) : ""} tone="text-warning-text"
             display={supplier.rating ? `${supplier.rating} / 5` : null}
             options={[{ value: "", label: "Sin capturar" }, ...[1, 2, 3, 4, 5].map((stars) => ({ value: String(stars), label: `${stars} / 5` }))]}
             onSave={canManageSupplier ? (value) => save({ rating: value ? Number(value) : null }) : undefined}
           />
-          <InlineField label="Notas" kind="area" className="col-span-full" value={supplier.notes ?? ""} limit={4000} onSave={text("notes")} />
-        </RecordGrid>
-        </RecordSection>
+          <InlineField label="Notas" kind="area" className="col-span-2" value={supplier.notes ?? ""} limit={4000} onSave={text("notes")} />
+        </div>
         {canManageSupplier && <div className="mt-6 flex gap-2.5 md:hidden">
           <Button variant="outline" className="h-11" onClick={onArchive}>{supplier.archivedAt ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}{supplier.archivedAt ? "Desarchivar" : "Archivar"}</Button>
           <Button variant="outline" className="h-11 border-danger-soft text-danger-text" onClick={onDelete}><Trash2 className="h-4 w-4" />Eliminar</Button>
