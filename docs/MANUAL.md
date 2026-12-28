@@ -45,7 +45,7 @@ o renombrar módulos en Ajustes.
 | --- | --- | --- |
 | Inicio | `/inicio` | Pendientes del día y asistente que entiende frases como «agrega nota a Juan: pidió informes». Si el nombre no existe o está repetido, pregunta antes de cambiar algo. Con «Conocimiento», administración carga hasta 10 archivos .md que la IA de consultas usa para contestar a todo el equipo |
 | Notificaciones | `/notificaciones` | Avisos del CRM con sus preferencias por persona. Se abre desde la campana. Un asesor solo recibe lo de sus clientes. Guía: [notificaciones.md](notificaciones.md) |
-| Dashboard | `/dashboard` | Cifras del negocio con filtro por asesor y gráfica de evolución. El asesor ve solo lo suyo. Con `reportes`, administración tiene «Reporte»: comparación con el periodo anterior, costo y ganancia por campaña, descarga para Excel y envío por correo diario, semanal o mensual |
+| Dashboard | `/dashboard` | Cifras del negocio con filtro por asesor y gráfica de evolución. «Captación de prospectos» dice por canal, campaña y asesor cuántos entraron, con seguimiento, calificados, con cita y cerrados, y filtra por inmueble y segmento. El asesor ve solo lo suyo. Con `reportes`, administración tiene «Reporte»: comparación con el periodo anterior, costo y ganancia por campaña, descarga para Excel y envío por correo diario, semanal o mensual |
 
 ### Operación
 

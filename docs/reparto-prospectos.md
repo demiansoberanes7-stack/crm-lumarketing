@@ -66,6 +66,22 @@ disponibilidad viven en la configuración del reparto. El WhatsApp se copia al e
 inventario (`landing_advisor`) y de regreso. Un material ya generado no cambia; el
 siguiente sale con los datos nuevos.
 
+## Captación en el Dashboard
+
+Cuenta a quienes entraron en el período y hasta dónde han llegado hoy, por canal, campaña
+y asesor, con filtros de inmueble y segmento guardado.
+
+- **Calificado**: llegó a una etapa calificada o posterior, aunque después se perdiera.
+- **Con seguimiento**: una persona le escribió, anotó, movió su etapa o le agendó. La IA,
+  los flujos y los envíos masivos no cuentan.
+- **Costo por prospecto**: inversión que reporta Meta Ads entre los prospectos del CRM,
+  solo si la campaña se llama igual en ambos. Si no, dice «Sin datos». Con filtro de
+  canal, inmueble, segmento o asesor no se calcula, porque la inversión es de toda la campaña.
+- **Inmueble**: el que quedó en la ficha al pedir atención desde su página.
+
+Código: `src/lib/acquisition-report.ts`, `src/server/dashboard/acquisition.ts` y
+`/api/dashboard/captacion`. Recorrido: `pnpm test:e2e:captacion`.
+
 ## Para quien programa
 
 - Reglas puras y probadas: `src/lib/lead-distribution.ts` y `src/lib/lead-questions.ts`.

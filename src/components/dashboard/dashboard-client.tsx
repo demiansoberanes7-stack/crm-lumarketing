@@ -1,5 +1,6 @@
 "use client";
 
+import { AcquisitionSection } from "@/components/dashboard/acquisition-section";
 import { LandingSection } from "@/components/dashboard/landing-section";
 import { PhoneOptions } from "@/components/phone-options";
 import { useCallback, useEffect, useState } from "react";
@@ -343,6 +344,8 @@ export function DashboardClient({ userName, reports = false }: { userName: strin
             />
           ) : <Empty>Sin prospectos, citas ni cierres en el período.</Empty>}
         </Panel>
+
+        <AcquisitionSection period={period} advisor={advisor} wholeTeam={wholeTeam} />
 
         <LandingSection period={period} advisor={advisor} wholeTeam={wholeTeam} />
 

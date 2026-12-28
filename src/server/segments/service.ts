@@ -149,6 +149,12 @@ export async function listSegmentRows(organizationId: string, entity: SegmentDef
   });
 }
 
+/** Contactos que hoy cumplen un segmento guardado. */
+export async function segmentContactIds(organizationId: string, definition: SegmentDefinition, advisorId: string | null = null): Promise<string[]> {
+  const rows = await listSegmentRows(organizationId, definition.entity, advisorId);
+  return rows.filter((row) => matchesSegment(row, definition)).map((row) => row.id);
+}
+
 export async function previewSegment(organizationId: string, definition: SegmentDefinition, advisorId: string | null = null) {
   const rows = await listSegmentRows(organizationId, definition.entity, advisorId);
   const matched = rows.filter((row) => matchesSegment(row, definition));

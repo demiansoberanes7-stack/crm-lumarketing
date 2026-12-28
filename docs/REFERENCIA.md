@@ -6,7 +6,7 @@
 | Qué | Cuántas |
 | --- | --- |
 | Pantallas | 102 |
-| Direcciones de API | 383 |
+| Direcciones de API | 384 |
 | Tablas declaradas en `schema.ts` | 187 |
 | Migraciones registradas | 179 (última: `0188_payment_project`, `when` 1798700000045) |
 | Procesos de fondo | 23 |
@@ -358,6 +358,7 @@
 | Dirección | Métodos | Acceso |
 | --- | --- | --- |
 | `/api/dashboard` | GET | Sesión |
+| `/api/dashboard/captacion` | GET | Sesión |
 | `/api/dashboard/catalogo` | GET | Sesión |
 | `/api/dashboard/errors` | GET | Administración |
 | `/api/dashboard/ops` | GET | Sesión |
