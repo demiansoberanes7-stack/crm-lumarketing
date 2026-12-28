@@ -65,10 +65,19 @@ try {
   check("un insumo no pide ganancia", (await page.getByLabel(/^Ganancia/).count()) === 0);
   await shot("proveedor-insumo-form");
   await page.getByRole("button", { name: "Guardar insumo" }).tap();
+  const row = page.locator('[data-supplier-offer="Cera de soya"]');
+  await row.waitFor();
+  const listed = (await row.innerText()).replace(/\s+/g, " ").trim();
+  check("en la lista solo se ven nombre y costo", listed === "Cera de soya $180.50 por kilo", listed);
+  await shot("proveedor-lista");
+  await row.getByRole("button", { name: /^Cera de soya/ }).tap();
   const cost = page.locator('[data-inline-field="Costo por kilo"]');
   await cost.waitFor();
   check("muestra el costo por kilo", /180\.50.*por kilo/.test(await cost.innerText()), await cost.innerText());
+  check("al tocarlo aparecen sus datos y acciones", (await row.getByRole("button", { name: "Desactivar" }).isVisible()) && (await row.getByRole("button", { name: "Eliminar" }).isVisible()) && (await row.getByRole("link", { name: "Ver en Insumos" }).isVisible()));
   await shot("proveedor-insumo");
+  await row.getByRole("button", { name: /^Cera de soya/ }).tap();
+  check("al tocarlo otra vez se cierra", (await cost.count()) === 0);
   let [cera] = await material("Cera de soya");
   check("aparece en Insumos con su precio y unidad", cera?.unit === "kg" && Number(cera?.unit_price_cents) === 18_050, cera);
 
