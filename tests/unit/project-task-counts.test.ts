@@ -35,8 +35,9 @@ describe("indicadores de proyectos y tareas", () => {
     expect(row).toContain("initialExpanded");
   });
 
-  it("renderiza el Kanban antes del formulario de nueva tarea", () => {
+  it("pone el formulario de nueva tarea antes del Kanban", () => {
     const detail = read("src", "components", "projects", "project-detail.tsx");
-    expect(detail.indexOf("<ProjectTaskBoard")).toBeLessThan(detail.indexOf('id="nueva-tarea"'));
+    expect(detail.indexOf('id="nueva-tarea"')).toBeGreaterThan(0);
+    expect(detail.indexOf('id="nueva-tarea"')).toBeLessThan(detail.indexOf("<ProjectTaskBoard"));
   });
 });
