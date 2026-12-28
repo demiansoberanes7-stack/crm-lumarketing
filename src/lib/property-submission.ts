@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isGoogleMapsUrl, parseGoogleMapsLocationUrl } from "@/lib/google-maps-location";
 
 export const SUBMISSION_KINDS = ["Casa", "Departamento", "Terreno", "Local comercial", "Oficina", "Bodega", "Nave industrial", "Hectáreas"] as const;
 export const SUBMISSION_OPERATIONS = ["Venta", "Renta"] as const;
@@ -11,6 +12,10 @@ const text = (max: number) => z.string().max(max * 2).transform(clean).pipe(z.st
 const count = z.string().trim().regex(/^\d{0,3}(\.5)?$/, "Escribe solo el número");
 const meters = z.string().trim().regex(/^(\d{1,8}(\.\d{1,2})?)?$/, "Escribe solo el número");
 
+/** El teléfono comparte el enlace con el nombre del lugar delante: se queda solo el enlace. */
+const mapsLink = text(1000).transform((value) => value.split(/\s+/).find(isGoogleMapsUrl) ?? value)
+  .pipe(z.string().refine((value) => value === "" || isGoogleMapsUrl(value), "Pega el enlace de Google Maps, o déjalo vacío"));
+
 /** Lo que puede mandar cualquiera, sin cuenta: lista cerrada y todo con tope. */
 export const submissionSchema = z.object({
   requestId: z.string().uuid(),
@@ -21,6 +26,7 @@ export const submissionSchema = z.object({
   city: text(80).pipe(z.string().min(2, "Escribe la ciudad")),
   neighborhood: text(120).default(""),
   street: text(160).default(""),
+  mapsUrl: mapsLink.default(""),
   bedrooms: count.default(""),
   bathrooms: count.default(""),
   parking: count.default(""),
@@ -40,11 +46,14 @@ export function submissionTitle(input: Pick<Submission, "kind" | "operation" | "
 
 /** Con los mismos nombres que usa la ficha del Inventario. El dueño y su teléfono no van aquí: se guardan aparte. */
 export function submissionCharacteristics(input: Submission): Record<string, string> {
+  const point = parseGoogleMapsLocationUrl(input.mapsUrl);
   const entries: [string, string][] = [
     ["Subtipo", input.kind], ["Operación", input.operation], ["Ciudad", input.city], ["Colonia", input.neighborhood],
     ["Ubicación", [input.neighborhood, input.city].filter(Boolean).join(", ")], ["Calle", input.street],
     ["Recámaras", input.bedrooms], ["Baños", input.bathrooms], ["Autos", input.parking],
     ["Superficie de construcción", input.built], ["Superficie de terreno", input.land],
+    // Para ubicarla en el Inventario; la página pública no los muestra.
+    ["_enlaceGoogleMaps", input.mapsUrl], ["Latitud", point?.latitude ?? ""], ["Longitud", point?.longitude ?? ""],
   ];
   return Object.fromEntries(entries.filter(([, value]) => value));
 }
@@ -57,6 +66,8 @@ export type SubmissionDto = {
   priceCents: number;
   currency: string;
   location: string;
+  /** Enlace de Google Maps, si lo mandó. */
+  mapsUrl: string | null;
   photos: string[];
   description: string;
   sender: { name: string | null; phone: string | null; email: string | null };

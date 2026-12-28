@@ -80,8 +80,9 @@ try {
   await page.getByLabel("Ciudad").fill("Tijuana");
   await page.getByLabel(/Colonia/).fill("Playas");
   await page.getByLabel(/Calle y número/).fill("Calle Secreta 45");
+  await page.getByLabel(/Enlace de Google Maps/).fill("Casa https://www.google.com/maps/place/Casa/@32.5,-117.0,17z/data=!3d32.51!4d-117.02");
   await page.getByLabel(/Descripción/).fill("Casa amplia <b>cerca</b> de la playa");
-  await page.getByLabel("Agregar fotos").setInputFiles([upload, { ...upload, name: "dos.jpg" }]);
+  await page.getByLabel("Agregar fotos").setInputFiles([{ name: "logo.png", mimeType: "image/png", buffer: await sharp({ create: { width: 900, height: 600, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).png().toBuffer() }, { ...upload, name: "dos.jpg" }]);
   await page.getByAltText("Foto 2").waitFor();
   await page.getByRole("button", { name: "Quitar foto 2" }).tap();
   await page.getByLabel("Nombre").fill("Sol Peña");
@@ -97,6 +98,7 @@ try {
   const [row] = await sql`select p.id, p.estado, p.available, p.price, p.caracteristicas from catalog_product p join property_submission s on s.product_id = p.id`;
   check("queda en borrador y sin publicar", row.estado === "borrador" && row.available === false && Number(row.price) === 120000000, row);
   check("sus datos de contacto no van en la ficha", !/Sol|664/.test(JSON.stringify(row.caracteristicas)));
+  check("guarda el enlace de Google Maps con su punto", row.caracteristicas._enlaceGoogleMaps?.startsWith("https://www.google.com/maps/") && row.caracteristicas.Latitud === "32.51", row.caracteristicas);
   await page.goto(path);
   check("no aparece en la página", (await page.getByText("Casa en venta").count()) === 0 && (await visitor.request.get(`${path}/${row.id}`)).status() === 404);
 
@@ -122,6 +124,28 @@ try {
   const fake = await send({}, { name: "foto.jpg", mimeType: "image/jpeg", buffer: Buffer.from("<script>alert(1)</script>") });
   check("un archivo que no es foto se descarta", fake.status() === 201 && (await fake.json()).rejectedPhotos === 1);
   check("no acepta campos de más", (await send({ estado: "disponible", available: "true" })).status() === 201 && (await sql`select count(*)::int as n from catalog_product where estado = 'disponible'`)[0].n === 0);
+
+  // Llegó con el Inventario ya abierto: la ficha se abre aunque no esté en la lista.
+  const stale = await owner.context.newPage();
+  stale.on("pageerror", (error) => errors.push(error.message));
+  let first = true;
+  await stale.route(/\/api\/catalog(\?|$)/, async (route) => {
+    if (!first) return route.fallback();
+    first = false;
+    await route.fulfill({ json: { products: [] } });
+  });
+  await stale.goto("/catalog?porAprobar=1");
+  const late = stale.locator("[data-submission]").filter({ hasText: "Casa en venta en Playas, Tijuana" });
+  await late.waitFor();
+  check("la revisión lleva a Google Maps", await late.getByRole("link", { name: "Ver en Google Maps" }).isVisible());
+  const picture = await (await stale.request.get(list.pending[0].photos[0])).body();
+  check("un logo sin fondo queda sobre blanco", (await sharp(picture).resize(1, 1).removeAlpha().raw().toBuffer())[0] > 240);
+  await late.getByRole("button", { name: "Ver o corregir" }).tap();
+  await stale.getByText("Ficha de propiedad").or(stale.getByText("Características adicionales")).first().waitFor({ state: "attached" });
+  await stale.waitForTimeout(800);
+  check("«Ver o corregir» abre la ficha", (await stale.getByText("No pudimos mostrar esta página").count()) === 0 && await stale.getByText("Características adicionales").isVisible());
+  if (SHOTS) await stale.screenshot({ path: `${SHOTS}/propuestas-ficha.png` });
+  await stale.close();
 
   // Administración revisa.
   await desk.goto("/catalog?porAprobar=1");

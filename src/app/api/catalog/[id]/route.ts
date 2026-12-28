@@ -15,7 +15,7 @@ import {
 } from "@/lib/catalog-schema";
 import { ensureCatalogFichaSchema } from "@/server/catalog/ficha-schema";
 import {
-  primaryImagesByProducts,
+  galleryByProducts,
   removeProductImageFilesByPath,
 } from "@/server/catalog/images";
 import { availableForEstado, canEditProduct, getCatalogProduct, getSupplierName, updateCatalogProduct } from "@/server/catalog/service";
@@ -32,9 +32,10 @@ export const GET = withPermission("catalog:access", async (session, _req, { para
   const { id } = await params;
   const product = await getCatalogProduct(session.organizationId, id);
   if (!product || (!canManageTeam(session.role) && product.assignedUserId !== null && product.assignedUserId !== session.userId)) return apiError(404, "not_found", "Producto no encontrado");
-  const images = await primaryImagesByProducts(session.organizationId, [id]);
+  // Con los mismos datos que la lista: la ficha se abre con cualquiera de los dos.
+  const images = (await galleryByProducts(session.organizationId, [id]))[id] ?? [];
   const supplierName = await getSupplierName(session.organizationId, product.supplierId);
-  return Response.json({ product: { ...product, supplierName, commissionAmountCents: Math.round(product.price * (product.commissionRateBps ?? 0) / 10_000), commissionRateBps: canManageTeam(session.role) ? product.commissionRateBps : null, primaryImage: images[id] ?? null } });
+  return Response.json({ product: { ...product, supplierName, commissionAmountCents: Math.round(product.price * (product.commissionRateBps ?? 0) / 10_000), commissionRateBps: canManageTeam(session.role) ? product.commissionRateBps : null, primaryImage: images[0] ?? null, images } });
 });
 
 const patchSchema = z.object({

@@ -1169,6 +1169,7 @@ export function CatalogClient({
                   const res = known ? null : await fetch(`/api/catalog/${productId}`).catch(() => null);
                   const product = known ?? (res?.ok ? ((await res.json().catch(() => null)) as { product?: Product } | null)?.product : undefined);
                   if (product) setSelectedProduct(product);
+                  if (!known) void refetch();
                 }}
               />
             )}
