@@ -354,10 +354,10 @@ export function BookingDetail({
         <div className="grid grid-cols-2 gap-2 pb-1">
           {booking.status === "agendada" && !isBlock && (
             <>
-              <Button className="h-12 bg-green-700 text-white hover:bg-green-800" disabled={busy} onClick={() => void onAct({ action: "status", status: "realizada" })}>
+              <Button className="h-12 bg-success-text text-background hover:opacity-90" disabled={busy} onClick={() => void onAct({ action: "status", status: "realizada" })}>
                 <Check aria-hidden /> Realizada
               </Button>
-              <Button className="h-12 bg-amber-700 text-white hover:bg-amber-800" disabled={busy} onClick={() => void onAct({ action: "status", status: "no_show" })}>
+              <Button className="h-12 bg-warning-text text-background hover:opacity-90" disabled={busy} onClick={() => void onAct({ action: "status", status: "no_show" })}>
                 <UserX aria-hidden /> No asistió
               </Button>
             </>
@@ -368,7 +368,7 @@ export function BookingDetail({
             </Button>
           )}
           <Button
-            className="h-12 bg-red-700 text-white hover:bg-red-800"
+            className="h-12 bg-danger-text text-background hover:opacity-90"
             disabled={busy}
             onClick={async () => {
               const item = isBlock ? "bloqueo" : "cita";

@@ -8,7 +8,7 @@
 | Pantallas | 98 |
 | Direcciones de API | 369 |
 | Tablas declaradas en `schema.ts` | 183 |
-| Migraciones registradas | 174 (última: `0183_message_alert_push`, `when` 1798700000040) |
+| Migraciones registradas | 175 (última: `0184_follow_ups_alert_text`, `when` 1798700000041) |
 | Procesos de fondo | 22 |
 | Variables de entorno | 87 |
 
@@ -654,7 +654,7 @@
 | Dirección | Métodos | Acceso |
 | --- | --- | --- |
 | `/api/reports` | GET, PUT | Administración |
-| `/api/reports/csv` | GET | Administración |
+| `/api/reports/pdf` | GET | Administración |
 | `/api/reports/send` | POST | Administración |
 
 ### /api/search
