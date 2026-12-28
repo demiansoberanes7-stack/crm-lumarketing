@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
+import { useSwipeDrawer } from "@/lib/use-swipe-menu";
 
 const WRITING = 'input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), textarea, [contenteditable="true"]';
 /** Entre un dato y el siguiente el foco pasa un instante por ningún lado. */
@@ -17,17 +18,27 @@ export function InspectorPanel({
   title,
   children,
   className = "",
+  swipeToClose = false,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   children: React.ReactNode;
   className?: string;
+  /** Deslizar a la derecha la cierra. Apagarlo mientras haya algo sin guardar. */
+  swipeToClose?: boolean;
 }) {
   const panelRef = useRef<HTMLElement>(null);
   const closeRef = useRef(onClose);
   const [writing, setWriting] = useState(false);
   useEffect(() => { closeRef.current = onClose; });
+  useSwipeDrawer({
+    open,
+    setOpen: (next) => { if (!next) onClose(); },
+    side: "right",
+    drawer: () => panelRef.current,
+    disabled: !open || !swipeToClose || writing,
+  });
 
   useEffect(() => {
     if (!open) return;
