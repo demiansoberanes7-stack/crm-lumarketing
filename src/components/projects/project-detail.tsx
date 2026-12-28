@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DataFields } from "@/components/ui/data-fields";
-import { Archive, ArchiveRestore, ArrowLeft, CheckCircle2, Circle, FileText, FolderKanban, Plus } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowLeft, CheckCircle2, Circle, FolderKanban, Plus } from "lucide-react";
 import { LimitedInput } from "@/components/ui/limited-field";
 import { PDF_TEXT_LIMITS } from "@/lib/pdf-text-limits";
 import { Button } from "@/components/ui/button";
