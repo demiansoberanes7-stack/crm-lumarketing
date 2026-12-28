@@ -183,7 +183,8 @@ export function AdvisorPortalsClient() {
         phone: portal.phone,
         bio: portal.bio,
         visitAddress: portal.visitAddress,
-        socialLinks: portal.socialLinks,
+        // Una red sin capturar vuelve del servidor como `null`; al guardar se espera texto.
+        socialLinks: { facebook: portal.socialLinks.facebook ?? "", instagram: portal.socialLinks.instagram ?? "", tiktok: portal.socialLinks.tiktok ?? "" },
         showProperties: true,
         showProducts: false,
         photoPath: portal.photoPath,
@@ -243,13 +244,16 @@ export function AdvisorPortalsClient() {
     if (!themeId) return;
     const shortNameSlug = advisorPortalSlug(selected.name || selected.email);
     const duplicateName = members.some((member) => member.userId !== selected.userId && advisorPortalSlug(member.name || member.email) === shortNameSlug);
-    const publishedUrlSlug = duplicateName ? `${shortNameSlug}-${selected.userId.slice(-4).toLowerCase()}`.slice(0, 80) : shortNameSlug;
+    const ownSlug = `${shortNameSlug.slice(0, 75)}-${selected.userId.slice(-4).toLowerCase()}`;
     setBusy(true);
-    const response = await fetch("/api/settings/advisor-catalog/landing", {
+    const publish = (publishedUrlSlug: string) => fetch("/api/settings/advisor-catalog/landing", {
       method: "PUT",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ configId, themeId, customOverrides: {}, publishedUrlSlug, isActive: true }),
     }).catch(() => null);
+    let response = await publish(duplicateName ? ownSlug : shortNameSlug);
+    // Otra web o un enlace ya compartido usa ese nombre: el suyo lleva una terminación propia.
+    if (response?.status === 409 && !duplicateName) response = await publish(ownSlug);
     const data = await response?.json().catch(() => null) as { error?: { message?: string } } | null;
     setBusy(false);
     if (!response?.ok) {

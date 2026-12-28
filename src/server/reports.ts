@@ -82,11 +82,13 @@ export async function buildReport(organizationId: string, period: Period, now = 
       )
       select coalesce(a.name, p.name, s.name) as name, coalesce(max(a.prospects), 0)::float as prospects, coalesce(max(p.clients), 0)::float as clients, coalesce(max(p.income), 0)::float as income, max(s.spend)::float as spend
       from arrived a full join paid p on p.name = a.name full join spend s on lower(s.name) = lower(coalesce(a.name, p.name)) group by 1 order by 4 desc, 2 desc, 1 limit 30`),
+    // El ingreso de una negociación cerrada no trae cliente: cuenta para el responsable de su expediente.
     db.execute(sql`with mine as (select c.id, c.assigned_user_id as user_id from contact c where c.organization_id = ${organizationId} and c.assigned_user_id is not null)
       select u.name,
         (select count(*) from lead_stage_event e join mine on mine.id = e.contact_id and mine.user_id = u.id where e.organization_id = ${organizationId} and e.from_stage_id is null and ${inside("e.occurred_at", range)})::float as prospects,
         (select count(distinct e.lead_id) from lead_stage_event e join mine on mine.id = e.contact_id and mine.user_id = u.id where e.organization_id = ${organizationId} and e.to_stage_kind = 'won' and ${inside("e.occurred_at", range)})::float as won,
-        (select coalesce(sum(p.monto), 0) from payment p join mine on mine.id = p.contact_id and mine.user_id = u.id where p.organization_id = ${organizationId} and ${inside("p.fecha", range)})::float as income
+        (select coalesce(sum(p.monto), 0) from payment p left join mine on mine.id = p.contact_id left join expediente x on x.id = p.expediente_id and x.organization_id = p.organization_id
+          where p.organization_id = ${organizationId} and ${inside("p.fecha", range)} and coalesce(mine.user_id, x.assigned_user_id) = u.id)::float as income
       from member m join "user" u on u.id = m.user_id where m.organization_id = ${organizationId} order by 4 desc, 3 desc, 1`),
   ]);
   const days = new Map<string, DayRow>();
