@@ -1,7 +1,7 @@
 "use client";
 
 import { Search, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PhoneOptions } from "@/components/phone-options";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -16,12 +16,15 @@ export function ModuleSearch({
   onChange,
   placeholder,
   resultCount,
+  action,
   className,
 }: {
   value: string;
   onChange: (value: string) => void;
   placeholder: string;
   resultCount?: number;
+  /** Un botón de la pantalla que va pegado al buscador. */
+  action?: ReactNode;
   className?: string;
 }) {
   const [draft, setDraft] = useState(value);
@@ -90,6 +93,7 @@ export function ModuleSearch({
           </button>
         ) : null}
       </div>
+      {action}
       <PhoneOptions inSearch />
       {resultCount !== undefined ? (
         <span data-phone-extra={draft ? undefined : ""} className="max-md:basis-full text-xs tabular-nums text-text-2">

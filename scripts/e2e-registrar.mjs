@@ -78,12 +78,26 @@ try {
   await page.locator("[data-register-option=campana]").waitFor();
 
   await page.goto("/hojas");
-  await page.getByRole("button", { name: "Crear hoja" }).first().tap();
+  const importIcon = page.getByRole("button", { name: "Importar Excel o CSV" });
+  const importFile = async (name) => {
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), importIcon.tap()]);
+    await chooser.setFiles({ name, mimeType: "text/csv", buffer: Buffer.from("Canal,Total\nWeb,10\n") });
+    await page.waitForURL(/\/hojas\/sht/);
+  };
+  await importFile("ventas.csv");
+  check("sin hojas todavía, también se puede importar", true);
+  await page.goto("/hojas");
+  const search = page.getByLabel(/Buscar por nombre/);
+  await search.waitFor();
+  const [box, field] = [await importIcon.boundingBox(), await search.boundingBox()];
+  check("importar va junto al buscador, solo con su icono", Math.abs(box.y - field.y) < 4 && box.x > field.x + field.width && box.width <= 48 && (await importIcon.innerText()) === "", { box, field });
+  check("ya no hay botón de opciones", !(await page.locator("main [data-phone-toggle]:visible").count()));
   await shot("hojas");
-  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.locator("[data-register-option=importar]").tap()]);
-  await chooser.setFiles({ name: "ventas.csv", mimeType: "text/csv", buffer: Buffer.from("Canal,Total\nWeb,10\n") });
-  await page.waitForURL(/\/hojas\/sht/);
-  check("importar un archivo vive dentro de «Crear hoja»", true);
+  await search.fill("ventas");
+  await page.getByText("1 resultado", { exact: true }).waitFor();
+  check("el contador sale al buscar", true);
+  await page.goto("/hojas");
+  await importFile("gastos.csv");
   check("sin errores en la pantalla", errors.length === 0, errors);
 } catch (error) {
   check(String(error?.stack ?? error), false);

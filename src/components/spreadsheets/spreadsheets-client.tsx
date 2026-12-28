@@ -11,7 +11,6 @@ import { useIsPhone } from "@/components/use-is-phone";
 import { PageHeader } from "@/components/page-header";
 import { AddButton } from "@/components/ui/add-button";
 import { Button } from "@/components/ui/button";
-import { RegisterOptions, type RegisterOption } from "@/components/ui/register-options";
 import { matchesAllTerms } from "@/lib/search";
 import { SHEET_LIMITS, VISIBILITY_LABELS, type SpreadsheetContent, type SpreadsheetFile, type SpreadsheetSummary } from "@/lib/spreadsheet/model";
 import { TEMPLATES, type Template } from "@/lib/spreadsheet/templates";
@@ -19,7 +18,6 @@ import { call } from "./api";
 import { Dialog } from "./dialogs";
 
 const IMPORT_MAX_MB = 5;
-const IMPORT_OPTION: RegisterOption<"importar">[] = [{ id: "importar", icon: Upload, label: "Importar Excel o CSV", description: "Trae un archivo que ya tienes." }];
 const when = (iso: string) => new Date(iso).toLocaleString("es-MX", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
 export function SpreadsheetsClient() {
@@ -92,18 +90,20 @@ export function SpreadsheetsClient() {
     setDeleting(null);
   });
 
+  const importButton = <Button size="icon" variant="outline" className="h-11 w-11 shrink-0 md:h-10 md:w-10" disabled={busy} aria-label="Importar Excel o CSV" title="Importar Excel o CSV" onClick={() => upload.current?.click()}><Upload className="h-5 w-5" /></Button>;
+
   return <div className="flex h-full flex-col">
     <PageHeader module="Trabajo · Estrategia" title="Hojas de cálculo" description="Planes, metas, presupuestos y comparativos con fórmulas, sin salir del CRM."
       actions={<AddButton full disabled={busy} onClick={() => setChoosing(true)}>Crear hoja</AddButton>}>
-      {files && files.length > 0 && <ModuleSearch className="mt-3" value={query} onChange={setQuery} placeholder="Buscar por nombre, hoja o persona…" resultCount={filtered.length} />}
+      {files && files.length > 0 && <ModuleSearch className="mt-3" value={query} onChange={setQuery} placeholder="Buscar por nombre, hoja o persona…" resultCount={filtered.length} action={importButton} />}
     </PageHeader>
-    <input ref={upload} type="file" accept=".xlsx,.csv,.tsv,.txt" aria-label="Archivo a importar" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) { setChoosing(false); void importFile(file); } }} />
+    <input ref={upload} type="file" accept=".xlsx,.csv,.tsv,.txt" aria-label="Archivo a importar" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void importFile(file); }} />
     <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
       {error && <p role="alert" className="text-sm text-danger-text">{error}</p>}
       {imported && <p role="status" className="rounded-lg border border-warning-soft bg-warning-tint px-3 py-2 text-sm text-warning-text">El archivo era más grande de lo que admite una hoja ({SHEET_LIMITS.rows.toLocaleString("en-US")} filas, {SHEET_LIMITS.cols} columnas) y entró recortado. <Link href={`/hojas/${imported}`} className="font-semibold underline">Abrirlo</Link></p>}
       {failed ? <LoadError message="No se pudieron cargar las hojas." detail="Reintenta para ver tus archivos." onRetry={() => void load()} />
         : files === null ? <p className="text-sm text-muted-foreground">Cargando hojas…</p>
-        : files.length === 0 ? <section className="space-y-3"><div><h2 className="text-sm font-semibold">Empieza con una plantilla</h2><p className="text-xs text-text-2">Traen las columnas y fórmulas listas, sin datos.</p></div><TemplateGrid busy={busy} onPick={(template) => void start(template)} /></section>
+        : files.length === 0 ? <section className="space-y-3"><div className="flex items-center justify-between gap-3"><div><h2 className="text-sm font-semibold">Empieza con una plantilla</h2><p className="text-xs text-text-2">Traen las columnas y fórmulas listas, sin datos.</p></div>{importButton}</div><TemplateGrid busy={busy} onPick={(template) => void start(template)} /></section>
         : phone ? <>
           {filtered.length === 0 ? <p className="text-sm text-text-2">Ninguna hoja coincide con «{query.trim()}».</p> : <PhoneList data-hojas-list="">{filtered.map((file) => <PhoneRow
             key={file.id} icon={Sheet} href={`/hojas/${file.id}`} title={file.name}
@@ -135,7 +135,7 @@ export function SpreadsheetsClient() {
           </article>)}</div>
         </>}
     </div>
-    {choosing && <Dialog title="Crear hoja" onClose={() => setChoosing(false)}><RegisterOptions disabled={busy} options={IMPORT_OPTION} onPick={() => upload.current?.click()} /><p className="text-sm font-semibold">O empieza con una plantilla</p><TemplateGrid busy={busy} onPick={(template) => void start(template)} compact />{error && <p role="alert" className="text-sm text-danger-text">{error}</p>}</Dialog>}
+    {choosing && <Dialog title="Crear hoja" onClose={() => setChoosing(false)}><TemplateGrid busy={busy} onPick={(template) => void start(template)} compact />{error && <p role="alert" className="text-sm text-danger-text">{error}</p>}</Dialog>}
   </div>;
 }
 
