@@ -3,6 +3,8 @@ import { apiError } from "@/lib/api";
 import type { SessionContext } from "@/lib/auth/session";
 import { schema } from "@/lib/db";
 import { contactExists } from "@/server/auth/advisor-scope";
+import { getCatalogProduct } from "@/server/catalog/service";
+import { validateProjectMember } from "@/server/projects/members";
 import { getSupplierById } from "@/server/suppliers";
 
 /** Nombre del contacto o del proveedor; la consulta debe unir ambas tablas. */
@@ -26,4 +28,20 @@ export async function partyError(
     return apiError(422, "invalid_supplier", "El proveedor ya no existe.");
   }
   return null;
+}
+
+/** Un responsable tiene que ser del mismo negocio. */
+export async function memberError(session: SessionContext, userId: string | null | undefined): Promise<Response | null> {
+  try {
+    await validateProjectMember(session.organizationId, userId);
+    return null;
+  } catch {
+    return apiError(422, "invalid_assignee", "El responsable debe pertenecer a este equipo.");
+  }
+}
+
+/** Una propiedad o producto tiene que ser del mismo negocio. */
+export async function productError(session: SessionContext, productId: string | null | undefined): Promise<Response | null> {
+  if (!productId || (await getCatalogProduct(session.organizationId, productId))) return null;
+  return apiError(422, "invalid_product", "El producto ya no existe.");
 }

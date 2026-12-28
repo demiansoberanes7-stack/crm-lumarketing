@@ -6,6 +6,7 @@ import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
 import { ensureReadSchema } from "@/server/read-schema";
 import { canManageTeam } from "@/lib/auth/team-roles";
+import { partyError } from "@/server/party";
 
 export const dynamic = "force-dynamic";
 
@@ -51,6 +52,8 @@ export const GET = withPermission("contratos:access", async (session) => {
 export const POST = withPermission("contratos:access", async (session, req: Request) => {
   const body = await parseBody(req, postSchema);
   if (!body.ok) return body.response;
+  const invalid = await partyError(session, body.data);
+  if (invalid) return invalid;
   await ensureReadSchema();
   if (!canManageTeam(session.role)) {
     if (!body.data.contactId) return apiError(403, "forbidden", "Vincula el contrato a uno de tus clientes asignados.");

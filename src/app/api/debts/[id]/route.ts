@@ -4,6 +4,7 @@ import { apiError, parseBody, withPermission } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { DEBT_FREQUENCIES, DEBT_STATUSES } from "@/server/finances/debts";
+import { memberError } from "@/server/party";
 
 export const dynamic = "force-dynamic";
 type Params = { params: Promise<{ id: string }> };
@@ -33,6 +34,8 @@ export const PATCH = withPermission("finances:access", async (session, req: Requ
   const { id } = await ctx.params;
   const body = await parseBody(req, patchSchema);
   if (!body.ok) return body.response;
+  const invalid = await memberError(session, body.data.responsibleUserId);
+  if (invalid) return invalid;
   const [updated] = await getDb().update(schema.companyDebt)
     .set({ ...body.data, updatedAt: new Date() })
     .where(scoped(schema.companyDebt.organizationId, session.organizationId, eq(schema.companyDebt.id, id)))
