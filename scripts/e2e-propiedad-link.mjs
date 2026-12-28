@@ -66,7 +66,10 @@ try {
     check(`${name}: nada se sale de la pantalla`, wide.length === 0, wide);
   };
 
-  await page.goto("/catalog", { waitUntil: "networkidle" });
+  // No «networkidle»: con los avisos en vivo la página nunca queda sin conexiones.
+  const loaded = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/catalog", { timeout: 60_000 });
+  await page.goto("/catalog");
+  await loaded;
   const open = async () => {
     const options = page.getByRole("button", { name: "Opciones" });
     if (await options.isVisible() && await options.getAttribute("aria-expanded") !== "true") await options.click();
