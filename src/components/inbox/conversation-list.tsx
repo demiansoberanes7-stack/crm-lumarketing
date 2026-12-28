@@ -15,6 +15,8 @@ import { cn } from "@/lib/utils";
 import { useTapAway } from "@/lib/use-tap-away";
 import { ContactAvatar } from "@/components/avatar";
 import { LoadError } from "@/components/load-error";
+import { SwipeHint } from "@/components/swipe-hint";
+import { useSwipeRows } from "@/lib/use-swipe-rows";
 import { formatTime, previewText } from "./helpers";
 
 /* Puntos de etapa con la paleta de la landing: azul, ámbar, verde WhatsApp. */
@@ -57,6 +59,7 @@ export function ConversationList({
   showEmail,
   selectedId,
   onSelect,
+  onOpenDetails,
 }: {
   /** Chats ya cargados; el resto llega por páginas al bajar. */
   conversations: ConversationDto[] | null;
@@ -79,6 +82,8 @@ export function ConversationList({
   showEmail: boolean;
   selectedId: string | null;
   onSelect: (id: string) => void;
+  /** Deslizar el renglón: abre el chat con los datos de la persona a la vista. */
+  onOpenDetails: (id: string) => void;
 }) {
   const searchParams = useSearchParams();
   const [query, setQuery] = useState("");
@@ -172,6 +177,9 @@ export function ConversationList({
       clearInterval(id);
     };
   }, [showEmail]);
+
+  const rowsRef = useRef<HTMLDivElement>(null);
+  useSwipeRows(rowsRef, onOpenDetails);
 
   const loading = conversationsProp === null;
   const conversations = conversationsProp ?? [];
@@ -301,7 +309,7 @@ export function ConversationList({
         </p>
       )}
 
-      <div className="flex-1 overflow-y-auto overscroll-contain">
+      <div ref={rowsRef} className="flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
         {loading ? (
           <p className="p-6 text-center text-xs text-text-3">Cargando…</p>
         ) : loadFailed && conversations.length === 0 ? (
@@ -328,7 +336,8 @@ export function ConversationList({
               const unread = c.unreadCount > 0;
               const active = selectedId === c.id;
               return (
-                <li key={c.id} className="relative border-b border-border">
+                <li key={c.id} data-swipe-open={c.id} className="group/row [touch-action:pan-y_pinch-zoom] relative border-b border-border">
+                  <SwipeHint />
                   {active && (
                     <span className="absolute inset-y-0 left-0 w-[3px] bg-brand" />
                   )}

@@ -201,6 +201,9 @@ jobs:
       - name: datos con etiqueta y en columnas
         if: ${{ !cancelled() }}
         run: $RECORRIDO scripts/e2e-datos-ordenados.mjs
+      - name: datos de la persona deslizando en el teléfono
+        if: ${{ !cancelled() }}
+        run: $RECORRIDO scripts/e2e-deslizar-ficha.mjs
       - name: proveedores, insumos y categorías
         if: ${{ !cancelled() }}
         run: $RECORRIDO scripts/e2e-proveedores.mjs
