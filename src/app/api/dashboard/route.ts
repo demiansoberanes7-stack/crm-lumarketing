@@ -9,17 +9,18 @@ export const GET = withAuth(async (session, req: Request) => {
   const params = new URL(req.url).searchParams;
   const period = params.get("period") ?? "30d";
   if (!["7d", "30d", "90d", "1y"].includes(period)) return apiError(422, "invalid_period", "Período inválido");
-  const scope = await resolveDashboardScope(session, params.get("asesor"));
+  const [scope, business] = await Promise.all([
+    resolveDashboardScope(session, params.get("asesor")),
+    getBusinessSettings(session.organizationId),
+  ]);
   if (scope instanceof Response) return scope;
-  const business = await getBusinessSettings(session.organizationId);
-  const data = await queryDashboard(session.organizationId, period, new Date(), {
+  // El estado de las integraciones es del negocio, no de un asesor.
+  const [data, connections] = await Promise.all([queryDashboard(session.organizationId, period, new Date(), {
     ...scope.access,
     timezone: business.timezone,
-  });
-  // El estado de las integraciones es del negocio, no de un asesor.
-  const connections = scope.access.admin
-    ? await getConnectionsStatus(session.organizationId).catch(() => null)
-    : null;
+  }), scope.access.admin
+    ? getConnectionsStatus(session.organizationId).catch(() => null)
+    : null]);
   return Response.json({
     ...data,
     scope: { canFilter: scope.canFilter, advisorId: scope.advisorId, advisors: scope.advisors },

@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { useTapAway } from "@/lib/use-tap-away";
 import { ContactAvatar } from "@/components/avatar";
 import { AddButton } from "@/components/ui/add-button";
+import { useProgressive } from "@/components/ui/progressive-list";
 import { Button } from "@/components/ui/button";
 import { ModuleSearch } from "@/components/module-search";
 import { PhoneOptions } from "@/components/phone-options";
@@ -201,19 +202,17 @@ export function PipelineMobile({
                 {rows.length === 0 ? (
                   <p className="rounded-xl border border-dashed py-8 text-center text-sm text-text-2">Nadie en esta etapa.</p>
                 ) : (
-                  <ul className="space-y-2">
-                    {rows.map((lead) => (
-                      <MobileLead
-                        key={lead.id}
-                        lead={lead}
-                        currency={currency}
-                        summary={describe(lead)}
-                        stages={stages}
-                        onOpen={() => onOpen(lead)}
-                        onMoveStage={(next) => onMoveStage(lead.id, next)}
-                      />
-                    ))}
-                  </ul>
+                  <ProgressiveLeads rows={rows} render={(lead) => (
+                    <MobileLead
+                      key={lead.id}
+                      lead={lead}
+                      currency={currency}
+                      summary={describe(lead)}
+                      stages={stages}
+                      onOpen={() => onOpen(lead)}
+                      onMoveStage={(next) => onMoveStage(lead.id, next)}
+                    />
+                  )} />
                 )}
               </section>
             ))}
@@ -222,6 +221,11 @@ export function PipelineMobile({
       )}
     </div>
   );
+}
+
+function ProgressiveLeads({ rows, render }: { rows: BoardLead[]; render: (lead: BoardLead) => React.ReactNode }) {
+  const { visible, more } = useProgressive(rows, 30);
+  return <><ul className="space-y-2">{visible.map(render)}</ul>{more}</>;
 }
 
 function StageChip({ label, count, dot, active, onSelect }: {

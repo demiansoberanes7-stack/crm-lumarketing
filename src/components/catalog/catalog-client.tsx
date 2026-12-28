@@ -26,6 +26,7 @@ import { ContactAvatar } from "@/components/avatar";
 import { LoadError } from "@/components/load-error";
 import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { AddButton } from "@/components/ui/add-button";
+import { useProgressive } from "@/components/ui/progressive-list";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -658,7 +659,7 @@ export function CatalogClient({
   const [statusError, setStatusError] = useState("");
 
   const refetch = useCallback(async () => {
-    const res = await fetch("/api/catalog").catch(() => null);
+    const res = await fetch("/api/catalog?limit=500").catch(() => null);
     if (!res?.ok) {
       setListFailed(true);
       setListFailureDetail(await clientApiFailure(res, "/api/catalog"));
@@ -932,6 +933,7 @@ export function CatalogClient({
     if (max !== null && product.price > max) return false;
     return true;
   });
+  const cards = useProgressive(filtered, 24);
 
   const propertyProducts = scopedProducts.filter((product) => product.tipo === "inmueble");
   const productProducts = scopedProducts.filter((product) => product.tipo === "producto");
@@ -1168,7 +1170,7 @@ export function CatalogClient({
           </div>
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {filtered.map((p) => (
+            {cards.visible.map((p) => (
               <li
                 key={p.id}
                 role="button"
@@ -1295,6 +1297,7 @@ export function CatalogClient({
                 </div>
               </li>
             ))}
+            {cards.more && <li aria-hidden>{cards.more}</li>}
           </ul>
         )}
       </div>

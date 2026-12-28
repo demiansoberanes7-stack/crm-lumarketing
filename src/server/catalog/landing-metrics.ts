@@ -63,7 +63,7 @@ export async function recordLandingHit(business: LandingBusiness, hit: LandingHi
 const DAYS: Record<string, number> = { "7d": 7, "30d": 30, "90d": 90, "1y": 365 };
 
 /** `advisorId` limita todo a los enlaces de esa persona; null suma los de todos y los que no llevan asesor. */
-export async function landingMetrics(organizationId: string, period: string, advisorId: string | null, enabled: boolean): Promise<LandingMetrics> {
+export async function landingMetrics(organizationId: string, period: string, advisorId: string | null): Promise<Omit<LandingMetrics, "enabled">> {
   const { timezone } = await getBusinessSettings(organizationId);
   const today = zonedDateInput(new Date(), timezone);
   const since = sql`${S.day} > ${today}::date - ${DAYS[period] ?? 30}::int and ${S.day} <= ${today}::date`;
@@ -87,7 +87,6 @@ export async function landingMetrics(organizationId: string, period: string, adv
   ]);
   const all = totals[0] ?? { list: 0, opened: 0, whatsapp: 0, read: 0, visitors: 0 };
   return {
-    enabled,
     totals: { visits: all.list + all.opened, visitors: all.visitors, opened: all.opened, whatsapp: all.whatsapp, averageSeconds: all.opened ? all.read / all.opened : 0, rate: all.opened ? (all.whatsapp / all.opened) * 100 : null },
     byDay: byDay.map((row) => ({ day: row.day, visits: row.list + row.opened, opened: row.opened, whatsapp: row.whatsapp })),
     products: products.map(({ read: seconds, ...row }) => ({ ...row, averageSeconds: row.views ? seconds / row.views : 0 })),

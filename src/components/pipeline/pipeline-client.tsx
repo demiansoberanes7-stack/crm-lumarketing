@@ -29,6 +29,7 @@ import { mediumLabel } from "@/lib/contact-medium";
 import { SOURCE_LABELS, isSourceValue } from "@/server/contact-source";
 import { cn, formatPhone } from "@/lib/utils";
 import { CollapsibleSection } from "@/components/ui/collapsible-section";
+import { useProgressive } from "@/components/ui/progressive-list";
 import { INSIGHT_TONES, type InsightTone } from "@/lib/chart-colors";
 import { ContactAvatar } from "@/components/avatar";
 import { LoadError } from "@/components/load-error";
@@ -236,6 +237,7 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
     if (ticketFilter === "con" && l.amountCents === null) return false;
     return true;
   });
+  const listed = useProgressive(filteredLeads, 50);
 
   const pipelineTotal = leads.reduce((total, lead) => total + (lead.amountCents ?? 0), 0);
   const visitas = leads.filter((lead) => {
@@ -803,7 +805,7 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
               </tr>
             </thead>
             <tbody>
-              {filteredLeads.map((lead) => (
+              {listed.visible.map((lead) => (
                 <tr key={lead.id} className="cursor-pointer border-t" onClick={() => setAbiertoId(lead.id)}>
                   <td className="px-3 py-2">
                     <p className="font-medium">{lead.contact.name}</p>
@@ -818,6 +820,7 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
               ))}
             </tbody>
           </table>
+          {listed.more}
         </div>
       ) : (
         <div data-pipeline-forecast className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -971,6 +974,7 @@ function StageColumn({
   className?: string;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: stage.id });
+  const { visible, more } = useProgressive(leads, 30);
   return (
     <div
       ref={setNodeRef}
@@ -995,7 +999,7 @@ function StageColumn({
         </span>
       </div>
       <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain p-2">
-        {leads.map((lead) => (
+        {visible.map((lead) => (
           <DraggableLead
             key={lead.id}
             lead={lead}
@@ -1004,6 +1008,7 @@ function StageColumn({
             onOpen={onOpen}
           />
         ))}
+        {more}
       </div>
       <StageFooter leads={leads} currency={currency} />
     </div>

@@ -12,6 +12,9 @@ export const GET = withAuth(async (session, req: Request) => {
   if (!["7d", "30d", "90d", "1y"].includes(period)) return apiError(422, "invalid_period", "Período inválido");
   const scope = await resolveDashboardScope(session, params.get("asesor"));
   if (scope instanceof Response) return scope;
-  const { enabled } = await getInventoryLanding(session.organizationId);
-  return Response.json(await landingMetrics(session.organizationId, period, scope.advisorId, enabled));
+  const [{ enabled }, metrics] = await Promise.all([
+    getInventoryLanding(session.organizationId),
+    landingMetrics(session.organizationId, period, scope.advisorId),
+  ]);
+  return Response.json({ ...metrics, enabled });
 });
