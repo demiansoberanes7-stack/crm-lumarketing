@@ -73,9 +73,9 @@ export function ShareInventory({ landing: initial, mine: initialMine = null, can
 
   return (
     <>
-      <Button size="sm" variant="outline" onClick={() => { setError(""); setCopied(false); setOpen(true); }}>
+      <Button size="sm" variant="outline" className="max-md:h-11 max-md:flex-auto max-md:px-2.5" onClick={() => { setError(""); setCopied(false); setOpen(true); }}>
         <Share2 className="mr-1.5 h-4 w-4" strokeWidth={1.8} aria-hidden />
-        Compartir inventario
+        <span>Compartir<span className="max-md:sr-only"> inventario</span></span>
       </Button>
       {/* Fuera de la cabecera: en el teléfono sus acciones se guardan al tocar una y se llevaban la ventana. */}
       {open && createPortal(

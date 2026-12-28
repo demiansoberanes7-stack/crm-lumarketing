@@ -1008,7 +1008,7 @@ export function CatalogClient({
               </div>
             )}
             {!compact && photos && (
-              <Link href="/fotos" className="inline-flex h-8 items-center justify-center rounded-lg border border-border-strong bg-transparent px-3 text-xs font-semibold text-foreground transition-colors hover:border-foreground">
+              <Link href="/fotos" className="max-md:h-11 max-md:flex-auto max-md:px-2.5 inline-flex h-8 items-center justify-center rounded-lg border border-border-strong bg-transparent px-3 text-xs font-semibold text-foreground transition-colors hover:border-foreground">
                 Limpiar fotos
               </Link>
             )}
@@ -1018,7 +1018,7 @@ export function CatalogClient({
               {compact ? "Exportar" : "Ficha resumen"}
             </Button>
             {!compact && (
-              <Button size="sm" variant="outline" onClick={() => setShowImport(true)}>
+              <Button size="sm" variant="outline" className="max-md:h-11 max-md:flex-auto max-md:px-2.5" onClick={() => setShowImport(true)}>
                 <Upload className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
                 Importar
               </Button>
