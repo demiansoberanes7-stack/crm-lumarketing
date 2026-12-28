@@ -46,6 +46,7 @@ export async function createProjectStep(
 ) {
   const project = await getProject(organizationId, projectId);
   if (!project) throw new ProjectError(404, "Proyecto no encontrado");
+  if (project.archivedAt) throw new ProjectError(409, "El proyecto está archivado");
   const existing = await getDb().select({ stepKey: schema.projectStep.stepKey })
     .from(schema.projectStep)
     .where(and(scoped(schema.projectStep.organizationId, organizationId), eq(schema.projectStep.projectId, projectId)));
@@ -60,10 +61,12 @@ export async function createProjectStep(
     projectId,
     stepKey,
     position: existing.length,
-    status: "pendiente",
+    // Se agrega para trabajar en ella: nace activa.
+    status: "en_proceso",
     data: {},
     definition: frozenStepDefinition({ key: stepKey, label: input.label, description: input.description ?? undefined, kind: "data", fields: [] }),
   });
+  await refreshProgress(organizationId, project);
   return stepKey;
 }
 
@@ -193,8 +196,14 @@ export async function listProjectSteps(
   });
 
   const completed = rows.filter((row) => row.status === "completado").length;
-  const avance = rows.length ? Math.round((completed / rows.length) * 100) : 0;
+  // Antes, agregar una etapa a un proyecto terminado lo dejaba en «Terminado» y 100%.
+  // Se corrige al abrirlo. Los terminados antes de existir las etapas (ninguna hecha) se respetan.
+  if (project.status === "completado" && completed > 0 && completed < rows.length) {
+    const { avance, status } = await refreshProgress(organizationId, project);
+    return { steps, avance, status };
+  }
   const status = (project.status as ProjectStatus) ?? "borrador";
+  const avance = rows.length && status !== "completado" ? Math.round((completed / rows.length) * 100) : project.avance;
   return { steps, avance, status };
 }
 
@@ -332,58 +341,7 @@ export async function saveProjectStep(
       },
     });
 
-  const rows = await db
-    .select({ key: schema.projectStep.stepKey, status: schema.projectStep.status })
-    .from(schema.projectStep)
-    .where(
-      and(
-        scoped(schema.projectStep.organizationId, organizationId),
-        eq(schema.projectStep.projectId, projectId)
-      )
-    );
-  const completedSteps = rows.filter((r) => r.status === "completado").length;
-  const totalSteps = rows.length;
-  const avance = totalSteps ? Math.round((completedSteps / totalSteps) * 100) : 0;
-
-  // Trabajo nuevo: borrador o reabrir un completado vuelven a "en proceso".
-  const status: ProjectStatus =
-    project.status === "borrador" || project.status === "completado"
-      ? "en_proceso"
-      : (project.status as ProjectStatus);
-
-  const { stageId, stageChanged, toStageName } = await syncLegacyStage(
-    organizationId,
-    projectId,
-    project.stageId,
-    completedSteps,
-    totalSteps
-  );
-
-  await db
-    .update(schema.project)
-    .set({
-      avance,
-      status,
-      estado: statusToEstado(status),
-      stageId,
-      lastActivityAt: now,
-      updatedAt: now,
-    })
-    .where(
-      scoped(schema.project.organizationId, organizationId, eq(schema.project.id, projectId))
-    );
-
-  if (stageChanged && toStageName) {
-    publishWebhook(organizationId, "project.stage_changed", {
-      projectId,
-      fromStageId: project.stageId,
-      toStageId: stageId,
-      toStageName,
-      complete: avance === 100,
-      source: "step",
-      actorUserId: actorUserId ?? null,
-    });
-  }
+  const progress = await refreshProgress(organizationId, project, { startsDraft: true, actorUserId });
 
   const view: ProjectStepView = {
     key: def.key,
@@ -397,7 +355,97 @@ export async function saveProjectStep(
     completedAt: complete ? now.toISOString() : null,
   };
 
-  return { step: view, avance, status, completedSteps, totalSteps };
+  return { step: view, ...progress };
+}
+
+/** Pone una etapa en pendiente, activa o terminada sin volver a capturar sus datos. */
+export async function setStepStatus(
+  organizationId: string,
+  projectId: string,
+  stepKey: string,
+  status: StepStatus,
+  actorUserId?: string
+): Promise<StepSaveResult> {
+  const { steps } = await listProjectSteps(organizationId, projectId);
+  const step = steps.find((item) => item.key === stepKey);
+  if (!step) throw new ProjectError(404, "Esa etapa ya no existe. Actualiza la pantalla.");
+  // Terminar valida los datos obligatorios de la etapa, igual que al llenarla.
+  if (status !== "pendiente") return saveProjectStep(organizationId, projectId, stepKey, step.data, status === "completado", actorUserId);
+
+  const project = await getProject(organizationId, projectId);
+  if (!project) throw new ProjectError(404, "Proyecto no encontrado");
+  if (project.archivedAt) throw new ProjectError(409, "El proyecto está archivado");
+  await getDb().update(schema.projectStep).set({ status, completedAt: null, updatedAt: new Date() })
+    .where(and(
+      scoped(schema.projectStep.organizationId, organizationId),
+      eq(schema.projectStep.projectId, projectId),
+      eq(schema.projectStep.stepKey, stepKey)
+    ));
+  const progress = await refreshProgress(organizationId, project, { startsDraft: true, actorUserId });
+  return { step: { ...step, status, completedAt: null }, ...progress };
+}
+
+/**
+ * Recalcula avance, estado y etapa del catálogo a partir de las etapas guardadas.
+ * Un proyecto terminado con una etapa abierta vuelve a estar activo.
+ */
+async function refreshProgress(
+  organizationId: string,
+  project: { id: string; status: string; stageId: string | null },
+  opts: { startsDraft?: boolean; actorUserId?: string } = {}
+): Promise<{ avance: number; status: ProjectStatus; completedSteps: number; totalSteps: number }> {
+  const db = getDb();
+  const rows = await db
+    .select({ key: schema.projectStep.stepKey, status: schema.projectStep.status })
+    .from(schema.projectStep)
+    .where(
+      and(
+        scoped(schema.projectStep.organizationId, organizationId),
+        eq(schema.projectStep.projectId, project.id)
+      )
+    );
+  const completedSteps = rows.filter((r) => r.status === "completado").length;
+  const totalSteps = rows.length;
+  const avance = totalSteps ? Math.round((completedSteps / totalSteps) * 100) : 0;
+  const status: ProjectStatus =
+    project.status === "completado" || (opts.startsDraft && project.status === "borrador")
+      ? "en_proceso"
+      : (project.status as ProjectStatus);
+
+  const { stageId, stageChanged, toStageName } = await syncLegacyStage(
+    organizationId,
+    project.id,
+    project.stageId,
+    completedSteps,
+    totalSteps
+  );
+  const now = new Date();
+  await db
+    .update(schema.project)
+    .set({
+      avance,
+      status,
+      estado: statusToEstado(status),
+      stageId,
+      lastActivityAt: now,
+      updatedAt: now,
+    })
+    .where(
+      scoped(schema.project.organizationId, organizationId, eq(schema.project.id, project.id))
+    );
+
+  if (stageChanged && toStageName) {
+    publishWebhook(organizationId, "project.stage_changed", {
+      projectId: project.id,
+      fromStageId: project.stageId,
+      toStageId: stageId,
+      toStageName,
+      complete: avance === 100,
+      source: "step",
+      actorUserId: opts.actorUserId ?? null,
+    });
+  }
+  return { avance, status, completedSteps, totalSteps };
 }
 
 /**

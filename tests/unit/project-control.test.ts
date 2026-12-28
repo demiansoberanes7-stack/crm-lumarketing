@@ -36,6 +36,19 @@ describe("control de proyectos", () => {
     expect(projectFinance({ agreedCents: 0, collectedCents: 0, expenseCents: 1, minutes: 0, hourlyCostCents: null, budgetCents: null }).marginPercent).toBeNull();
   });
 
+  it("un ingreso sin cotización cuenta en la utilidad, sin sumarse a lo acordado", () => {
+    const base = { expenseCents: 20_000, minutes: 0, hourlyCostCents: null, budgetCents: null };
+    expect(projectFinance({ ...base, agreedCents: 0, collectedCents: 50_000 })).toMatchObject({ balanceCents: 30_000, profitCents: 30_000 });
+    expect(projectFinance({ ...base, agreedCents: 100_000, collectedCents: 50_000 })).toMatchObject({ balanceCents: 30_000, profitCents: 80_000 });
+  });
+
+  it("un ingreso necesita monto y método conocidos", () => {
+    const income = { action: "income.add", description: "Anticipo", method: "Efectivo", amountCents: 100, chargeId: null };
+    expect(controlActionSchema.safeParse(income).success).toBe(true);
+    expect(controlActionSchema.safeParse({ ...income, amountCents: 0 }).success).toBe(false);
+    expect(controlActionSchema.safeParse({ ...income, method: "Bitcoin" }).success).toBe(false);
+  });
+
   it("no acepta enlaces que ejecuten código ni calificaciones fuera de 1 a 5", () => {
     expect(controlActionSchema.safeParse({ action: "delivery.add", title: "Sitio", link: "javascript:alert(1)" }).success).toBe(false);
     const survey = { quality: 5, timing: 5, attention: 5, communication: 5, overall: 6 };

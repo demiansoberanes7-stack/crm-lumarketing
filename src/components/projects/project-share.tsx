@@ -7,7 +7,7 @@ import { confirmAction } from "@/components/ui/confirm";
 import { Input } from "@/components/ui/input";
 import type { ControlAction } from "@/lib/project-control";
 
-export type ProjectShareData = { url: string | null; showTasks: boolean; notes: { id: string; name: string; body: string; createdAt: string }[] };
+export type ProjectShareData = { url: string | null; notes: { id: string; name: string; body: string; createdAt: string }[] };
 
 const when = (value: string) => new Date(value).toLocaleDateString("es-MX", { day: "numeric", month: "short" });
 const buttonClass = "min-h-11 md:min-h-8";
@@ -34,7 +34,7 @@ export function ProjectShare({ share, manager, busy, run }: { share: ProjectShar
     <section aria-label="Avance para el cliente" className="space-y-3" data-project-share>
       <div>
         <h3 className="font-semibold">Avance del proyecto</h3>
-        <p className="text-xs text-text-2">El cliente ve el estado y las etapas, y deja sus notas y dudas. No ve dinero, horas ni notas internas.</p>
+        <p className="text-xs text-text-2">El cliente ve el estado y las etapas con sus tareas, y deja sus notas y dudas. No ve dinero, horas ni notas internas.</p>
       </div>
       {!url && <Button size="sm" className={buttonClass} disabled={busy} onClick={() => void run({ action: "share.set", active: true })}><Link2 className="h-4 w-4" /> Crear liga del avance</Button>}
       {url && <>
@@ -44,7 +44,6 @@ export function ProjectShare({ share, manager, busy, run }: { share: ProjectShar
           <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 text-sm font-semibold hover:bg-accent md:min-h-8"><ExternalLink className="h-4 w-4" /> Ver como cliente</a>
         </div>
         {showUrl && <Input readOnly aria-label="Liga del avance" className="h-11 text-base md:h-9 md:text-sm" value={url} onFocus={(event) => event.target.select()} />}
-        <label className="flex min-h-11 items-center gap-2 md:min-h-8"><input type="checkbox" className="h-5 w-5 shrink-0" checked={share.showTasks} disabled={busy} onChange={(event) => void run({ action: "share.tasks", show: event.target.checked })} /> Mostrar también los nombres de las tareas</label>
         <Button size="sm" variant="ghost" className={buttonClass} disabled={busy} onClick={() => void turnOff()}><Link2Off className="h-4 w-4" /> Desactivar liga</Button>
       </>}
       {share.notes.length > 0 && (

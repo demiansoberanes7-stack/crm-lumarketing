@@ -665,6 +665,13 @@ export function projectTypeLabel(
   return getProjectType(project.projectType)?.label ?? project.projectType;
 }
 
+/** El tipo solo se enseña si el proyecto nació de un proceso; «Proyecto personalizado» no dice nada. */
+export function projectTypeBadge(
+  project: { projectType: string; projectTypeLabel?: string | null }
+): string | null {
+  return project.projectType === "custom" ? null : projectTypeLabel(project);
+}
+
 /** Stepper completo de un tipo: paso general + pasos propios del tipo. */
 export function stepsForType(typeKey: string): ProjectStepDef[] {
   const type = getProjectType(typeKey);

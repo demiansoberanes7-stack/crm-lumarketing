@@ -1247,6 +1247,13 @@
       "when": 1798700000044,
       "tag": "0187_project_share",
       "breakpoints": true
+    },
+    {
+      "idx": 179,
+      "version": "7",
+      "when": 1798700000045,
+      "tag": "0188_payment_project",
+      "breakpoints": true
     }
   ]
 }

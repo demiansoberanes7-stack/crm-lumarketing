@@ -80,7 +80,7 @@ prospecto o cliente: esa es una regla aparte.
 | Módulo | Dirección | Qué hace |
 | --- | --- | --- |
 | Tareas | `/tareas` | Pendientes sueltos o de un proyecto, agrupados en Atrasadas, Hoy, Después y Terminadas |
-| Proyectos | `/projects` | Procesos por pasos, con plantillas por negocio. Con `proyectos`: subtareas, horas, presupuesto, ganancia, entrega al cliente y encuesta |
+| Proyectos | `/projects` | Procesos por pasos, con plantillas por negocio. Con `proyectos`: subtareas, horas, presupuesto, ingresos y egresos (los mismos del balance general), ganancia, entrega al cliente y encuesta |
 | Recordatorios | `/recordatorios` | Avisos de una vez o que se repiten por horas, días, semanas o meses, en la campana y el celular |
 | Hojas de cálculo | `/hojas` | Hojas con fórmulas, plantillas, importación de Excel y CSV y exportación. Hasta 2,000 filas y 78 columnas |
 | Expedientes | `/expedientes` | Documentos de cada operación por carpetas. El balance y la utilidad solo los ve administración |
@@ -144,7 +144,7 @@ suspende o reactiva.
 | Inventario del negocio | `/inventario/[negocio]` | Logo y propiedades publicadas, sin datos internos. Apagada por defecto: se enciende en Inventario → «Compartir inventario», donde también se pone el WhatsApp de contacto |
 | Publicar mi propiedad | `/inventario/[negocio]/publicar` | Formulario con hasta 10 fotos para que otras personas propongan una propiedad. Se enciende aparte. Llega como borrador y administración la aprueba o rechaza; los datos de contacto nunca salen en la página |
 | Entrega de proyecto | `/entrega/[enlace]` | El cliente acepta o pide cambios y contesta una encuesta. Necesita `proyectos` |
-| Avance de proyecto | `/avance/[enlace]` | El cliente ve el estado, el avance y las etapas de su proyecto y deja notas y dudas. La liga se crea y se desactiva en el proyecto, en «Entregas al cliente»; las tareas solo salen si se marca «Mostrar también los nombres de las tareas». Necesita `proyectos` |
+| Avance de proyecto | `/avance/[enlace]` | El cliente ve el estado, el avance y las etapas de su proyecto con sus tareas, y deja notas y dudas. La liga se crea y se desactiva en el proyecto, en «Entregas al cliente»; nunca enseña dinero, horas ni personas del equipo. Necesita `proyectos` |
 | Chat web | `/embed/webchat` | Ventana de chat para insertar en otra página |
 | Documentos legales | `/legal/terminos`, `/legal/privacidad` y `/legal/tratamiento-de-datos` | Borradores que solo ve quien opera la instancia hasta que se publican con `LEGAL_PAGES` |
 

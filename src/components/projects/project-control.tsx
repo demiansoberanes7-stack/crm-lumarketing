@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { DataFields } from "@/components/ui/data-fields";
 import { Copy, ExternalLink, Lock, Play, Square, Star, Trash2 } from "lucide-react";
@@ -20,7 +21,9 @@ import { ProjectShare, type ProjectShareData } from "./project-share";
 type Entry = { id: string; taskId: string | null; userId: string; name: string | null; minutes: number; startedAt: string; note: string | null };
 type Finance = {
   agreedCents: number; collectedCents: number; expenseCents: number; laborCents: number; costCents: number; profitCents: number; marginPercent: number | null;
-  budgetCents: number | null; availableCents: number | null; hourlyCostCents: number | null; budgetMinutes: number | null; minutes: number; foreignQuotes: number;
+  budgetCents: number | null; availableCents: number | null; hourlyCostCents: number | null; budgetMinutes: number | null; minutes: number; foreignQuotes: number; balanceCents: number;
+  incomes: { id: string; description: string; method: string; amountCents: number; at: string; own: boolean }[];
+  openCharges: { id: string; concept: string; pendingCents: number }[];
   expenses: { id: string; description: string; kind: string; amountCents: number; at: string }[];
 };
 type Control = {
@@ -184,21 +187,41 @@ function TimeCard({ control, tasks, busy, run, projectId }: CardProps) {
   );
 }
 
-function MoneyCard({ finance, run }: CardProps & { finance: Finance }) {
+function MoneyCard({ finance, busy, run }: CardProps & { finance: Finance }) {
   const setBudget = async (change: Partial<{ amountCents: number | null; minutes: number | null; hourlyCostCents: number | null }>) => {
     if (!(await run({ action: "budget.set", amountCents: finance.budgetCents, minutes: finance.budgetMinutes, hourlyCostCents: finance.hourlyCostCents, ...change }))) throw new Error("No se guardó. Revisa la cantidad.");
   };
   const rows: [string, number, string?][] = [
-    ["Acordado con el cliente", finance.agreedCents], ["Cobrado hasta hoy", finance.collectedCents], ["Gastos", finance.expenseCents], ["Mano de obra (horas)", finance.laborCents],
-    ["Costo total", finance.costCents, "font-bold"], ["Utilidad", finance.profitCents, finance.profitCents < 0 ? "font-bold text-danger-text" : "font-bold text-success-text"],
+    ["Ingresos", finance.collectedCents, "text-success-text"], ["Egresos", finance.expenseCents, "text-danger-text"], ["Saldo", finance.balanceCents, finance.balanceCents < 0 ? "font-bold text-danger-text" : "font-bold"],
   ];
+  const plan: [string, number, string?][] = [
+    ["Acordado con el cliente", finance.agreedCents], ["Mano de obra (horas)", finance.laborCents], ["Utilidad", finance.profitCents, finance.profitCents < 0 ? "font-bold text-danger-text" : "font-bold text-success-text"],
+  ];
+  const movements = [
+    ...finance.incomes.map((item) => ({ ...item, income: true, note: item.method })),
+    ...finance.expenses.map((item) => ({ ...item, income: false, own: true, note: item.kind })),
+  ].sort((a, b) => b.at.localeCompare(a.at));
+  const table = (items: typeof rows) => <dl className="divide-y rounded-md bg-subtle px-3">{items.map(([label, cents, tone]) => <div key={label} className="flex justify-between gap-3 py-2"><dt className="min-w-0">{label}</dt><dd className={cn("shrink-0 tabular-nums", tone)}>{pesos(cents)}</dd></div>)}</dl>;
+  async function remove(item: (typeof movements)[number]) {
+    if (await confirmAction({ title: `¿Eliminar «${item.description}»?`, description: "También se quita del balance general.", confirmLabel: "Eliminar", tone: "danger" })) await run({ action: item.income ? "income.remove" : "expense.remove", id: item.id });
+  }
   return (
     <Card data-project-money>
       <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
         <div><CardTitle className="text-sm">Dinero del proyecto</CardTitle><p className="mt-1 text-xs text-text-2">Solo lo ve administración{finance.marginPercent !== null && ` · margen ${finance.marginPercent}%`}</p></div>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
-        <dl className="divide-y rounded-md bg-subtle px-3">{rows.map(([label, cents, tone]) => <div key={label} className="flex justify-between gap-3 py-2"><dt className="min-w-0">{label}</dt><dd className={cn("shrink-0 tabular-nums", tone)}>{pesos(cents)}</dd></div>)}</dl>
+        {table(rows)}
+        <p className="text-xs text-text-2">Lo que registras aquí también suma en el <Link href="/balance" className="font-semibold underline">balance general</Link>.</p>
+        {movements.length > 0
+          ? <details open><summary className="flex min-h-11 cursor-pointer items-center font-semibold md:min-h-8">Ingresos y egresos ({movements.length})</summary><ul className="divide-y">{movements.map((item) => (
+            <li key={item.id} className="flex items-center gap-2 py-2">
+              <span className="min-w-0 flex-1"><span className="flex justify-between gap-3 font-semibold"><span className="min-w-0 break-words">{item.description}</span><span className={cn("shrink-0 tabular-nums", item.income ? "text-success-text" : "text-danger-text")}>{item.income ? "+" : "-"}{pesos(item.amountCents)}</span></span><DataFields layout="lines" className="mt-0.5" items={[{ label: item.income ? "Ingreso" : "Egreso", value: item.note }, { label: "Día", value: day(item.at) }]} /></span>
+              {item.own && <Button size="icon" variant="ghost" className="h-11 w-11 shrink-0 md:h-8 md:w-8" disabled={busy} aria-label={`Eliminar ${item.description}`} onClick={() => void remove(item)}><Trash2 className="h-4 w-4" /></Button>}
+            </li>
+          ))}</ul></details>
+          : <p className="text-xs text-text-2">Aún no hay movimientos. Toca «Registrar» para agregar un ingreso o un egreso.</p>}
+        {table(plan)}
         {finance.agreedCents === 0 && <p className="text-xs text-text-2">Lo acordado sale de las cotizaciones aceptadas y vinculadas a este proyecto. Aún no hay ninguna.</p>}
         {finance.foreignQuotes > 0 && <p className="text-xs text-warning-text">No se suman {finance.foreignQuotes} cotizaciones en otra moneda.</p>}
         <div className="grid gap-3 sm:grid-cols-3">
@@ -207,7 +230,6 @@ function MoneyCard({ finance, run }: CardProps & { finance: Finance }) {
           <InlineField label="Costo por hora" kind="money" value={finance.hourlyCostCents === null ? "" : (finance.hourlyCostCents / 100).toFixed(2)} display={finance.hourlyCostCents === null ? null : pesos(finance.hourlyCostCents)} placeholder="Sin definir" onSave={(value) => setBudget({ hourlyCostCents: toCents(value) })} />
         </div>
         {finance.availableCents !== null && <p className={cn("font-semibold", finance.availableCents < 0 ? "text-danger-text" : "text-success-text")}>{finance.availableCents < 0 ? `Se pasó del presupuesto por ${pesos(-finance.availableCents)}` : `Quedan ${pesos(finance.availableCents)} del presupuesto`}</p>}
-        {finance.expenses.length > 0 && <details><summary className="flex min-h-11 cursor-pointer items-center font-semibold md:min-h-8">Ver gastos ({finance.expenses.length})</summary><ul className="divide-y">{finance.expenses.map((item) => <li key={item.id} className="flex justify-between gap-3 py-2"><span className="min-w-0 break-words">{item.description}<span className="block text-xs text-text-2">{item.kind} · {day(item.at)}</span></span><span className="shrink-0 tabular-nums">{pesos(item.amountCents)}</span></li>)}</ul></details>}
       </CardContent>
     </Card>
   );

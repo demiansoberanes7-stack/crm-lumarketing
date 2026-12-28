@@ -21,6 +21,7 @@ import { matchesAllTerms } from "@/lib/search";
 import {
   PROJECT_STATUS_BADGE,
   PROJECT_STATUS_LABELS,
+  projectTypeBadge,
   projectTypeLabel,
   type ProjectStatus,
 } from "@/lib/project-types";
@@ -289,7 +290,7 @@ export function ProjectsClient() {
                         {p.code}
                       </span>
                       <CardTitle className="text-sm">{p.name}</CardTitle>
-                      <Badge variant="outline">{projectTypeLabel(p)}</Badge>
+                      {projectTypeBadge(p) && <Badge variant="outline">{projectTypeBadge(p)}</Badge>}
                       <Badge variant={PROJECT_STATUS_BADGE[p.status] ?? "secondary"}>
                         {PROJECT_STATUS_LABELS[p.status] ?? p.status}
                       </Badge>

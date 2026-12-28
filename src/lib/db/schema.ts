@@ -2724,6 +2724,8 @@ export const payment = pgTable(
     ),
     /** El ingreso de una negociación cerrada: uno por expediente. */
     expedienteId: varchar("expediente_id", { length: 255 }).references((): AnyPgColumn => expediente.id, { onDelete: "set null" }),
+    /** Proyecto al que entró este ingreso; null si es general. */
+    projectId: varchar("project_id", { length: 255 }).references((): AnyPgColumn => project.id, { onDelete: "set null" }),
     fecha: timestamp("fecha").notNull().defaultNow(),
     monto:   money("monto").notNull(),
     metodo: varchar("metodo", { length: 50 }).notNull(),
@@ -2741,6 +2743,7 @@ export const payment = pgTable(
     index("payment_org_idx").on(t.organizationId),
     index("payment_charge_idx").on(t.chargeId),
     index("payment_fecha_idx").on(t.fecha),
+    index("payment_org_project_idx").on(t.organizationId, t.projectId),
   ]
 );
 
@@ -5168,6 +5171,7 @@ export const projectShare = pgTable("project_share", {
   organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
   active: boolean("active").notNull().default(true),
   version: integer("version").notNull().default(1),
+  /** Sin uso desde 2026-12-28: las tareas salen siempre, dentro de su etapa. */
   showTasks: boolean("show_tasks").notNull().default(false),
   createdBy: varchar("created_by", { length: 255 }),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),

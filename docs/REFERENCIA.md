@@ -8,7 +8,7 @@
 | Pantallas | 100 |
 | Direcciones de API | 377 |
 | Tablas declaradas en `schema.ts` | 187 |
-| Migraciones registradas | 178 (última: `0187_project_share`, `when` 1798700000044) |
+| Migraciones registradas | 179 (última: `0188_payment_project`, `when` 1798700000045) |
 | Procesos de fondo | 22 |
 | Variables de entorno | 87 |
 
@@ -613,7 +613,7 @@
 | `/api/projects/[id]/stages` | GET | Sesión |
 | `/api/projects/[id]/status` | POST | Sesión; el asesor, solo lo suyo |
 | `/api/projects/[id]/steps` | GET, POST | Sesión; el asesor, solo lo suyo |
-| `/api/projects/[id]/steps/[stepKey]` | PUT | Sesión; el asesor, solo lo suyo |
+| `/api/projects/[id]/steps/[stepKey]` | PUT, PATCH | Sesión; el asesor, solo lo suyo |
 | `/api/projects/[id]/tasks` | GET, POST | Sesión |
 | `/api/projects/[id]/tasks/[taskId]` | PATCH, DELETE | Sesión; el asesor, solo lo suyo |
 | `/api/projects/[id]/tasks/[taskId]/step` | PATCH | Sesión; el asesor, solo lo suyo |

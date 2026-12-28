@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Clock3, PackageCheck, Receipt } from "lucide-react";
+import { Clock3, HandCoins, PackageCheck, Receipt } from "lucide-react";
 import { Field, FIELD_CLASS, MoneyInput, SELECT_CLASS } from "@/components/finance/form-dialog";
 import type { Task } from "@/components/tasks/task-panel";
 import { AddButton } from "@/components/ui/add-button";
@@ -10,20 +10,22 @@ import { NumberInput } from "@/components/ui/number-input";
 import { RegisterDialog, type RegisterOption } from "@/components/ui/register-options";
 import { StepDialog } from "@/components/ui/step-dialog";
 import { Textarea } from "@/components/ui/textarea";
-import { EXPENSE_KINDS, type ControlAction } from "@/lib/project-control";
+import { EXPENSE_KINDS, INCOME_METHODS, type ControlAction } from "@/lib/project-control";
 
-type Kind = "horas" | "gasto" | "entrega";
+type OpenCharge = { id: string; concept: string; pendingCents: number };
+type Kind = "horas" | "ingreso" | "gasto" | "entrega";
 type FormProps = { tasks: Task[]; busy: boolean; error: string; save: (action: ControlAction) => void; onClose: () => void; onBack: () => void };
 
 const OPTIONS: RegisterOption<Kind>[] = [
   { id: "horas", icon: Clock3, label: "Horas trabajadas", description: "El tiempo que alguien le dedicó." },
-  { id: "gasto", icon: Receipt, label: "Gasto", description: "Dinero que costó este proyecto." },
+  { id: "ingreso", icon: HandCoins, label: "Ingreso", description: "Dinero que te pagaron por este proyecto." },
+  { id: "gasto", icon: Receipt, label: "Egreso", description: "Dinero que costó este proyecto." },
   { id: "entrega", icon: PackageCheck, label: "Entrega al cliente", description: "Algo para que el cliente lo acepte." },
 ];
 
-/** Un solo botón para horas, gastos y entregas; cada uno se llena por pasos. */
+/** Un solo botón para horas, ingresos, egresos y entregas; cada uno se llena por pasos. */
 export function ProjectRegister({ control, tasks, busy, error, run }: {
-  control: { finance: unknown };
+  control: { finance: { openCharges: OpenCharge[] } | null };
   tasks: Task[];
   busy: boolean;
   error: string;
@@ -43,8 +45,9 @@ export function ProjectRegister({ control, tasks, busy, error, run }: {
     <section aria-label="Registrar en el proyecto" className="flex flex-wrap items-center justify-between gap-3" data-project-register>
       <h2 className="text-base font-bold">{control.finance ? "Horas, dinero y entregas" : "Horas y entregas"}</h2>
       <AddButton className="h-11 md:h-9" onClick={() => show("menu")}>Registrar</AddButton>
-      {open === "menu" && <RegisterDialog options={OPTIONS.filter((option) => option.id !== "gasto" || control.finance)} onPick={show} onClose={() => show(null)} />}
+      {open === "menu" && <RegisterDialog options={OPTIONS.filter((option) => (option.id !== "gasto" && option.id !== "ingreso") || control.finance)} onPick={show} onClose={() => show(null)} />}
       {open === "horas" && <TimeForm {...form} />}
+      {open === "ingreso" && <IncomeForm {...form} charges={control.finance?.openCharges ?? []} />}
       {open === "gasto" && <ExpenseForm {...form} />}
       {open === "entrega" && <DeliveryForm {...form} />}
     </section>
@@ -85,12 +88,58 @@ function TimeForm({ tasks, busy, error, save, onClose, onBack }: FormProps) {
   );
 }
 
-function ExpenseForm({ busy, error, save, onClose, onBack }: FormProps) {
-  const [form, setForm] = useState({ description: "", kind: EXPENSE_KINDS[0] as (typeof EXPENSE_KINDS)[number], amount: "" });
+/** Vacío es hoy; un día elegido se guarda a mediodía, igual que en Balance. */
+const dateOf = (value: string) => (value ? new Date(`${value}T12:00:00Z`).toISOString() : undefined);
+const centsOf = (value: string) => Math.round(Number(value) * 100);
+
+function IncomeForm({ charges, busy, error, save, onClose, onBack }: FormProps & { charges: OpenCharge[] }) {
+  const [form, setForm] = useState({ description: "", chargeId: "", amount: "", method: INCOME_METHODS[0] as (typeof INCOME_METHODS)[number], date: "" });
+  const charge = charges.find((item) => item.id === form.chargeId);
+  function choose(id: string) {
+    const next = charges.find((item) => item.id === id);
+    setForm({ ...form, chargeId: id, description: form.description || (next?.concept.slice(0, 120) ?? ""), amount: next ? (next.pendingCents / 100).toFixed(2) : form.amount });
+  }
   return (
     <StepDialog
-      title="Agregar gasto" submitLabel="Guardar gasto" busy={busy} error={error} onClose={onClose} onBack={onBack}
-      onSubmit={() => save({ action: "expense.add", description: form.description.trim(), kind: form.kind, amountCents: Math.round(Number(form.amount) * 100) })}
+      title="Agregar ingreso" submitLabel="Guardar ingreso" busy={busy} error={error} onClose={onClose} onBack={onBack}
+      onSubmit={() => save({ action: "income.add", description: form.description.trim(), method: form.method, amountCents: centsOf(form.amount), date: dateOf(form.date), chargeId: form.chargeId || null })}
+      steps={[
+        {
+          title: "¿Qué te pagaron?",
+          check: () => form.description.trim() ? null : "Escribe de qué es el ingreso.",
+          content: <>
+            {charges.length > 0 && <Field label="¿Es de una cotización?" hint={charge ? "Al guardar, se descuenta de lo que falta por cobrar." : undefined}>
+              <select className={SELECT_CLASS} value={form.chargeId} onChange={(event) => choose(event.target.value)}>
+                <option value="">No, es un ingreso aparte</option>
+                {charges.map((item) => <option key={item.id} value={item.id}>{item.concept}</option>)}
+              </select>
+            </Field>}
+            <Field label="De qué es el ingreso"><Input className={FIELD_CLASS} maxLength={120} placeholder="Ej. Anticipo" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></Field>
+          </>,
+        },
+        {
+          title: "¿Cuánto y cómo te pagaron?",
+          hint: form.description.trim(),
+          check: () => !(Number(form.amount) > 0) ? "Escribe cuánto te pagaron." : charge && centsOf(form.amount) > charge.pendingCents ? "Es más de lo que falta por cobrar de esa cotización." : null,
+          content: <>
+            <Field label="Monto (MXN)" hint="También suma en el balance general."><MoneyInput label="Monto (MXN)" value={form.amount} onChange={(amount) => setForm({ ...form, amount })} /></Field>
+            <Field label="Método de pago">
+              <select className={SELECT_CLASS} value={form.method} onChange={(event) => setForm({ ...form, method: event.target.value as typeof form.method })}>{INCOME_METHODS.map((method) => <option key={method}>{method}</option>)}</select>
+            </Field>
+            <Field label="Día" hint="Si lo dejas vacío, se guarda con la fecha de hoy."><Input type="date" className={FIELD_CLASS} value={form.date} onChange={(event) => setForm({ ...form, date: event.target.value })} /></Field>
+          </>,
+        },
+      ]}
+    />
+  );
+}
+
+function ExpenseForm({ busy, error, save, onClose, onBack }: FormProps) {
+  const [form, setForm] = useState({ description: "", kind: EXPENSE_KINDS[0] as (typeof EXPENSE_KINDS)[number], amount: "", date: "" });
+  return (
+    <StepDialog
+      title="Agregar egreso" submitLabel="Guardar egreso" busy={busy} error={error} onClose={onClose} onBack={onBack}
+      onSubmit={() => save({ action: "expense.add", description: form.description.trim(), kind: form.kind, amountCents: centsOf(form.amount), date: dateOf(form.date) })}
       steps={[
         {
           title: "¿En qué se gastó?",
@@ -106,7 +155,10 @@ function ExpenseForm({ busy, error, save, onClose, onBack }: FormProps) {
           title: "¿Cuánto costó?",
           hint: form.description.trim(),
           check: () => Number(form.amount) > 0 ? null : "Escribe cuánto costó.",
-          content: <Field label="Monto (MXN)" hint="También aparece en Crédito y Balance."><MoneyInput label="Monto (MXN)" value={form.amount} onChange={(amount) => setForm({ ...form, amount })} /></Field>,
+          content: <>
+            <Field label="Monto (MXN)" hint="También suma en el balance general."><MoneyInput label="Monto (MXN)" value={form.amount} onChange={(amount) => setForm({ ...form, amount })} /></Field>
+            <Field label="Día" hint="Si lo dejas vacío, se guarda con la fecha de hoy."><Input type="date" className={FIELD_CLASS} value={form.date} onChange={(event) => setForm({ ...form, date: event.target.value })} /></Field>
+          </>,
         },
       ]}
     />

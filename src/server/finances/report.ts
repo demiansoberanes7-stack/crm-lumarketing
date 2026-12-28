@@ -21,12 +21,14 @@ export function reportPeriod(search: URLSearchParams, timezone = BUSINESS_TIMEZO
 }
 export async function financialReport(organizationId: string, period: { from: Date; to: Date }) {
   return getDb().transaction(async (db) => {
-    const payments = await db.select({ ...getTableColumns(schema.payment), contactName: partyName() }).from(schema.payment)
+    const payments = await db.select({ ...getTableColumns(schema.payment), contactName: partyName(), projectName: schema.project.name }).from(schema.payment)
       .leftJoin(schema.contact, and(eq(schema.contact.id, schema.payment.contactId), eq(schema.contact.organizationId, organizationId)))
       .leftJoin(schema.supplier, and(eq(schema.supplier.id, schema.payment.supplierId), eq(schema.supplier.organizationId, organizationId)))
+      .leftJoin(schema.project, and(eq(schema.project.id, schema.payment.projectId), eq(schema.project.organizationId, organizationId)))
       .where(scoped(schema.payment.organizationId, organizationId, gte(schema.payment.fecha, period.from), lte(schema.payment.fecha, period.to))).orderBy(desc(schema.payment.fecha));
-    const expenses = await db.select({ ...getTableColumns(schema.expense), expedienteTitle: schema.expediente.title }).from(schema.expense)
+    const expenses = await db.select({ ...getTableColumns(schema.expense), expedienteTitle: schema.expediente.title, projectName: schema.project.name }).from(schema.expense)
       .leftJoin(schema.expediente, and(eq(schema.expediente.id, schema.expense.expedienteId), eq(schema.expediente.organizationId, organizationId)))
+      .leftJoin(schema.project, and(eq(schema.project.id, schema.expense.projectId), eq(schema.project.organizationId, organizationId)))
       .where(scoped(schema.expense.organizationId, organizationId, gte(schema.expense.fecha, period.from), lte(schema.expense.fecha, period.to))).orderBy(desc(schema.expense.fecha));
     const charges = await db.select({ ...getTableColumns(schema.charge), contactName: partyName() }).from(schema.charge)
       .leftJoin(schema.contact, and(eq(schema.contact.id, schema.charge.contactId), eq(schema.contact.organizationId, organizationId)))

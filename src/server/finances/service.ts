@@ -160,6 +160,8 @@ export async function createPayment(
     notas?: string;
     fecha?: Date;
     requestId?: string;
+    /** Ya validado por quien llama. */
+    projectId?: string;
   },
   createdBy?: string
 ): Promise<string> {
@@ -175,6 +177,7 @@ export async function createPayment(
     chargeId: input.chargeId ?? null,
     contactId: input.contactId ?? null,
     supplierId: input.supplierId ?? null,
+    projectId: input.projectId ?? null,
     fecha: input.fecha ?? new Date(),
     monto: input.monto,
     metodo: input.metodo,
