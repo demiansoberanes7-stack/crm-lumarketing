@@ -138,6 +138,24 @@ try {
   check("pero no tus notas", !(await claraPage.content()).includes("NOTA PRIVADA"));
   if (SHOTS) await claraPage.screenshot({ path: `${SHOTS}/s-mi-plan.png` });
 
+  // ── Mensajes automáticos listos antes de suspender ──
+  const [{ id: person }] = await sql`select id from contact where organization_id = ${target.id} order by created_at limit 1`;
+  const chat = `cv_${run}`;
+  await sql`insert into conversation (id, organization_id, contact_id) values (${chat}, ${target.id}, ${person})`;
+  await must(clara("/api/automation-flows", "PUT", { id: `flujo-${run}`, name: "Nota al saludar", enabled: true,
+    nodes: [
+      { id: "t", type: "trigger", subtype: "message_keyword", label: "Saludo", x: 0, y: 0, config: { keywords: ["hola"] } },
+      { id: "a", type: "action", subtype: "add_note", label: "Nota", x: 200, y: 0, config: { text: "Nota del flujo" } },
+    ], edges: [{ id: "e", from: "t", to: "a" }] }));
+  // Un seguimiento que ya toca; se espera a que la cola lo resuelva.
+  const followUp = async (id) => {
+    await sql`insert into automation_execution (id, organization_id, conversation_id, rule_id, triggered_by, scheduled_at) values (${id}, ${target.id}, ${chat}, 'followup-3d', 'manual', now() at time zone 'utc' - interval '1 minute')`;
+    let row;
+    for (let i = 0; i < 30; i++) { [row] = await sql`select status, error from automation_execution where id = ${id}`; if (row.error) break; await wait(1000); }
+    return row;
+  };
+  const greet = () => boss("/api/automation-flows/run", "POST", { conversationId: chat, contactId: person, message: "hola" });
+
   // ── Cada pestaña con lo suyo ──
   await page.reload();
   await page.locator("[data-saas-businesses]").waitFor();
@@ -176,12 +194,21 @@ try {
   check("ve una pantalla que lo explica", claraPage.url().endsWith("/suspendido"));
   if (SHOTS) await claraPage.screenshot({ path: `${SHOTS}/s-suspendido.png` });
   check("quien opera la instancia sí puede entrar a revisarlo", (await boss("/api/settings/organizations", "POST", { organizationId: target.id })).status === 200 && (await boss("/api/contacts")).status === 200);
+  const quiet = await greet();
+  check("suspendido: sus flujos automáticos no corren", quiet.status === 200 && quiet.json.executed === 0, quiet);
+  const stopped = await followUp(`ae_${run}_1`);
+  check("ni salen sus seguimientos, y queda dicho por qué", stopped.status === "cancelled" && stopped.error === "El negocio está suspendido", stopped);
   await must(boss("/api/settings/organizations", "POST", { organizationId: null }));
   check("tu negocio sigue trabajando", (await boss("/api/contacts")).status === 200);
   check("no se borró nada", (await sql`select count(*)::int as n from contact where organization_id = ${target.id}`)[0].n === 3);
 
   await must(boss(`${B}/status`, "POST", { suspended: false }));
   check("reactivar abre de inmediato y conserva su fecha", (await clara("/api/contacts")).status === 200 && (await state()).subscription.paidUntil === paid.subscription.paidUntil);
+  const again = await clara("/api/automation-flows/run", "POST", { conversationId: chat, contactId: person, message: "hola" });
+  check("reactivado, sus flujos vuelven a correr", again.status === 200 && again.json.executed === 1, again);
+  // Sin WhatsApp conectado el envío falla, pero la cola ya lo intenta.
+  const resumed = await followUp(`ae_${run}_2`);
+  check("y sus seguimientos se vuelven a intentar", Boolean(resumed.error) && resumed.status !== "cancelled", resumed);
   await claraPage.goto("/suspendido");
   await claraPage.waitForURL(/\/inicio/);
   await must(boss(`${B}/status`, "POST", { suspended: true }));

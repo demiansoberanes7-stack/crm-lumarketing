@@ -11,6 +11,7 @@ import {
   type AutomationTrigger,
 } from "@/server/automation-rules";
 import { enqueueFollowUp } from "@/server/automation-queue";
+import { isSuspended } from "@/server/saas/access";
 
 /**
  * Los triggers automáticos de las reglas de automatización.
@@ -30,8 +31,9 @@ type ArmedRule = AutomationRuleConfig & { triggers: AutomationTrigger[] };
 const triggerWanted = (rule: ArmedRule, trigger: AutomationTrigger) =>
   rule.triggers.includes(trigger);
 
-/** Reglas guardadas, activas y con un trigger reconocible. */
+/** Reglas guardadas, activas y con un trigger reconocible. Un negocio suspendido no encola nada. */
 async function loadArmedRules(organizationId: string): Promise<ArmedRule[]> {
+  if (await isSuspended(organizationId)) return [];
   const integration = await getIntegration(organizationId, "automation_rules");
   return listAutomationRules(integration?.credentials?.rules)
     .filter((rule) => rule.enabled === true)
@@ -229,6 +231,7 @@ export async function scanInactivity(): Promise<void> {
       .where(eq(schema.integration.provider, "automation_rules"));
 
     for (const integration of integrations) {
+      if (await isSuspended(integration.organizationId)) continue;
       // 0044: las reglas se guardan cifradas (triple AES-256-GCM); el jsonb
       // legado queda como fallback para filas escritas antes del cifrado.
       // Una fila no descifrable (llave rotada) se salta: no debe abortar el
