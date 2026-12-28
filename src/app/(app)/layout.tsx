@@ -19,9 +19,9 @@ import { resolveBuildCommit } from "@/lib/version";
 export function generateMetadata(): Metadata {
   if (!pushEnabled()) return {};
   return {
-    applicationName: "Arveo CRM",
+    applicationName: "ARVEO CRM",
     manifest: "/arveo.webmanifest",
-    appleWebApp: { capable: true, title: "Arveo", statusBarStyle: "default" },
+    appleWebApp: { capable: true, title: "ARVEO CRM", statusBarStyle: "default" },
     icons: { apple: { url: "/api/branding/app-icon?size=180", sizes: "180x180" } },
   };
 }

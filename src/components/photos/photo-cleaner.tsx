@@ -19,7 +19,7 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  * Las fotos viven solo en la memoria de esta pantalla: se mandan de una en una,
  * vuelven editadas y se descargan. Al vencer el tiempo o salir, desaparecen.
  */
-export function PhotoCleaner({ minutes }: { minutes: number }) {
+export function PhotoCleaner({ minutes, ready }: { minutes: number; ready: boolean }) {
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [fixes, setFixes] = useState<PhotoFix[]>(["objetos", "luz"]);
   const [title, setTitle] = useState("");
@@ -146,7 +146,13 @@ export function PhotoCleaner({ minutes }: { minutes: number }) {
       <PageHeader module="Inventario" title="Limpiar fotos con IA" description="Quita el desorden y mejora la luz. Las fotos no se guardan en el CRM." />
       <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6"><div className="mx-auto max-w-3xl space-y-5">
         <Link href="/catalog" className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">Volver a Inventario</Link>
-        {!busy && (
+        {!ready && (
+          <section role="note" className="space-y-1 rounded-lg border bg-card p-4 text-sm">
+            <h2 className="font-semibold">Falta conectar la IA de fotos</h2>
+            <p className="text-text-2">Quien administra la instancia crea una clave en openrouter.ai, le pone saldo y la guarda en Hostinger con el nombre <code>PHOTO_AI_API_KEY</code>. Después se reinicia la aplicación.</p>
+          </section>
+        )}
+        {ready && !busy && (
           <label className="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border-strong bg-card p-4 text-center text-sm font-semibold hover:border-foreground focus-within:ring-2 focus-within:ring-ring">
             <ImagePlus className="h-6 w-6" aria-hidden />{photos.length ? "Agregar más fotos" : "Elegir fotos"}
             <span className="font-normal text-text-2">Hasta {MAX_PHOTOS}, de 15 MB cada una</span>

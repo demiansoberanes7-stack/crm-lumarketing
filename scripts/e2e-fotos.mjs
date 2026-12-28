@@ -102,6 +102,7 @@ try {
   check("conserva el tamaño original", meta.width === 1600 && meta.height === 1200, meta);
   check("pide a la IA que no guarde ni aprenda", asked[0].provider?.zdr === true && asked[0].provider?.data_collection === "deny", asked[0].provider);
   check("no manda la ubicación del teléfono", !Buffer.from(asked[0].input_references[0].image_url.url.split(",")[1], "base64").includes("SECRETO-GPS") && !single.includes("SECRETO-GPS"));
+  check("pide buena resolución y respeta la forma", asked[0].model === "krea/k3-edit" && asked[0].resolution === "2K" && !("aspect_ratio" in asked[0]), [asked[0].model, asked[0].resolution]);
   check("prohíbe esconder daños", asked[0].prompt.includes("Never hide or repair damage"));
   await page.getByText("¡Tus fotografías están listas!").waitFor();
   download = page.waitForEvent("download");

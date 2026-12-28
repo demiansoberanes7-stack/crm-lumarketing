@@ -156,7 +156,7 @@ try {
 
   // ---- En el navegador: instalar, avisar y abrir.
   const manifest = await owner.must("/arveo.webmanifest");
-  check("se puede instalar", manifest.name === "Arveo CRM" && manifest.display === "standalone");
+  check("se puede instalar", manifest.name === "ARVEO CRM" && manifest.display === "standalone");
   for (const icon of manifest.icons) {
     const res = await owner.context.request.get(BASE + icon.src);
     const bytes = await res.body();
