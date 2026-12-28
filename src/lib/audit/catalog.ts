@@ -12,7 +12,7 @@ const MODULE_OF: Record<string, string> = {
   contratos: "Contratos", rentas: "Crédito y rentas", charges: "Finanzas", expenses: "Finanzas", finances: "Finanzas", debts: "Finanzas",
   suppliers: "Proveedores", branches: "Sucursales", "modulo-insumos": "Insumos", pipeline: "Pipeline", pipelines: "Pipeline",
   segments: "Segmentos", broadcasts: "Difusiones", "email-campaigns": "Correo", email: "Correo", commercial: "Comercial",
-  "service-orders": "Órdenes", hojas: "Hojas", volantes: "Volantes", kb: "Agente IA", agent: "Agente IA", lab: "Agente IA",
+  "service-orders": "Órdenes", hojas: "Hojas", volantes: "Volantes", publicaciones: "ADS", kb: "Agente IA", agent: "Agente IA", lab: "Agente IA",
   copilot: "Copiloto", inicio: "Copiloto", automations: "Automatizaciones", "automation-flows": "Automatizaciones",
   account: "Accesos", admin: "Sistema", integrations: "Ajustes", settings: "Ajustes", analytics: "Ajustes", prospects: "Contactos", media: "Bandeja",
 };

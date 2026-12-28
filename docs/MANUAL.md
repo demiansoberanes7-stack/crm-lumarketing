@@ -81,6 +81,7 @@ prospecto o cliente: esa es una regla aparte.
 | --- | --- | --- |
 | Tareas | `/tareas` | Pendientes sueltos o de un proyecto, agrupados en Atrasadas, Hoy, Después y Terminadas |
 | Proyectos | `/projects` | Procesos por pasos, con plantillas por negocio. Con `proyectos`: subtareas, horas, presupuesto, ingresos y egresos por concepto (insumos, viáticos, membresías u otro que se escriba; los mismos del balance general), ganancia, entrega al cliente y encuesta |
+| ADS | `/publicaciones` | Publicar y programar en la página de Facebook y en Instagram, desde una propiedad o con texto libre. Se enciende con `ads` en `FUNCIONES_NUEVAS` |
 | Recordatorios | `/recordatorios` | Avisos de una vez o que se repiten por horas, días, semanas o meses, en la campana y el celular. Suenan como alarma: «En 10 minutos», «Hecho» o «Detener alarma» |
 | Hojas de cálculo | `/hojas` | Hojas con fórmulas, plantillas, importación de Excel y CSV y exportación. Hasta 2,000 filas y 78 columnas |
 | Expedientes | `/expedientes` | Documentos de cada operación por carpetas. El balance y la utilidad solo los ve administración |
@@ -309,7 +310,7 @@ responden 404 si están apagados. Hay que reiniciar para que un cambio surta efe
 | `NOTIFICATIONS` | Centro de notificaciones. Viene encendido; `off` lo apaga |
 | `DEVICE_CACHE` | Copia en el navegador para seguir viendo el CRM durante una caída. Guía: [copia-en-el-dispositivo.md](copia-en-el-dispositivo.md) |
 | `LEGAL_PAGES` | Publica los documentos legales, si ya no tienen nada entre corchetes |
-| `FUNCIONES_NUEVAS` | `todas`, o una lista: `auditoria` (actividad y sesiones), `proyectos` (subtareas, horas, presupuesto, entregas y encuesta), `copiloto` (cifras exactas), `salud` (calificación de clientes), `push` (avisos en el celular), `reportes` (reporte por correo y Excel), `fotos` (limpiar fotos en el propio aparato), `saas` (planes, límites, pagos y suspensión de los negocios de la instancia) |
+| `FUNCIONES_NUEVAS` | `todas`, o una lista: `auditoria` (actividad y sesiones), `proyectos` (subtareas, horas, presupuesto, entregas y encuesta), `copiloto` (cifras exactas), `salud` (calificación de clientes), `push` (avisos en el celular), `reportes` (reporte por correo y Excel), `fotos` (limpiar fotos en el propio aparato), `saas` (planes, límites, pagos y suspensión de los negocios de la instancia), `ads` (publicar y programar en Facebook e Instagram) |
 | `KEEP_AWAKE` | El servidor se visita a sí mismo para no dormirse |
 
 ## 9. Desarrollo y pruebas

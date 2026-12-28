@@ -34,6 +34,7 @@ export const GET = withAuth(async (session, req: Request) => {
   const to = url.searchParams.get("to");
   const mine = url.searchParams.get("mine");
   const upcoming = url.searchParams.get("upcoming") === "1";
+  const archived = url.searchParams.get("archived") === "1";
   const activityType = url.searchParams.get("activityType");
 
   // La zona con la que se dibuja y se traduce la ventana es la de QUIEN mira
@@ -55,6 +56,8 @@ export const GET = withAuth(async (session, req: Request) => {
     toUtc: upcoming ? undefined : toUtc ?? undefined,
     scheduledAfterUtc: upcoming ? now : undefined,
     upcomingOnly: upcoming,
+    // Las que ya tienen resultado salen del calendario.
+    archived,
     ascending: upcoming,
     limit: upcoming ? 12 : undefined,
     userId: !canManageTeam(session.role) || mine === "1" ? session.userId : undefined,

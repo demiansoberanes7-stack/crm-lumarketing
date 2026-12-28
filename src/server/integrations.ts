@@ -9,6 +9,8 @@ export type IntegrationProvider =
   | "ga4"
   /** Formularios de Meta: página, dataset y desde cuándo importar (usa el token de meta_ads). */
   | "meta_leads"
+  /** Publicaciones: página de Facebook e Instagram (usa el token de meta_ads). */
+  | "meta_social"
   /** Reglas del motor de automatizaciones (reglas editables desde la UI). */
   | "automation_rules"
   /** Flujos visuales tipo n8n, evaluados sobre mensajes entrantes. */

@@ -3,6 +3,7 @@
  * calendario pequeño y la ficha separada en «Datos básicos» y «Seguimiento».
  * Requiere una base de pruebas VACÍA, ALLOW_SIGNUP=true y AGENDA=on.
  */
+import { sinAccesosRapidos } from "./lib/accesos-rapidos.mjs";
 import { chromium } from "playwright";
 import postgres from "postgres";
 
@@ -20,6 +21,7 @@ const query = async (text, values = []) => [...(await sql.unsafe(text, values))]
 
 const run = Date.now().toString(36);
 const context = await browser.newContext({ serviceWorkers: "block", baseURL: BASE, locale: "es-MX", timezoneId: "America/Tijuana", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+await sinAccesosRapidos(context);
 const call = async (path, method = "GET", body) => {
   const res = await context.request.fetch(path, { method, data: body, headers: { origin: BASE } });
   const data = await res.json().catch(() => null);

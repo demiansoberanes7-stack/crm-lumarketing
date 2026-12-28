@@ -182,7 +182,7 @@ ok("si falla, el texto escrito no se pierde", (await dialog.getByLabel("Lugar o 
 await dialog.getByRole("button", { name: "Guardar" }).click();
 await dialog.getByText("Oficina centro").waitFor();
 ok("el lápiz guarda el lugar", await dialog.getByRole("button", { name: "Editar lugar o modalidad" }).isVisible());
-ok("las acciones se conservan", await dialog.getByRole("button", { name: "Eliminar cita" }).isVisible() && await dialog.getByRole("button", { name: "No asistió" }).isVisible());
+ok("las acciones se conservan", await dialog.getByRole("button", { name: "Eliminar cita" }).isVisible() && await dialog.getByRole("button", { name: "No se realizó" }).isVisible());
 
 console.log("== Asistente ==");
 await visit("/inicio");
@@ -478,11 +478,11 @@ const PLAIN = {
   "/suppliers": ["[data-category-filter]", 'label:has-text("Mostrar archivados")', ':text("resultado")'],
   "/prospectos": ['[title="Importar"]', '[title="Exportar"]', ':text("resultado")'],
 };
-const LONE = new Set(["/hojas", "/tareas", "/recordatorios", "/ofertas", "/expedientes", "/modulo-insumos", "/volantes", "/branches"]);
+const LONE = new Set(["/hojas", "/tareas", "/recordatorios", "/ofertas", "/expedientes", "/modulo-insumos", "/volantes", "/branches", "/publicaciones"]);
 for (const [path, search] of [
   ["/catalog", true], ["/contacts", true], ["/prospectos", true], ["/projects", true], ["/tareas", true], ["/quotes", true], ["/ofertas", true],
   ["/suppliers", true], ["/expedientes", true], ["/bookings", true], ["/pipeline", true], ["/inbox", true], ["/modulo-insumos", true],
-  ["/volantes", false], ["/hojas", false], ["/recordatorios", false], ["/dashboard", false], ["/balance", true], ["/branches", false], ["/broadcasts", true],
+  ["/volantes", false], ["/hojas", false], ["/recordatorios", false], ["/publicaciones", false], ["/dashboard", false], ["/balance", true], ["/branches", false], ["/broadcasts", true],
 ]) {
   await visit(path);
   let cut = await cutPlaceholders("main");
@@ -558,7 +558,7 @@ await desktop.close();
 
 console.log("== Ninguna pantalla se mueve de lado ==");
 const routes = [
-  "/dashboard", "/inbox", "/pipeline", "/contacts", "/prospectos", "/quotes", "/catalog", "/volantes", "/hojas", "/balance", "/tareas", "/recordatorios", "/projects",
+  "/dashboard", "/inbox", "/pipeline", "/contacts", "/prospectos", "/quotes", "/catalog", "/volantes", "/hojas", "/balance", "/tareas", "/recordatorios", "/publicaciones", "/projects",
   "/expedientes", "/contratos", "/suppliers", "/bookings", "/lab", "/inteligencia", "/inicio", "/segmentos", "/branches",
   "/broadcasts", "/modulo-insumos", "/commercial", "/cuenta", "/settings/business", "/settings/agent", "/settings/roles",
   "/settings/monitoreo-web", "/settings/performance", "/settings/ficha", "/settings/pipelines",

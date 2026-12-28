@@ -90,7 +90,7 @@ export async function exactAnswers(organizationId: string, advisorId: string | n
     `Hoy es ${today}. Las semanas empiezan en lunes.`,
     `"de" es uno de: ${Object.entries(COPILOT_ENTITIES).map(([key, item]) => `${key} (${item.label}, por ${item.date})`).join("; ")}.`,
     'Campos opcionales: "desde" y "hasta" (AAAA-MM-DD, incluidos), "estado", "persona" (del equipo), "cliente", "agrupar" (estado, persona o mes), "detalle" (true para listar).',
-    "Estados de cotizaciones: draft, sent, accepted, rejected. De citas: agendada, realizada, cancelada. De tareas: no_empezado, pendiente, terminado.",
+    "Estados de cotizaciones: draft, sent, accepted, rejected. De citas: agendada, realizada, concluida (se cerró sin hacerse porque ya no hacía falta), no_show (no se realizó), cancelada. De tareas: no_empezado, pendiente, terminado.",
     "Para comparar dos periodos, pide dos consultas. Si no hace falta ninguna, devuelve la lista vacía. Máximo 4.",
     'Devuelve solo JSON: {"consultas":[{"de":"pagos","desde":"2026-01-01","hasta":"2026-01-31"}]}',
   ].join("\n");
