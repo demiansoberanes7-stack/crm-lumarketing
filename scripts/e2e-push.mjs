@@ -193,7 +193,21 @@ try {
   await iphone.getByRole("tab", { name: "Mis dispositivos" }).or(iphone.getByRole("button", { name: "Mis dispositivos" })).first().click();
   await iphone.getByText("Agregar a inicio").waitFor();
   check("en iPhone sin instalar explica cómo", true);
+  check("abre los pasos de su aparato y no los demás", await iphone.locator('[data-push-guide="iphone"][open]').count() === 1 && await iphone.locator("[data-push-guide][open]").count() === 1);
   if (SHOTS) await iphone.screenshot({ path: `${SHOTS}/push-iphone.png` });
+
+  // La misma guía donde el dueño administra los avisos.
+  const bossPhone = await browser.newContext({ ...devices["iPhone 13"], baseURL: BASE, locale: "es-MX", storageState: await owner.context.storageState() });
+  await bossPhone.addInitScript(() => { delete window.PushManager; });
+  const admin2 = await bossPhone.newPage();
+  await admin2.goto("/settings/notifications");
+  await admin2.getByRole("tab", { name: "Dispositivos" }).or(admin2.getByRole("button", { name: "Dispositivos" })).first().click();
+  await admin2.getByText("Agregar a inicio").waitFor();
+  await admin2.getByRole("heading", { name: /Dispositivos del equipo/ }).waitFor();
+  check("Ajustes → Dispositivos explica cómo activarlos y cabe", await admin2.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  if (SHOTS) await admin2.screenshot({ path: `${SHOTS}/push-ajustes.png`, fullPage: true });
+  await admin2.locator('[data-push-guide="android"] summary').click();
+  check("se pueden ver los pasos de Android", await admin2.getByText("Abre el CRM en Chrome y entra").isVisible());
   await iphone.getByRole("tab", { name: "Mis preferencias" }).or(iphone.getByRole("button", { name: "Mis preferencias" })).first().click();
   await iphone.getByText("Elegir uno por uno").first().click();
   if (SHOTS) await iphone.screenshot({ path: `${SHOTS}/push-preferencias.png`, fullPage: true });
