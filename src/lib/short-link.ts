@@ -4,7 +4,7 @@ export const RESERVED_SLUGS = new Set([
   "dashboard", "email", "expedientes", "fotos", "hojas", "ia-automatizacion", "inbox", "inicio", "inteligencia", "lab", "modulo-insumos", "notificaciones",
   "ofertas", "pipeline", "projects", "prospectos", "quotes", "recordatorios", "segmentos", "settings", "suppliers", "tareas", "volantes",
   "crear-negocio", "login", "recuperar", "register", "suspendido",
-  "api", "c", "embed", "entrega", "inventario", "l", "legal", "mcp", "oauth", "brand", "manuales", "modelos", "plugin", "widget", "advisor-web-template",
+  "api", "avance", "c", "embed", "entrega", "inventario", "l", "legal", "mcp", "oauth", "brand", "manuales", "modelos", "plugin", "widget", "advisor-web-template",
   "admin", "calendario", "clientes", "www",
 ]);
 export const SHORT_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;

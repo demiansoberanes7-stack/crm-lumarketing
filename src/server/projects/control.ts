@@ -10,6 +10,7 @@ import { canManageTeam } from "@/lib/auth/team-roles";
 import { closesCycle, MAX_ENTRY_MINUTES, projectFinance, type ControlAction, type DeliveryStatus } from "@/lib/project-control";
 import { createExpense } from "@/server/finances/service";
 import { ProjectError } from "./errors";
+import { removeClientNote, setShare, setShareTasks, shareOf } from "./progress";
 
 const { projectSubtask, projectTaskDependency, projectTimeEntry, projectBudget, projectDelivery, projectSurvey, projectTask, project, expense } = schema;
 
@@ -37,7 +38,7 @@ export async function getControl(session: SessionContext, projectId: string) {
   const manager = canManageTeam(session.role);
   const ofProject = scoped(projectTask.organizationId, org, eq(projectTask.projectId, projectId));
   const taskIds = db.select({ id: projectTask.id }).from(projectTask).where(ofProject);
-  const [subtasks, dependencies, entries, running, deliveries, [survey]] = await Promise.all([
+  const [subtasks, dependencies, entries, running, deliveries, [survey], share] = await Promise.all([
     db.select({ id: projectSubtask.id, taskId: projectSubtask.taskId, title: projectSubtask.title, done: projectSubtask.done }).from(projectSubtask)
       .where(scoped(projectSubtask.organizationId, org, inArray(projectSubtask.taskId, taskIds))).orderBy(asc(projectSubtask.createdAt), asc(projectSubtask.id)),
     db.select({ taskId: projectTaskDependency.taskId, dependsOnId: projectTaskDependency.dependsOnId }).from(projectTaskDependency)
@@ -52,10 +53,11 @@ export async function getControl(session: SessionContext, projectId: string) {
       .where(scoped(projectTimeEntry.organizationId, org, and(eq(projectTimeEntry.userId, session.userId), isNull(projectTimeEntry.endedAt)))).limit(1),
     db.select().from(projectDelivery).where(scoped(projectDelivery.organizationId, org, eq(projectDelivery.projectId, projectId))).orderBy(desc(projectDelivery.createdAt)),
     db.select().from(projectSurvey).where(scoped(projectSurvey.organizationId, org, eq(projectSurvey.projectId, projectId))).limit(1),
+    shareOf(org, projectId),
   ]);
   const base = getEnv().APP_BASE_URL;
   return {
-    manager, userId: session.userId, subtasks, dependencies, entries, running: running[0] ?? null,
+    manager, userId: session.userId, share, subtasks, dependencies, entries, running: running[0] ?? null,
     deliveries: deliveries.map((row) => ({
       id: row.id, title: row.title, note: row.note, link: row.link, status: row.status as DeliveryStatus, createdAt: row.createdAt,
       respondedAt: row.respondedAt, responderName: row.responderName, comment: row.responseComment, byClient: row.responseSource === "cliente",
@@ -163,6 +165,16 @@ export async function runControl(session: SessionContext, projectId: string, inp
       return;
     case "delivery.add":
       await db.insert(projectDelivery).values({ id: newId("projectDelivery"), organizationId: org, projectId, title: input.title, note: input.note || null, link: input.link || null, createdBy: session.userId, createdAt: now });
+      return;
+    case "share.set":
+      await setShare(org, projectId, session.userId, input.active);
+      return;
+    case "share.tasks":
+      await setShareTasks(org, projectId, input.show);
+      return;
+    case "note.remove":
+      if (!manager) throw new ProjectError(403, "Solo administración puede borrar una nota del cliente.");
+      await removeClientNote(org, projectId, input.id);
       return;
     case "delivery.respond":
       await respondDelivery(org, input.id, { status: input.status, name: null, comment: input.comment, source: "equipo", projectId });

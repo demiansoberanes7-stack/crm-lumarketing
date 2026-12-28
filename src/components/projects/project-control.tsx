@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { DELIVERY_STATUS, hoursLabel, SURVEY_QUESTIONS, tasksProgress, type ControlAction, type DeliveryStatus } from "@/lib/project-control";
 import { cn } from "@/lib/utils";
 import { ProjectRegister } from "./project-register";
+import { ProjectShare, type ProjectShareData } from "./project-share";
 
 type Entry = { id: string; taskId: string | null; userId: string; name: string | null; minutes: number; startedAt: string; note: string | null };
 type Finance = {
@@ -23,7 +24,7 @@ type Finance = {
   expenses: { id: string; description: string; kind: string; amountCents: number; at: string }[];
 };
 type Control = {
-  manager: boolean; userId: string;
+  manager: boolean; userId: string; share: ProjectShareData;
   subtasks: { id: string; taskId: string; title: string; done: boolean }[];
   dependencies: { taskId: string; dependsOnId: string }[];
   entries: Entry[];
@@ -217,10 +218,11 @@ function DeliveryCard({ control, busy, run }: CardProps) {
   return (
     <Card data-project-deliveries>
       <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
-        <div><CardTitle className="text-sm">Entregas al cliente</CardTitle><p className="mt-1 text-xs text-text-2">Mándale el enlace: ahí acepta o pide cambios, sin cuenta.</p></div>
+        <div><CardTitle className="text-sm">Entregas al cliente</CardTitle><p className="mt-1 text-xs text-text-2">El cliente abre las ligas sin cuenta. Tú decides cuándo mandarlas.</p></div>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
-        {control.deliveries.length === 0 && <p className="text-text-2">Sin entregas todavía.</p>}
+        <ProjectShare share={control.share} manager={control.manager} busy={busy} run={run} />
+        <div className="border-t pt-3"><h3 className="font-semibold">Entregas</h3><p className="text-xs text-text-2">{control.deliveries.length ? "En su enlace, el cliente acepta o pide cambios." : "Sin entregas todavía."}</p></div>
         <ul className="space-y-2">
           {control.deliveries.map((item) => (
             <li key={item.id} className="rounded-lg border p-3">

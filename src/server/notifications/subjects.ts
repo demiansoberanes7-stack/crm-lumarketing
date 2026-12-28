@@ -253,6 +253,7 @@ const TITLES: Record<EventType, string> = {
   "task.completed": "Tarea terminada",
   "project.due_soon": "Entrega próxima",
   "survey.answered": "Encuesta contestada",
+  "project.client_note": "Nota del cliente",
   "team.login": "Entró al CRM",
   "backup.failed": "Falló un respaldo",
   "contact.assigned": "Te asignaron a",

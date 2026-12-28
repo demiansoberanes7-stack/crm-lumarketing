@@ -37,6 +37,7 @@ export const DEFAULT_RULES: DefaultRule[] = [
   { type: "task.completed", name: "Tarea terminada", recipients: ADMINS, cooldownMinutes: 60, active: false },
   { type: "project.due_soon", name: "Entrega de proyecto próxima", recipients: RESPONSIBLE, cooldownMinutes: 1440 },
   { type: "survey.answered", name: "Encuesta de entrega contestada", recipients: BOTH, cooldownMinutes: 0 },
+  { type: "project.client_note", name: "Nota de un cliente en su proyecto", recipients: BOTH, cooldownMinutes: 0, maxPerDay: 40 },
   { type: "team.login", name: "Alguien entró al CRM", recipients: ADMINS, cooldownMinutes: 0, active: false },
   { type: "backup.failed", name: "Falló un respaldo", recipients: ADMINS, cooldownMinutes: 720 },
   { type: "contact.assigned", name: "Te asignaron un contacto", recipients: RESPONSIBLE, cooldownMinutes: 0 },

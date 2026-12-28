@@ -77,6 +77,7 @@ export const EVENTS = {
   "task.completed": { label: "Tarea terminada", module: "tareas", category: "negocio", scope: "empresa", priority: "informativa", fields: {}, threshold: { label: "Minutos después", defaultMinutes: 0 } },
   "project.due_soon": { label: "Entrega de un proyecto próxima", module: "proyectos", category: "negocio", scope: "empresa", priority: "media", fields: {}, threshold: { label: "Minutos antes de la entrega", defaultMinutes: 4320 } },
   "survey.answered": { label: "Un cliente contestó la encuesta de entrega", module: "proyectos", category: "negocio", scope: "empresa", priority: "media", fields: { overall: { label: "Calificación", type: "number" } }, threshold: { label: "Minutos después", defaultMinutes: 0 } },
+  "project.client_note": { label: "Un cliente dejó una nota en su proyecto", module: "proyectos", category: "negocio", scope: "empresa", priority: "media", fields: {}, threshold: { label: "Minutos después", defaultMinutes: 0 } },
   "team.login": { label: "Alguien entró al CRM", module: "equipo", category: "negocio", scope: "empresa", priority: "informativa", fields: {}, threshold: { label: "Minutos después", defaultMinutes: 0 } },
   "backup.failed": { label: "Falló un respaldo", module: "sistema", category: "aplicacion", scope: "plataforma", priority: "critica", fields: {}, threshold: { label: "Minutos después", defaultMinutes: 0 } },
   "property.submitted": { label: "Propiedad por aprobar", module: "inventario", category: "negocio", scope: "empresa", priority: "alta", fields: {} },
