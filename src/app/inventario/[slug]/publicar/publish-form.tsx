@@ -20,7 +20,11 @@ async function shrink(file: File): Promise<Blob | null> {
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
     canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-    canvas.getContext("2d")!.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const context = canvas.getContext("2d")!;
+    // Un JPG no tiene transparencia: sin este fondo, un logo queda sobre negro.
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
     return await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.82));
   } catch {
     return null;
@@ -135,6 +139,7 @@ export function PublishForm({ slug, businessName, homePath }: { slug: string; bu
           {field("city", "Ciudad", (props) => <input {...props} maxLength={80} autoComplete="address-level2" />)}
           {field("neighborhood", "Colonia", (props) => <input {...props} maxLength={120} placeholder="Opcional" />)}
           {field("street", "Calle y número", (props) => <input {...props} maxLength={160} autoComplete="street-address" placeholder="Opcional" />, true, "(no se publica)")}
+          {field("mapsUrl", "Enlace de Google Maps", (props) => <input {...props} type="url" inputMode="url" maxLength={1000} autoComplete="off" placeholder="Opcional. Pega el enlace de la ubicación" />, true, "(no se publica)")}
           {field("bedrooms", "Recámaras", (props) => <input {...props} inputMode="numeric" maxLength={3} placeholder="Opcional" />)}
           {field("bathrooms", "Baños", (props) => <input {...props} inputMode="decimal" maxLength={5} placeholder="Opcional" />)}
           {field("parking", "Autos", (props) => <input {...props} inputMode="numeric" maxLength={3} placeholder="Opcional" />)}

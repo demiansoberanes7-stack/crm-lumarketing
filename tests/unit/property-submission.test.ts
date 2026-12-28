@@ -34,6 +34,18 @@ describe("propiedad que manda el público", () => {
     expect(result.success && Object.keys(result.data)).not.toContain("estado");
   });
 
+  it("acepta el enlace de Google Maps, lo ubica y no lo publica", () => {
+    const pin = "https://www.google.com/maps/place/Casa/@32.5,-117.0,17z/data=!3d32.51!4d-117.02";
+    const { data } = parse({ mapsUrl: `Casa en Playas ${pin}` }) as { data: Parameters<typeof submissionCharacteristics>[0] };
+    const characteristics = submissionCharacteristics(data);
+    expect(characteristics).toMatchObject({ _enlaceGoogleMaps: pin, Latitud: "32.51", Longitud: "-117.02" });
+    const item = toLandingItem({ id: "p1", tipo: "inmueble", name: "Casa", price: 1, currency: "MXN", estado: "disponible", description: null, shortDescription: null, longDescription: null, caracteristicas: characteristics });
+    expect(JSON.stringify(item)).not.toMatch(/google|32\.5|117/);
+    expect(parse({ mapsUrl: "" }).success).toBe(true);
+    expect(bad({ mapsUrl: "https://mapas.example.test/x" })).toEqual(["mapsUrl"]);
+    expect(bad({ mapsUrl: "javascript:alert(1)" })).toEqual(["mapsUrl"]);
+  });
+
   it("ni el nombre, ni el teléfono, ni la calle llegan a la página pública", () => {
     const { data } = parse() as { data: Parameters<typeof submissionCharacteristics>[0] };
     const characteristics = submissionCharacteristics(data);

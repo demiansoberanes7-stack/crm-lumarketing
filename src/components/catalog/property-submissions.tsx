@@ -5,6 +5,7 @@ import { Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { confirmAction } from "@/components/ui/confirm";
 import { formatMoneyCents } from "@/lib/money";
+import { isGoogleMapsUrl } from "@/lib/google-maps-location";
 import type { SubmissionDto } from "@/lib/property-submission";
 
 type Data = { pending: SubmissionDto[]; approved: SubmissionDto[] };
@@ -93,6 +94,7 @@ export function PropertySubmissions({ onChanged, onOpen }: { onChanged: () => vo
                   <p className="font-semibold">{item.title}</p>
                   <p className="text-lg font-bold tabular-nums">{formatMoneyCents(item.priceCents, item.currency)}</p>
                   {item.location && <p className="text-[13px] text-text-2">{item.location}</p>}
+                  {item.mapsUrl && isGoogleMapsUrl(item.mapsUrl) && <a href={item.mapsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">Ver en Google Maps</a>}
                   {item.description && <p className="mt-1 line-clamp-4 whitespace-pre-line break-words text-sm">{item.description}</p>}
                   <div className="mt-2 border-t pt-2">{sender(item)}</div>
                   <div className="mt-3 flex flex-wrap gap-2">

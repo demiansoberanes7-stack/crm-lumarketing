@@ -85,7 +85,7 @@ export async function listSubmissions(organizationId: string): Promise<{ pending
   const gallery = ids.length ? await galleryByProducts(organizationId, ids) : {};
   const dto = (status: SubmissionDto["status"]) => (row: (typeof pending)[number]): SubmissionDto => ({
     id: row.id, status, productId: row.productId, title: row.title, priceCents: row.price, currency: row.currency,
-    location: [row.characteristics?.Calle, row.characteristics?.Ubicación].filter(Boolean).join(", "),
+    location: [row.characteristics?.Calle, row.characteristics?.Ubicación].filter(Boolean).join(", "), mapsUrl: row.characteristics?._enlaceGoogleMaps ?? null,
     photos: (gallery[row.productId!] ?? []).map((image) => image.url), description: row.description ?? "",
     sender: { name: row.name, phone: row.phone, email: row.email }, createdAt: row.createdAt.toISOString(),
   });
