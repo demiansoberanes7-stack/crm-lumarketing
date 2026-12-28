@@ -16,6 +16,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import type { OpsData } from "@/server/dashboard/ops";
+import { FOLLOW_UP_SAVED } from "@/lib/outcomes";
 import { cn } from "@/lib/utils";
 import { dashboardCurrencyValue, type DashboardCurrency } from "./currency-context";
 import { Metric, Panel } from "./overview-ui";
@@ -47,7 +48,8 @@ export type OverviewKpis = {
 const APPOINTMENT_STATUS_LABEL: Record<string, string> = {
   agendada: "Agendada",
   realizada: "Realizada",
-  no_show: "No asistió",
+  concluida: "Concluida",
+  no_show: "No se realizó",
   cancelada: "Cancelada",
 };
 
@@ -56,6 +58,7 @@ const APPOINTMENT_STATUS_LABEL: Record<string, string> = {
 const APPOINTMENT_STATUS_CLASS: Record<string, string> = {
   agendada: "bg-blue-700 text-white",
   realizada: "bg-green-700 text-white",
+  concluida: "bg-slate-700 text-white",
   no_show: "bg-red-700 text-white",
   cancelada: "bg-red-700 text-white",
 };
@@ -125,7 +128,9 @@ export function OpsOverview({
   useEffect(() => {
     const controller = new AbortController();
     void load(controller.signal);
-    return () => controller.abort();
+    const saved = () => void load(controller.signal);
+    window.addEventListener(FOLLOW_UP_SAVED, saved);
+    return () => { controller.abort(); window.removeEventListener(FOLLOW_UP_SAVED, saved); };
   }, [load]);
 
   const firstName = userName.trim().split(/\s+/)[0] ?? userName;
@@ -287,6 +292,10 @@ export function OpsOverview({
         </dl>
       </Panel>
 
+      <Panel title="Seguimiento de citas y tareas" subtitle="En qué terminó lo que tocaba en el período">
+        {loading ? <ListSkeleton /> : failed ? <InlineError onRetry={() => void load()} /> : ops ? <FollowUpTable data={ops.followUps} /> : null}
+      </Panel>
+
       {/* Actividad + programadas */}
       <div className="grid gap-4 xl:grid-cols-2">
         <Panel
@@ -386,6 +395,37 @@ export function OpsOverview({
         ) : null}
       </Panel>
     </section>
+  );
+}
+
+const FOLLOW_UP_ROWS: { key: keyof OpsData["followUps"]["citas"]; label: string }[] = [
+  { key: "hechas", label: "Se hicieron" },
+  { key: "reagendadas", label: "Se reagendaron" },
+  { key: "concluidas", label: "Se dieron por concluidas" },
+  { key: "noRealizadas", label: "No se realizaron" },
+  { key: "sinActualizar", label: "Sin actualizar" },
+];
+
+function FollowUpTable({ data }: { data: OpsData["followUps"] }) {
+  return (
+    <table data-follow-up-metrics className="w-full text-[14px]">
+      <thead>
+        <tr className="text-[12.5px] text-text-2">
+          <th scope="col" className="pb-2 text-left font-medium">Resultado</th>
+          <th scope="col" className="w-20 pb-2 text-right font-medium">Citas</th>
+          <th scope="col" className="w-20 pb-2 text-right font-medium">Tareas</th>
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-border border-t border-border">
+        {FOLLOW_UP_ROWS.map(({ key, label }) => (
+          <tr key={key} data-row={key}>
+            <th scope="row" className="py-2.5 text-left font-medium">{label}</th>
+            <td className="py-2.5 text-right font-bold tabular-nums">{data.citas[key]}</td>
+            <td className="py-2.5 text-right font-bold tabular-nums">{data.tareas[key]}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 

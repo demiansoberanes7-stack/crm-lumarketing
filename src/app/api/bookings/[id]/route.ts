@@ -26,7 +26,7 @@ const patchSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("cancel") }),
   z.object({
     action: z.literal("status"),
-    status: z.enum(["realizada", "no_show"]),
+    status: z.enum(["realizada", "concluida", "no_show", "agendada"]),
   }),
   z.object({ action: z.literal("retry_link") }),
   // Editar lo que la cita ES, sin mover su instante. Los campos que no llegan

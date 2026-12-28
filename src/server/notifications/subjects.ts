@@ -8,6 +8,8 @@ import { reminderMoment } from "@/lib/reminders";
 import type { EventType } from "@/lib/notifications/catalog";
 import { getBranding } from "@/server/branding";
 import { getBusinessSettings } from "@/server/business-settings";
+import { FOLLOW_UP_PARAM } from "@/lib/outcomes";
+import { needsFollowUp } from "@/server/outcomes/service";
 
 /** Registro al que se refiere un evento, con lo justo para decir de qué se trata. */
 export type Subject = {
@@ -112,6 +114,18 @@ export async function loadSubject(db: Executor, organizationId: string, type: st
         label: row.name ?? row.title ?? "Sin nombre",
         detail: new Intl.DateTimeFormat("es-MX", { timeZone: timezone, weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" }).format(row.at),
         href: "/bookings", contactId: row.contactId, owners: people(row.userId, row.assigned),
+      };
+    }
+    case "booking_follow_up":
+    case "task_follow_up": {
+      // Ya le pusieron resultado o la movieron: no hay nada que preguntar.
+      const kind = type === "booking_follow_up" ? "cita" : "tarea";
+      if (!(await needsFollowUp(organizationId, kind, id))) return null;
+      const subject = await loadSubject(db, organizationId, kind === "cita" ? "booking" : "task", id);
+      return subject && {
+        ...subject,
+        detail: [subject.detail && `${subject.detail}.`, "Entra para decir si se hizo, se reagenda, se da por concluida o no se realizó."].filter(Boolean).join(" "),
+        href: `${kind === "cita" ? "/bookings" : "/tareas"}?${FOLLOW_UP_PARAM}=${encodeURIComponent(id)}`,
       };
     }
     case "property": {
@@ -291,6 +305,8 @@ const TITLES: Record<EventType, string> = {
   "project.stage_changed": "Proyecto en otra etapa",
   "booking.created": "Cita nueva",
   "booking.updated": "Cita modificada",
+  "booking.unresolved": "¿Se hizo la cita?",
+  "task.unresolved": "¿Se hizo la tarea?",
   "automation.failed": "Falló una automatización",
   "ai.failed": "La IA no pudo responder",
   "connection.failed": "Falló la conexión",

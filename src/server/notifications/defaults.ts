@@ -66,6 +66,8 @@ export const DEFAULT_RULES: DefaultRule[] = [
   { type: "charge.overdue", name: "Cobro atrasado", recipients: ADMINS },
   { type: "task.assigned", name: "Te asignaron una tarea", recipients: RESPONSIBLE, cooldownMinutes: 0 },
   { type: "task.overdue", name: "Tarea vencida", recipients: RESPONSIBLE },
+  { type: "booking.unresolved", name: "¿Se hizo la cita?", recipients: RESPONSIBLE, cooldownMinutes: 0, maxPerDay: 40, channels: ["push"] },
+  { type: "task.unresolved", name: "¿Se hizo la tarea?", recipients: RESPONSIBLE, cooldownMinutes: 0, maxPerDay: 40, channels: ["push"] },
   // Uno por hora durante todo el día son 24: el tope normal los cortaría. Sin correo: esa lista es del negocio y esto es personal.
   { type: "reminder.due", name: "Recordatorio", recipients: RESPONSIBLE, cooldownMinutes: 0, maxPerDay: 200, channels: ["push"] },
   { type: "project.created", name: "Proyecto nuevo", recipients: RESPONSIBLE },

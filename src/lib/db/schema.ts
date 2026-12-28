@@ -1,4 +1,4 @@
-import type { FollowUp } from "@/lib/follow-ups";
+import type { FollowUp } from "@/lib/outcomes";
 import type { ContractData } from "@/lib/contract-client-data";
 import type { ReminderRepeat } from "@/lib/reminders";
 import type { FreeFlyer } from "@/lib/flyer/free";
@@ -1136,6 +1136,11 @@ export const booking = pgTable(
     googleEventId: varchar("google_event_id", { length: 255 }),
     isTest: boolean("is_test").notNull().default(false),
     notes: text("notes"),
+    /** Cuándo y quién dijo en qué terminó; el resultado es `status`. */
+    resolvedAt: timestamp("resolved_at"),
+    resolvedBy: varchar("resolved_by", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
+    rescheduledAt: timestamp("rescheduled_at"),
+    rescheduleCount: integer("reschedule_count").notNull().default(0),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
@@ -1784,6 +1789,12 @@ export const projectTask = pgTable(
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
     archivedAt: timestamp("archived_at"),
+    /** Se cerró sin terminarse; una tarea hecha es `estado = terminado`. */
+    outcome: varchar("outcome", { length: 20 }).$type<"concluida" | "no_realizada">(),
+    resolvedAt: timestamp("resolved_at"),
+    resolvedBy: varchar("resolved_by", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
+    rescheduledAt: timestamp("rescheduled_at"),
+    rescheduleCount: integer("reschedule_count").notNull().default(0),
   },
   (t) => [
     index("project_task_org_idx").on(t.organizationId),

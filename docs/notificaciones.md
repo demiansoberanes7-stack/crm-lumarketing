@@ -104,3 +104,29 @@ anterior no necesita tocar la base.
 - Plantillas de texto editables, y límites de reintento y conservación desde la pantalla.
 - Consumo de la IA, cambios de permisos y límites de un plan.
 - Prueba en un iPhone y un Android reales. Lo automático simula el servicio de Apple y Google.
+
+## Citas y tareas vencidas
+
+Diez minutos después de la hora fijada, una cita o una tarea que sigue abierta avisa a su responsable y, al entrar al CRM, sale una ventana que pregunta en qué terminó.
+
+| Qué | Cuándo cuenta | Aviso |
+|---|---|---|
+| Cita | 10 minutos después de su hora de inicio | Regla «¿Se hizo la cita?» |
+| Tarea con horario | 10 minutos después de su hora de fin | Regla «¿Se hizo la tarea?» |
+| Tarea con día y sin hora | Al terminar ese día, en la hora del negocio | Regla «Tarea vencida», a las 8 de la mañana siguiente |
+
+| Respuesta | Cita | Tarea |
+|---|---|---|
+| Sí se hizo | `realizada` | `terminado` y archivada |
+| Se reagenda | Sigue `agendada` con su nueva fecha | Sigue abierta con su nueva fecha |
+| Dar por concluida | `concluida` | Archivada con `outcome = concluida` |
+| No se realizó | `no_show` | Archivada con `outcome = no_realizada` |
+
+- La ventana pregunta a la persona responsable. Lo que no tiene a nadie del equipo a cargo le toca a administración.
+- «Dejar para después» la calla en esa pestaña. Vuelve al abrir el CRM de nuevo o al tocar el aviso.
+- Al estrenar la regla no se avisa de lo que ya estaba vencido; eso solo sale en la ventana.
+- Las citas con resultado salen del calendario y quedan en «Citas archivadas», abajo del mismo. Desde ahí se pueden volver a abrir.
+- El Dashboard las cuenta en «Seguimiento de citas y tareas». Lo reagendado cuenta en el período en que se movió.
+- Los recordatorios no entran aquí: tienen su propio «Hecho».
+
+Prueba: `pnpm test:e2e:seguimiento`.

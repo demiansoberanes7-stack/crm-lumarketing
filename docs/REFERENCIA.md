@@ -6,9 +6,9 @@
 | Qué | Cuántas |
 | --- | --- |
 | Pantallas | 100 |
-| Direcciones de API | 377 |
+| Direcciones de API | 379 |
 | Tablas declaradas en `schema.ts` | 187 |
-| Migraciones registradas | 179 (última: `0188_payment_project`, `when` 1798700000045) |
+| Migraciones registradas | 180 (última: `0189_follow_up_results`, `when` 1798700000046) |
 | Procesos de fondo | 22 |
 | Variables de entorno | 87 |
 
@@ -684,6 +684,13 @@
 | --- | --- | --- |
 | `/api/segments` | GET, POST | Sesión |
 | `/api/segments/saved` | PUT, DELETE | Sesión |
+
+### /api/seguimiento
+
+| Dirección | Métodos | Acceso |
+| --- | --- | --- |
+| `/api/seguimiento` | GET | Sesión |
+| `/api/seguimiento/[kind]/[id]` | POST | Sesión |
 
 ### /api/service-orders
 

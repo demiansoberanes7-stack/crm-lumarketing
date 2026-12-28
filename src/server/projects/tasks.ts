@@ -3,6 +3,7 @@ import { mine } from "@/server/auth/advisor-scope";
 import { and, desc, eq, getTableColumns, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/lib/db";
+import { currentActorUserId } from "@/server/diagnostics/context";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
 import { createTaskSchema, updateTaskSchema } from "@/lib/project-contract";
@@ -99,7 +100,22 @@ export async function createStandaloneTask(
   return id;
 }
 
-export async function updateTask(organizationId: string, projectId: string | null, taskId: string, input: z.infer<typeof updateTaskSchema>) {
+/** Mover una fecha que ya existía es reagendar; ponerla por primera vez, no. En `set`, la columna es el valor anterior. */
+function rescheduled(dueDate: string | null | undefined, endAt: string | null | undefined) {
+  const { projectTask: t } = schema;
+  const moved = [
+    ...(dueDate ? [sql`${t.dueDate} <> ${new Date(dueDate).toISOString()}::timestamp`] : []),
+    ...(endAt ? [sql`${t.endAt} <> ${new Date(endAt).toISOString()}::timestamp`] : []),
+  ];
+  if (!moved.length) return {};
+  const any = sql`coalesce(${sql.join(moved, sql` or `)}, false)`;
+  return {
+    rescheduledAt: sql`case when ${any} then now() at time zone 'UTC' else ${t.rescheduledAt} end`,
+    rescheduleCount: sql`${t.rescheduleCount} + case when ${any} then 1 else 0 end`,
+  };
+}
+
+export async function updateTask(organizationId: string, projectId: string | null, taskId: string, input: z.infer<typeof updateTaskSchema>, /** Se cierra sin haberse terminado. */ outcome?: "concluida" | "no_realizada") {
   await ensureReadSchema();
   await ensureTaskWriteSchema();
   if (projectId && input.stepKey !== undefined) await validateTaskStep(organizationId, projectId, input.stepKey);
@@ -113,7 +129,8 @@ export async function updateTask(organizationId: string, projectId: string | nul
     ]);
     if (tooLong) throw new ProjectError(422, tooLong);
   }
-  if (input.estado === "terminado" && !input.ignoreBlocked && featureOn("proyectos")) {
+  const { estado } = input;
+  if (estado === "terminado" && !input.ignoreBlocked && featureOn("proyectos")) {
     const waiting = await pendingDependencies(organizationId, taskId);
     if (waiting.length) throw new ProjectError(409, `Antes hay que terminar: ${waiting.slice(0, 3).join(", ")}${waiting.length > 3 ? ` y ${waiting.length - 3} más` : ""}.`);
   }
@@ -131,6 +148,12 @@ export async function updateTask(organizationId: string, projectId: string | nul
     dueDate: dueDate === undefined ? undefined : dueDate === null ? null : new Date(dueDate),
     startAt: startAt === undefined ? undefined : startAt === null ? null : new Date(startAt),
     endAt: endAt === undefined ? undefined : endAt === null ? null : new Date(endAt),
+    ...(outcome || estado !== undefined || archived !== undefined ? {
+      outcome: outcome ?? null,
+      resolvedAt: outcome || estado === "terminado" ? new Date() : archived ? undefined : null,
+      resolvedBy: outcome || estado === "terminado" ? currentActorUserId() ?? null : archived ? undefined : null,
+    } : {}),
+    ...rescheduled(dueDate, endAt),
     updatedAt: new Date(),
   }).where(scoped(schema.projectTask.organizationId, organizationId, ...(projectId ? [eq(schema.projectTask.projectId, projectId)] : []), eq(schema.projectTask.id, taskId))).returning();
   if (!task) throw new ProjectError(404, "Tarea no encontrada en este proyecto");

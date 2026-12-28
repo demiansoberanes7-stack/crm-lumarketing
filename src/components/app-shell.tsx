@@ -13,6 +13,7 @@ import { SelectMenu } from "@/components/select-menu";
 import { AppHeader } from "@/components/app-header";
 import { DeviceCache } from "@/components/device-cache";
 import { QuickStart } from "@/components/quick-start";
+import { OutcomeWindow } from "@/components/outcome-window";
 import { PushBridge } from "@/components/notifications/push-bridge";
 import { VisitingBanner } from "@/components/visiting-banner";
 import { CommandPalette, useCommandPaletteShortcut } from "@/components/command-palette";
@@ -86,6 +87,8 @@ export function AppShell({
   const pathname = usePathname();
   const [navOpen, setNavOpen] = useState(false);
   const [navCollapsed, setNavCollapsed] = useState(false);
+  /** Primero lo vencido sin resultado; al cerrarlo, los accesos rápidos. */
+  const [followedUp, setFollowedUp] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [viewport, setViewport] = useState<{ height?: string; offsetTop: string } | null>(null);
   const shellRef = useRef<HTMLDivElement>(null);
@@ -274,7 +277,8 @@ export function AppShell({
         <main className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain"><Fragment key={visit}>{children}</Fragment></main>
       </div>
 
-      <QuickStart userName={userName} role={role} navPreferences={navPreferences} agenda={agenda} landingEnabled={landingEnabled} />
+      <OutcomeWindow onSettled={() => setFollowedUp(true)} />
+      {followedUp && <QuickStart userName={userName} role={role} navPreferences={navPreferences} agenda={agenda} landingEnabled={landingEnabled} />}
       <FormGuide />
       <DialogFocus />
       <SelectMenu />

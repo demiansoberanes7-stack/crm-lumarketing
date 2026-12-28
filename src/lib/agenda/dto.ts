@@ -18,7 +18,10 @@
  * operador.
  */
 
-export type BookingStatus = "agendada" | "realizada" | "no_show" | "cancelada";
+export type BookingStatus = "agendada" | "realizada" | "concluida" | "no_show" | "cancelada";
+
+/** Ya se dijo en qué terminaron: salen del calendario y quedan en Archivadas. */
+export const ARCHIVED_STATUSES = ["realizada", "concluida", "no_show"] as const satisfies readonly BookingStatus[];
 
 export type ActivityTypeId =
   | "tarea"

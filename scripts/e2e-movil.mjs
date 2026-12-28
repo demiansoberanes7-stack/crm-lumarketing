@@ -182,7 +182,7 @@ ok("si falla, el texto escrito no se pierde", (await dialog.getByLabel("Lugar o 
 await dialog.getByRole("button", { name: "Guardar" }).click();
 await dialog.getByText("Oficina centro").waitFor();
 ok("el lápiz guarda el lugar", await dialog.getByRole("button", { name: "Editar lugar o modalidad" }).isVisible());
-ok("las acciones se conservan", await dialog.getByRole("button", { name: "Eliminar cita" }).isVisible() && await dialog.getByRole("button", { name: "No asistió" }).isVisible());
+ok("las acciones se conservan", await dialog.getByRole("button", { name: "Eliminar cita" }).isVisible() && await dialog.getByRole("button", { name: "No se realizó" }).isVisible());
 
 console.log("== Asistente ==");
 await visit("/inicio");

@@ -7,14 +7,14 @@ import { Input } from "@/components/ui/input";
 import { EditableField } from "@/components/ui/editable-field";
 import { DateTile, RecordGrid, RecordHero, RecordItem } from "@/components/ui/record-sheet";
 import { Textarea } from "@/components/ui/textarea";
-import { CalendarClock, CalendarX, Check, ChevronDown, ChevronRight, MessageCircle, Trash2, UserX, X } from "lucide-react";
+import { CalendarClock, CalendarX, Check, ChevronDown, ChevronRight, CircleSlash, FolderCheck, MessageCircle, RotateCcw, Trash2, X } from "lucide-react";
 import { webHref } from "@/lib/safe-url";
 import { cn, formatPhone } from "@/lib/utils";
 import { whatsappLink } from "@/lib/whatsapp-link";
 import { hhmm } from "@/lib/agenda/view-model";
 import { durationLabel, RescheduleForm } from "@/components/agenda/reschedule-form";
-import { STATUS_LABEL } from "@/components/agenda/labels";
-import type { BookingDto, SlotDto } from "@/lib/agenda/dto";
+import { STATUS_BADGE, STATUS_LABEL } from "@/components/agenda/labels";
+import { ARCHIVED_STATUSES, type BookingDto, type SlotDto } from "@/lib/agenda/dto";
 import { ContactPicker } from "@/components/contact-picker";
 import { partyFields } from "@/lib/party";
 import { MemberPicker } from "@/components/member-picker";
@@ -27,14 +27,6 @@ import { confirmAction } from "@/components/ui/confirm";
  * de edición/estado y `onDelete` para retirar la cita. El contenedor refresca
  * agenda y disponibilidad después de cada operación.
  */
-
-const STATUS_BADGE: Record<BookingDto["status"], "default" | "success" | "warning" | "secondary"> =
-  {
-    agendada: "default",
-    realizada: "success",
-    no_show: "warning",
-    cancelada: "secondary",
-  };
 
 export function BookingDetail({
   booking,
@@ -56,6 +48,7 @@ export function BookingDetail({
   onClose: () => void;
 }) {
   const isBlock = booking.kind === "block";
+  const isArchived = !isBlock && (ARCHIVED_STATUSES as readonly string[]).includes(booking.status);
   const chatLink = whatsappLink(booking.contact?.phone ?? "");
   const maxDuration = isBlock ? 1440 : 600;
   const [rescheduling, setRescheduling] = useState(false);
@@ -272,7 +265,10 @@ export function BookingDetail({
                 <Check aria-hidden /> Realizada
               </Button>
               <Button className="h-12 bg-warning-text text-background hover:opacity-90" disabled={busy} onClick={() => void onAct({ action: "status", status: "no_show" })}>
-                <UserX aria-hidden /> No asistió
+                <CircleSlash aria-hidden /> No se realizó
+              </Button>
+              <Button variant="outline" className="h-12" disabled={busy} onClick={() => void onAct({ action: "status", status: "concluida" })}>
+                <FolderCheck aria-hidden /> Concluida
               </Button>
             </>
           )}
@@ -286,6 +282,11 @@ export function BookingDetail({
                 <CalendarClock aria-hidden /> Reagendar cita
               </Button>
             )
+          )}
+          {isArchived && (
+            <Button variant="outline" className="h-12" disabled={busy} onClick={() => void onAct({ action: "status", status: "agendada" })}>
+              <RotateCcw aria-hidden /> Volver a abrir
+            </Button>
           )}
           <Button
             className="h-12 bg-danger-text text-background hover:opacity-90"

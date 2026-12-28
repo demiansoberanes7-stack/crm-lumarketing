@@ -64,7 +64,8 @@ function Department({ title, icon, origin, children }: {
 const BOOKING_STATUS_LABELS: Record<string, string> = {
   agendada: "Agendadas",
   realizada: "Realizadas",
-  no_show: "No asistió",
+  concluida: "Concluidas",
+  no_show: "No se realizaron",
   cancelada: "Canceladas",
 };
 
