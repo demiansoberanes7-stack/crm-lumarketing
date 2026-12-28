@@ -21,6 +21,7 @@ const WORKERS = {
   "formularios-meta": { label: "Formularios de Meta", maxSilenceMs: 15 * MINUTE },
   "publicos-meta": { label: "Públicos de Meta", maxSilenceMs: 3 * 60 * MINUTE },
   reparto: { label: "Reparto de prospectos", maxSilenceMs: 15 * MINUTE },
+  publicaciones: { label: "Publicaciones en redes", maxSilenceMs: 15 * MINUTE },
   comentarios: { label: "Comentarios", maxSilenceMs: 60 * MINUTE },
   "mercado-libre": { label: "Mercado Libre", maxSilenceMs: 60 * MINUTE },
   correo: { label: "Correo", maxSilenceMs: 60 * MINUTE },

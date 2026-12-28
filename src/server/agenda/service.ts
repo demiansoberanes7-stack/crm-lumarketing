@@ -1,5 +1,6 @@
-import { and, asc, desc, eq, gte, inArray, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
+import { currentActorUserId } from "@/server/diagnostics/context";
 import { newId } from "@/lib/db/ids";
 import { descNullsLast } from "@/lib/db/order";
 import { scoped } from "@/lib/db/tenant";
@@ -471,7 +472,14 @@ export async function rescheduleBooking(input: {
       }
       const rows = await tx
         .update(schema.booking)
-        .set({ scheduledAt: new Date(slot.startUtc), durationMinutes, updatedAt: new Date() })
+        .set({
+          scheduledAt: new Date(slot.startUtc),
+          durationMinutes,
+          updatedAt: new Date(),
+          ...(Date.parse(slot.startUtc) !== booking.scheduledAt.getTime()
+            ? { rescheduledAt: new Date(), rescheduleCount: sql`${schema.booking.rescheduleCount} + 1` }
+            : {}),
+        })
         .where(eq(schema.booking.id, booking.id))
         .returning();
       return rows[0]!;
@@ -655,17 +663,22 @@ export async function deleteBooking(input: {
 export async function markBookingStatus(input: {
   organizationId: string;
   bookingId: string;
-  status: "realizada" | "no_show";
+  status: "realizada" | "concluida" | "no_show" | "agendada";
 }): Promise<void> {
   const db = getDb();
   const booking = await getOwnBooking(input.organizationId, input.bookingId);
   try {
     await db
       .update(schema.booking)
-      .set({ status: input.status, updatedAt: new Date() })
+      .set({
+        status: input.status,
+        resolvedAt: input.status === "agendada" ? null : new Date(),
+        resolvedBy: input.status === "agendada" ? null : currentActorUserId() ?? null,
+        updatedAt: new Date(),
+      })
       .where(eq(schema.booking.id, booking.id));
   } catch (err) {
-    // Reactivar a `realizada` un instante que otra cita ya ocupa.
+    // Reactivar un instante que otra cita ya ocupa.
     if (isUniqueViolation(err)) {
       throw new BookingError("slot_taken", "Ese horario ya está ocupado");
     }

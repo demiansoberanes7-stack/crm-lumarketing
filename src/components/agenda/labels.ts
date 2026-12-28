@@ -12,6 +12,15 @@ import type { BookingStatus } from "@/lib/agenda/dto";
 export const STATUS_LABEL: Record<BookingStatus, string> = {
   agendada: "Agendada",
   realizada: "Realizada",
-  no_show: "No asistió",
+  concluida: "Concluida",
+  no_show: "No se realizó",
   cancelada: "Cancelada",
+};
+
+export const STATUS_BADGE: Record<BookingStatus, "default" | "success" | "warning" | "secondary"> = {
+  agendada: "default",
+  realizada: "success",
+  concluida: "secondary",
+  no_show: "warning",
+  cancelada: "secondary",
 };

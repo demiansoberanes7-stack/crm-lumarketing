@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { LimitedInput, LimitedTextarea } from "@/components/ui/limited-field";
 import { PDF_TEXT_LIMITS } from "@/lib/pdf-text-limits";
 import { MemberPicker, type CrmMember } from "@/components/member-picker";
-import { TASK_STATES } from "@/lib/project-contract";
+import { TASK_OUTCOMES, TASK_STATES } from "@/lib/project-contract";
 import { TaskControl } from "@/components/projects/project-control";
 import { taskRequest } from "./api";
 
@@ -33,6 +33,7 @@ export type Task = {
   startAt: string | null; endAt: string | null;
   stepKey: string | null;
   createdAt: string; updatedAt: string; archivedAt?: string | null;
+  outcome?: keyof typeof TASK_OUTCOMES | null;
 };
 
 const SELECT_CLASS = "w-full rounded-md border bg-background p-2 text-sm";
@@ -204,7 +205,7 @@ export function TaskRow({ task, members, onUpdated, showProject, archived = fals
       </button>
     </div>
     <div className={expanded || archived || error || deleting ? "mt-3 space-y-3" : "hidden"}>
-    {archived && <Badge variant="secondary">Archivada</Badge>}
+    {archived && <div className="flex flex-wrap gap-1.5"><Badge variant="secondary">Archivada</Badge>{task.outcome && <Badge variant={task.outcome === "no_realizada" ? "warning" : "secondary"}>{TASK_OUTCOMES[task.outcome]}</Badge>}</div>}
     {expanded && <div className="space-y-3 border-t pt-3" data-task-record>
       <RecordHero lead={task.dueDate
         ? <DateTile top={new Date(task.dueDate).toLocaleDateString("es-MX", { month: "short", timeZone: "UTC" }).replace(".", "")} day={Number(task.dueDate.slice(8, 10))} tone={overdue ? "danger" : undefined} />

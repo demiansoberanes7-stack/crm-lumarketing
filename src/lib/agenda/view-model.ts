@@ -10,6 +10,7 @@
  * minutos de pared, que es exactamente lo que la API devuelve.
  */
 
+import type { BookingStatus } from "@/lib/agenda/dto";
 import { addDaysISO } from "@/lib/time/slots";
 
 export type AgendaView = "month" | "week" | "day";
@@ -211,6 +212,7 @@ export function clipToDay(
 export type BlockTone =
   | "agendada"
   | "realizada"
+  | "concluida"
   | "no_show"
   | "cancelada"
   | "bloqueo"
@@ -218,7 +220,7 @@ export type BlockTone =
 
 export function toneFor(booking: {
   kind: "session" | "block";
-  status: "agendada" | "realizada" | "no_show" | "cancelada";
+  status: BookingStatus;
 }): BlockTone {
   return booking.kind === "block" ? "bloqueo" : booking.status;
 }

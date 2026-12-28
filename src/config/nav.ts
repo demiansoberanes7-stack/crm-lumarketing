@@ -20,6 +20,7 @@ import {
   Package,
   PieChart,
   Settings,
+  Share2,
   Sheet,
   Sparkles,
   Store,
@@ -51,6 +52,8 @@ export type NavItem = {
    * una puerta a la nada. La capa de servidor decide con `agendaEnabled()`.
    */
   agendaOnly?: boolean;
+  /** Solo existe con `ads` en `FUNCIONES_NUEVAS`; sin ella su pantalla responde 404. */
+  adsOnly?: boolean;
   /** Su API es de propietario y administradores: a un asesor le respondería 403. */
   adminOnly?: boolean;
   /** Su API es solo del propietario: al resto no se le ofrece la puerta. */
@@ -194,6 +197,12 @@ export const EMPTY_NAV_PREFERENCES: NavPreferences = {
   devices: {},
 };
 
+/** Un módulo apagado en esta instancia se trata como oculto: así menú, buscador y accesos coinciden. */
+export function withoutModules(prefs: NavPreferences, features: { ads: boolean }): NavPreferences {
+  const missing = NAV.filter((item) => item.adsOnly && !features.ads).map((item) => item.href);
+  return missing.length > 0 ? { ...prefs, hidden: [...prefs.hidden, ...missing] } : prefs;
+}
+
 function applyPreferences(
   items: NavItem[],
   prefs?: NavPreferences,
@@ -244,6 +253,7 @@ export const NAV: NavItem[] = [
   { href: "/catalog", label: "Inventario", icon: Package, section: "comercial" },
   { href: "/modulo-insumos", label: "Insumos", icon: Beaker, section: "comercial" },
   { href: "/volantes", label: "Volantes", icon: Megaphone, section: "comercial" },
+  { href: "/publicaciones", label: "ADS", icon: Share2, adsOnly: true, section: "comercial" },
   { href: "/branches", label: "Sucursales", icon: Store, section: "comercial" },
   { href: "/balance", label: "Crédito y Balance", icon: DollarSign, section: "comercial" },
   { href: "/tareas", label: "Tareas", icon: ListTodo, taskBadge: "pending", section: "trabajo" },
