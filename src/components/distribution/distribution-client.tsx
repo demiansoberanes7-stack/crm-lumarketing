@@ -183,6 +183,7 @@ export function DistributionClient() {
                 </div>
               </>
             )}
+            <CheckRow label="Preguntar si acepta ver tus anuncios" help="Casilla opcional y sin marcar. Solo quien la marca puede entrar a un público de Meta." checked={config.page.adsConsent} onChange={(adsConsent) => setPage({ adsConsent })} />
             <div><p className="text-sm font-medium">Preguntas</p>
               <p className="text-xs text-text-2">Nombre, teléfono y permiso para contactar siempre se piden. El correo es opcional.</p>
               <div className="mt-2 divide-y">

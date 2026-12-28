@@ -11,6 +11,8 @@ export type IntegrationProvider =
   | "meta_leads"
   /** Clave con la que Google Ads entrega los formularios. */
   | "google_leads"
+  /** Públicos de Meta que se mantienen al día con un segmento. */
+  | "meta_audiences"
   /** Reglas del motor de automatizaciones (reglas editables desde la UI). */
   | "automation_rules"
   /** Flujos visuales tipo n8n, evaluados sobre mensajes entrantes. */

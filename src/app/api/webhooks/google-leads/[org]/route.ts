@@ -1,4 +1,5 @@
 import { googleLeadSchema } from "@/lib/google-form-lead";
+import { readLimitedBody } from "@/lib/http/body";
 import { checkDistributedRateLimit } from "@/lib/rate-limit";
 import { receiveGoogleLead } from "@/server/google-leads/service";
 
@@ -16,11 +17,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ org: st
   if (!/^[\w-]{1,255}$/.test(org)) return message(403, "Clave no válida");
   const limit = await checkDistributedRateLimit(`google-leads:${org}`, { windowMs: 60_000, max: 120 });
   if (!limit.allowed) return message(503, "Demasiados envíos, vuelve a intentar");
-  if (Number(req.headers.get("content-length") ?? 0) > MAX_BYTES) return message(413, "Envío demasiado grande");
-  const text = await req.text();
-  if (text.length > MAX_BYTES) return message(413, "Envío demasiado grande");
   let raw: unknown;
-  try { raw = JSON.parse(text); } catch { return message(400, "JSON no válido"); }
+  try { raw = JSON.parse((await readLimitedBody(req, MAX_BYTES)) ?? ""); } catch { return message(400, "JSON no válido"); }
   const body = googleLeadSchema.safeParse(raw);
   if (!body.success) return message(400, "Faltan datos del formulario");
   try {

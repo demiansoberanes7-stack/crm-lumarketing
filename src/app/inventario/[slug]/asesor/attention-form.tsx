@@ -8,12 +8,12 @@ import type { PublicAdvisor } from "@/server/advisor-portal/profile";
 import styles from "../inventory.module.css";
 
 type Props = {
-  slug: string; businessName: string; backPath: string; questions: QuestionSettings; property: { id: string; title: string } | null;
+  slug: string; businessName: string; askAds: boolean; backPath: string; questions: QuestionSettings; property: { id: string; title: string } | null;
   advisors: PublicAdvisor[]; code: string; campaign: string; origin: string;
 };
 
 /** Pide lo justo: cada pregunta aparece solo cuando lo contestado la hace necesaria. */
-export function AttentionForm({ slug, businessName, backPath, questions, property, advisors, code, campaign, origin }: Props) {
+export function AttentionForm({ slug, businessName, askAds, backPath, questions, property, advisors, code, campaign, origin }: Props) {
   // Quien llegó por el enlace de alguien ya lo trae elegido.
   const [advisor, setAdvisor] = useState(advisors.some((person) => person.code === code) ? code : "");
   const [answers, setAnswers] = useState<Answers>({});
@@ -42,7 +42,7 @@ export function AttentionForm({ slug, businessName, backPath, questions, propert
     const response = await fetch(`/api/public/inventario/${encodeURIComponent(slug)}/asesor`, {
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        requestId: requestId.current, name: text("name"), phone: text("phone"), email: text("email").trim(), consent: data.get("consent") === "si", website: text("website"),
+        requestId: requestId.current, name: text("name"), phone: text("phone"), email: text("email").trim(), consent: data.get("consent") === "si", adsConsent: data.get("adsConsent") === "si", website: text("website"),
         answers: Object.fromEntries(shown.flatMap((id) => (answers[id] ? [[id, answers[id]]] : []))), propertyId: property?.id ?? "", advisor, code, campaign, origin,
       }),
     }).catch(() => null);
@@ -150,6 +150,12 @@ export function AttentionForm({ slug, businessName, backPath, questions, propert
         <input type="checkbox" name="consent" value="si" aria-invalid={errors.consent ? true : undefined} />
         <span>Autorizo a {businessName} a guardar estos datos y contactarme sobre esta solicitud.{errors.consent && <span className={styles.error}> {errors.consent}</span>}</span>
       </label>
+      {askAds && (
+        <label className={styles.consent}>
+          <input type="checkbox" name="adsConsent" value="si" />
+          <span>Opcional: acepto que {businessName} comparta mi teléfono y correo, cifrados, con Meta para mostrarme sus anuncios en Facebook e Instagram.</span>
+        </label>
+      )}
       {problem && <p role="alert" className={styles.error} style={{ marginBottom: 12 }}>{problem}</p>}
       <button type="submit" className={styles.send} disabled={sending}>{sending ? "Enviando…" : "Quiero que me atiendan"}</button>
     </form>

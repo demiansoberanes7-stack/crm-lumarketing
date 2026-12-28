@@ -54,6 +54,8 @@ export const requestSchema = z.object({
   phone: z.string().trim().max(40).transform(normalizeLeadPhone).refine((digits) => /^\d{11,15}$/.test(digits), "Escribe un teléfono de 10 dígitos"),
   email: z.union([z.literal(""), z.email("Revisa el correo").max(255)]).nullish().transform((value) => value?.toLowerCase() || ""),
   consent: z.literal(true, { error: "Necesitamos tu permiso para contactarte" }),
+  /** Permiso aparte y opcional: usar su teléfono y correo para mostrarle anuncios. */
+  adsConsent: z.boolean().nullish().transform(Boolean),
   answers: z.partialRecord(z.enum(QUESTION_IDS), text(255)).default({}),
   propertyId: text(255),
   advisor: text(16),
