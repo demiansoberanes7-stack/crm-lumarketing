@@ -37,7 +37,7 @@ describe("Ajustes de operación", () => {
     const overview = read("src/components/dashboard/ops-overview.tsx");
     expect(dashboard).toContain("grossExpenses: data.expenses.total");
     expect(dashboard).toContain("netIncome: data.profitability.netIncome");
-    expect(overview).toContain("Egresos ${dashboardCurrencyValue(kpis.grossExpenses, currency, usdMxnRate)} · Neto ${dashboardCurrencyValue(kpis.netIncome, currency, usdMxnRate)}");
+    expect(overview).toContain(`{ label: "Egresos", value: dashboardCurrencyValue(kpis.grossExpenses, currency, usdMxnRate) }`);
     expect(overview).not.toContain("money(kpis.");
   });
 

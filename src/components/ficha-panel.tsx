@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Check, Plus, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { fichaEntries, fichaLabel, fichaValueText, parseFichaValue } from "@/lib/ficha";
@@ -135,13 +135,6 @@ export function FichaPanel({
                       {fichaValueText(valor)}
                     </button>
                     <span className="flex shrink-0 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
-                      <button
-                        onClick={() => setEditando(clave)}
-                        aria-label={`Editar ${fichaLabel(clave)}`}
-                        className="flex min-h-9 min-w-9 items-center justify-center rounded text-text-3 hover:bg-accent hover:text-foreground"
-                      >
-                        <Pencil className="h-3 w-3" />
-                      </button>
                       <button
                         disabled={guardando}
                         onClick={() => void guardar({ [clave]: null })}

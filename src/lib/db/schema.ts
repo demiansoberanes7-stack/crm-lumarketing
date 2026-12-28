@@ -1045,7 +1045,7 @@ export const calendarSettings = pgTable(
     slotMinutes:   integer("slot_minutes").notNull().default(30),
     bufferMinutes:   integer("buffer_minutes").notNull().default(0),
     minNoticeHours:   integer("min_notice_hours").notNull().default(2),
-    maxDaysAhead:   integer("max_days_ahead").notNull().default(7),
+    maxDaysAhead:   integer("max_days_ahead").notNull().default(365),
     timezone: varchar("timezone", { length: 50 })
       .notNull()
       .default("America/Tijuana"),

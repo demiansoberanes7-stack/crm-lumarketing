@@ -284,9 +284,16 @@ const checkForm = async (name, own = page) => {
 
 await visit("/balance");
 await options();
-await page.getByRole("button", { name: "Registrar pago" }).click();
+const register = async (kind) => {
+  await page.locator("main header").getByRole("button", { name: "Registrar", exact: true }).tap();
+  await page.locator(`[data-register-option=${kind}]`).tap();
+};
+const next = () => page.getByRole("button", { name: "Siguiente", exact: true }).tap();
+await register("pago");
 ok("al abrir un formulario las opciones se guardan solas", (await page.locator("[data-phone-toggle]:visible").getAttribute("aria-expanded")) === "false");
-await checkForm("Registrar pago");
+await checkForm("Registrar pago, paso 1");
+await next();
+await checkForm("Registrar pago, paso 2");
 ok("el monto abre el teclado con punto", (await page.locator("#payment-monto").getAttribute("inputmode")) === "decimal");
 const guide = page.locator("[data-form-guide]");
 /** Recorre el formulario con «siguiente»: cada campo queda entre la barra y el teclado, sin hueco debajo. */
@@ -318,7 +325,7 @@ const walkForm = async (name, first) => {
     if (await next.isDisabled()) break;
     await next.tap();
   }
-  ok(`${name}: se llena campo por campo (${steps + 1}) sin hueco ni saltos`, bad.length === 0 && steps > 0, JSON.stringify(bad.slice(0, 3)));
+  ok(`${name}: se llena campo por campo (${steps + 1}) sin hueco ni saltos`, bad.length === 0 && steps > 0 && steps < 60, JSON.stringify(bad.slice(0, 3)));
   await page.getByRole("button", { name: "Listo" }).tap();
   await guide.waitFor({ state: "detached" });
   await keyboard(null);
@@ -352,12 +359,18 @@ const [payment] = await Promise.all([
 ok("el pago se guarda con lo elegido", payment.postDataJSON().metodo === "Transferencia" && payment.postDataJSON().monto === 125050);
 ok("el servidor acepta el pago", (await payment.response())?.ok() === true);
 await page.locator(".sheet-overlay").waitFor({ state: "detached" });
-await options();
-await page.getByRole("button", { name: "Agregar gasto" }).click();
-await checkForm("Agregar gasto");
-await page.getByRole("button", { name: "Cancelar" }).click();
-await options();
-await page.getByRole("button", { name: "Agregar cuenta por cobrar" }).click();
+await register("gasto");
+await checkForm("Agregar gasto, paso 1");
+await next();
+ok("sin decir en qué se gastó no avanza", (await page.locator("[data-step-dialog] [role=alert]").innerText()).includes("en qué se gastó"));
+await page.locator("#expense-descripcion").fill("Recibo de luz");
+await page.getByRole("button", { name: "Listo" }).tap();
+await next();
+await checkForm("Agregar gasto, paso 2");
+await page.getByRole("button", { name: "Atrás" }).tap();
+ok("al volver atrás no se pierde lo escrito", (await page.locator("#expense-descripcion").inputValue()) === "Recibo de luz");
+await page.getByRole("button", { name: "Atrás" }).tap();
+await page.locator("[data-register-option=cuenta]").tap();
 await checkForm("Cuenta por cobrar");
 
 for (const [name, path, open] of [
@@ -392,7 +405,7 @@ await walkForm("Configuración del negocio", page.locator("[data-guided] input")
 
 console.log("== Solo el buscador a la vista ==");
 await api(`/api/contacts`, "POST", { name: `Cliente móvil ${run}`, phone: `5266${String(Date.now()).slice(-8)}` }).catch(() => null);
-const LONE = new Set(["/ofertas", "/expedientes", "/modulo-insumos", "/volantes", "/branches"]);
+const LONE = new Set(["/hojas", "/ofertas", "/expedientes", "/modulo-insumos", "/volantes", "/branches"]);
 for (const [path, search] of [
   ["/catalog", true], ["/contacts", true], ["/prospectos", true], ["/projects", true], ["/tareas", true], ["/quotes", true], ["/ofertas", true],
   ["/suppliers", true], ["/expedientes", true], ["/bookings", true], ["/pipeline", true], ["/inbox", true], ["/modulo-insumos", true],
