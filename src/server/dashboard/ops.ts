@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, gte, isNull, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
+import { followUpMetrics } from "@/server/outcomes/service";
 import { getBusinessSettings } from "@/server/business-settings";
 
 /**
@@ -83,6 +84,7 @@ export type OpsData = {
   /** Zona del negocio: en ella se escriben las horas de las citas. */
   timezone: string;
   appointments: OpsAppointment[];
+  followUps: Awaited<ReturnType<typeof followUpMetrics>>;
   /** Ventana del gráfico, para que el cliente rellene días sin actividad. */
   from: string;
   to: string;
@@ -90,6 +92,11 @@ export type OpsData = {
 
 const CACHE_TTL_MS = 60_000;
 const opsCache = new Map<string, { data: OpsData; expiresAt: number }>();
+
+/** Alguien acaba de decir en qué terminó algo: el panel no espera a que caduque la copia. */
+export function forgetOps(organizationId: string): void {
+  for (const key of opsCache.keys()) if (key.startsWith(`${organizationId}:`)) opsCache.delete(key);
+}
 
 const PERIOD_DAYS: Record<string, number> = { "7d": 7, "30d": 30, "90d": 90, "1y": 365 };
 
@@ -147,7 +154,7 @@ export async function queryOps(
         where own_cv.id = ${m.conversationId} and own_cv.organization_id = ${orgId} and own_ct.assigned_user_id = ${access.userId})`
     : undefined;
 
-  const [profileRows, conversationRow, msg24Row, lastAiRow, seriesRows, schedRows, appointmentRow, quoteRows, stageRows, agentRows, appointmentHistory] =
+  const [profileRows, conversationRow, msg24Row, lastAiRow, seriesRows, schedRows, appointmentRow, quoteRows, stageRows, agentRows, appointmentHistory, followUps] =
     await Promise.all([
       db
         .select({
@@ -347,6 +354,7 @@ export async function queryOps(
           asc(schema.booking.id)
         )
         .limit(8),
+      followUpMetrics(orgId, from, now, access && !access.admin ? access.userId : undefined),
     ]);
 
   const profile = profileRows[0];
@@ -428,6 +436,7 @@ export async function queryOps(
       location: row.location ?? null,
       notes: row.notes ?? null,
     })),
+    followUps,
     from: from.toISOString(),
     to: now.toISOString(),
   };

@@ -184,6 +184,9 @@ const prefixes = {
   notificationGroup: "ntg",
   // Recordatorios (0186)
   reminder: "rem",
+  // Publicaciones en redes (0190)
+  socialPost: "spo",
+  socialPhoto: "sph",
 } as const;
 
 export type IdKind = keyof typeof prefixes;

@@ -1,6 +1,8 @@
 import { z } from "zod";
 
 export const TASK_STATES = { no_empezado: "No empezado", pendiente: "Pendiente", terminado: "Terminado" } as const;
+/** Tareas cerradas sin terminarse; las hechas llevan el estado «Terminado». */
+export const TASK_OUTCOMES = { concluida: "Concluida", no_realizada: "No se realizó" } as const;
 export const taskStateSchema = z.enum(["no_empezado", "pendiente", "terminado"]);
 export const taskFields = {
   title: z.string().trim().min(1).max(255),

@@ -3,6 +3,7 @@ import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import type { EventType } from "@/lib/notifications/catalog";
 import { getBusinessSettings } from "@/server/business-settings";
+import { endOfDay, taskHasTime } from "@/server/outcomes/moment";
 import { ensureNotificationDefaults } from "./defaults";
 import { eventRow } from "./events";
 
@@ -18,8 +19,6 @@ const CLOCK_SLACK_MS = 5_000;
 type Found = { id: string; anchor: string; data: Record<string, unknown> };
 type Range = { organizationId: string; from: string; to: string; timezone: string };
 const at = (value: string) => sql`${value}::timestamp`;
-/** Fin del día de vencimiento, en la hora del negocio. */
-const endOfDay = (column: SQL, timezone: string) => sql`(((${column}::date + 1)::timestamp at time zone ${timezone}) at time zone 'UTC')`;
 
 /** Lo que se dio de alta en una tabla. */
 const created = (table: "property_offer" | "contract_document", { organizationId, from, to }: Range) => sql`
@@ -263,13 +262,33 @@ const SCANS: Partial<Record<EventType, { subject: string; ahead?: true; fromNow?
         and w.anchor >= ${at(from)} and w.anchor <= ${at(to)}
       order by w.anchor limit ${LIMIT}`,
   },
-  "task.overdue": {
-    subject: "task",
+  "booking.unresolved": {
+    subject: "booking_follow_up", fromNow: true,
+    query: ({ organizationId, from, to }) => sql`
+      select b.id, b.scheduled_at::text as anchor, '{}'::jsonb as data from booking b
+      where b.organization_id = ${organizationId} and b.is_test = false and b.kind = 'session' and b.status = 'agendada' and b.scheduled_at between ${at(from)} and ${at(to)}
+      order by b.scheduled_at limit ${LIMIT}`,
+  },
+  "task.unresolved": {
+    // Solo las que tienen horario; las que tienen nada más día avisan con «Tarea vencida».
+    subject: "task_follow_up", fromNow: true,
     query: ({ organizationId, from, to, timezone }) => sql`
-      select t.id, ${endOfDay(sql`t.due_date`, timezone)}::text as anchor, '{}'::jsonb as data from project_task t
-      where t.organization_id = ${organizationId} and t.estado <> 'terminado' and t.archived_at is null and t.due_date is not null
-        and ${endOfDay(sql`t.due_date`, timezone)} between ${at(from)} and ${at(to)}
-      order by t.due_date limit ${LIMIT}`,
+      select ${schema.projectTask.id} as id, ${schema.projectTask.endAt}::text as anchor, '{}'::jsonb as data from ${schema.projectTask}
+      where ${schema.projectTask.organizationId} = ${organizationId} and ${schema.projectTask.estado} <> 'terminado' and ${schema.projectTask.archivedAt} is null
+        and ${taskHasTime(timezone)} and ${schema.projectTask.endAt} between ${at(from)} and ${at(to)}
+      order by ${schema.projectTask.endAt} limit ${LIMIT}`,
+  },
+  "task.overdue": {
+    subject: "task_follow_up",
+    query: ({ organizationId, from, to, timezone }) => {
+      const t = schema.projectTask;
+      const due = endOfDay(sql`${t.dueDate}`, timezone);
+      return sql`
+      select ${t.id} as id, ${due}::text as anchor, '{}'::jsonb as data from ${t}
+      where ${t.organizationId} = ${organizationId} and ${t.estado} <> 'terminado' and ${t.archivedAt} is null and ${t.dueDate} is not null
+        and not ${taskHasTime(timezone)} and ${due} between ${at(from)} and ${at(to)}
+      order by ${t.dueDate} limit ${LIMIT}`;
+    },
   },
   "charge.overdue": {
     subject: "charge",

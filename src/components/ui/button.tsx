@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
  * Sin modificadores de opacidad (`bg-primary/90`): Tailwind 3 no sabe
  * aplicarlos a un color `var(--x)` y descarta la regla en silencio.
  */
-const buttonVariants = cva(
+export const buttonVariants = cva(
   "relief-sm inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg text-sm font-semibold tracking-[-0.01em] transition-[color,background-color,border-color,box-shadow,transform] duration-150 active:translate-y-px active:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 [&>svg]:!m-0 [&>svg]:shrink-0",
   {
     variants: {

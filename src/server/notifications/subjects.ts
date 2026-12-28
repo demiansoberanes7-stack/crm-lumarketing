@@ -8,6 +8,8 @@ import { reminderMoment } from "@/lib/reminders";
 import type { EventType } from "@/lib/notifications/catalog";
 import { getBranding } from "@/server/branding";
 import { getBusinessSettings } from "@/server/business-settings";
+import { FOLLOW_UP_PARAM } from "@/lib/outcomes";
+import { needsFollowUp } from "@/server/outcomes/service";
 
 /** Registro al que se refiere un evento, con lo justo para decir de qué se trata. */
 export type Subject = {
@@ -114,6 +116,18 @@ export async function loadSubject(db: Executor, organizationId: string, type: st
         href: "/bookings", contactId: row.contactId, owners: people(row.userId, row.assigned),
       };
     }
+    case "booking_follow_up":
+    case "task_follow_up": {
+      // Ya le pusieron resultado o la movieron: no hay nada que preguntar.
+      const kind = type === "booking_follow_up" ? "cita" : "tarea";
+      if (!(await needsFollowUp(organizationId, kind, id))) return null;
+      const subject = await loadSubject(db, organizationId, kind === "cita" ? "booking" : "task", id);
+      return subject && {
+        ...subject,
+        detail: [subject.detail && `${subject.detail}.`, "Entra para decir si se hizo, se reagenda, se da por concluida o no se realizó."].filter(Boolean).join(" "),
+        href: `${kind === "cita" ? "/bookings" : "/tareas"}?${FOLLOW_UP_PARAM}=${encodeURIComponent(id)}`,
+      };
+    }
     case "property": {
       const p = schema.catalogProduct;
       const [row] = await db.select({ name: p.name }).from(p).where(scoped(p.organizationId, organizationId, eq(p.id, id))).limit(1);
@@ -215,6 +229,12 @@ export async function loadSubject(db: Executor, organizationId: string, type: st
         .where(scoped(r.organizationId, organizationId, eq(r.assignedUserId, id), eq(r.active, true), isNotNull(r.pendingAt))).limit(1);
       return row?.total ? { label: `tienes ${row.total} por atender`, detail: "Se juntaron mientras el CRM no estuvo disponible.", href: "/recordatorios", contactId: null, owners: [id] } : null;
     }
+    case "social_post": {
+      const p = schema.socialPost;
+      const [row] = await db.select().from(p).where(scoped(p.organizationId, organizationId, eq(p.id, id))).limit(1);
+      const error = row?.facebookStatus === "failed" ? row.facebookError : row?.instagramStatus === "failed" ? row.instagramError : null;
+      return row && error ? { label: row.body.split("\n")[0]!.slice(0, 80) || "sin texto", detail: error, href: "/publicaciones", contactId: null, owners: people(row.createdBy) } : null;
+    }
     case "backup":
       return { label: "", href: "/settings/performance", contactId: null, owners: [], adminOnly: true };
     case "connection":
@@ -274,6 +294,7 @@ const TITLES: Record<EventType, string> = {
   "booking.soon": "Cita próxima",
   "campaign.finished": "Terminó el envío",
   "campaign.failed": "Envío con errores",
+  "post.failed": "No salió la publicación",
   "team.joined": "Se unió al equipo",
   "conversation.unanswered": "Espera respuesta",
   "conversation.handoff": "Markitos pide una persona",
@@ -291,6 +312,8 @@ const TITLES: Record<EventType, string> = {
   "project.stage_changed": "Proyecto en otra etapa",
   "booking.created": "Cita nueva",
   "booking.updated": "Cita modificada",
+  "booking.unresolved": "¿Se hizo la cita?",
+  "task.unresolved": "¿Se hizo la tarea?",
   "automation.failed": "Falló una automatización",
   "ai.failed": "La IA no pudo responder",
   "connection.failed": "Falló la conexión",

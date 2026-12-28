@@ -55,6 +55,7 @@ export const DEFAULT_RULES: DefaultRule[] = [
   { type: "booking.soon", name: "Cita próxima", recipients: RESPONSIBLE, cooldownMinutes: 0 },
   { type: "campaign.finished", name: "Terminó un envío masivo", recipients: ADMINS, cooldownMinutes: 0 },
   { type: "campaign.failed", name: "Envío masivo con errores", recipients: ADMINS, cooldownMinutes: 0 },
+  { type: "post.failed", name: "Publicación con error", recipients: BOTH, cooldownMinutes: 0 },
   { type: "team.joined", name: "Persona nueva en el equipo", recipients: ADMINS, cooldownMinutes: 0 },
   { type: "conversation.unanswered", name: "Cliente esperando respuesta", recipients: RESPONSIBLE },
   { type: "conversation.handoff", name: "Markitos pide una persona", recipients: RESPONSIBLE },
@@ -66,6 +67,8 @@ export const DEFAULT_RULES: DefaultRule[] = [
   { type: "charge.overdue", name: "Cobro atrasado", recipients: ADMINS },
   { type: "task.assigned", name: "Te asignaron una tarea", recipients: RESPONSIBLE, cooldownMinutes: 0 },
   { type: "task.overdue", name: "Tarea vencida", recipients: RESPONSIBLE },
+  { type: "booking.unresolved", name: "¿Se hizo la cita?", recipients: RESPONSIBLE, cooldownMinutes: 0, maxPerDay: 40, channels: ["push"] },
+  { type: "task.unresolved", name: "¿Se hizo la tarea?", recipients: RESPONSIBLE, cooldownMinutes: 0, maxPerDay: 40, channels: ["push"] },
   // Uno por hora durante todo el día son 24: el tope normal los cortaría. Sin correo: esa lista es del negocio y esto es personal.
   { type: "reminder.due", name: "Recordatorio", recipients: RESPONSIBLE, cooldownMinutes: 0, maxPerDay: 200, channels: ["push"] },
   { type: "project.created", name: "Proyecto nuevo", recipients: RESPONSIBLE },

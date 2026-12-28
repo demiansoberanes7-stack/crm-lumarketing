@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
 import { ModuleSearch } from "@/components/module-search";
 import { matchesAllTerms } from "@/lib/search";
-import { TASK_STATES } from "@/lib/project-contract";
+import { FOLLOW_UP_SAVED } from "@/lib/outcomes";
+import { TASK_OUTCOMES, TASK_STATES } from "@/lib/project-contract";
 import { taskRequest } from "./api";
 import { TaskRow, type Task } from "./task-panel";
 import { NewTaskDialog } from "./new-task-dialog";
@@ -35,7 +36,7 @@ export function TasksClient() {
     } catch (e) { setError(e instanceof Error ? e.message : "No se pudieron cargar las tareas"); }
     finally { setLoading(false); }
   }, []);
-  useEffect(() => { void load(); const refresh = () => { if (document.visibilityState === "visible") void load(); }; window.addEventListener("focus", refresh); document.addEventListener("visibilitychange", refresh); return () => { window.removeEventListener("focus", refresh); document.removeEventListener("visibilitychange", refresh); }; }, [load]);
+  useEffect(() => { void load(); const refresh = () => { if (document.visibilityState === "visible") void load(); }; window.addEventListener("focus", refresh); window.addEventListener(FOLLOW_UP_SAVED, refresh); document.addEventListener("visibilitychange", refresh); return () => { window.removeEventListener("focus", refresh); window.removeEventListener(FOLLOW_UP_SAVED, refresh); document.removeEventListener("visibilitychange", refresh); }; }, [load]);
   const projects = projectsList.length
     ? projectsList.map((p) => [p.id, p.name] as const)
     : Array.from(new Map(tasks.filter((t) => t.projectId && t.projectName).map((t) => [t.projectId as string, t.projectName as string])).entries());
@@ -59,6 +60,7 @@ export function TasksClient() {
         t.createdAt,
         t.updatedAt,
         t.archivedAt ? "archivada" : null,
+        t.outcome ? TASK_OUTCOMES[t.outcome] : null,
       ],
     })
   );
@@ -99,7 +101,7 @@ export function TasksClient() {
       />
     </PageHeader>
     <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 sm:p-6">
-    <div className="grid grid-cols-3 gap-2 sm:gap-3">{Object.entries(TASK_STATES).map(([state, label]) => <div key={state} className="rounded-xl border bg-card p-3"><p className="text-xl font-semibold tabular-nums">{tasks.filter((t) => t.estado === state).length}</p><p className="text-xs text-text-2">{label}</p></div>)}</div>
+    <div className="grid grid-cols-3 gap-2 sm:gap-3">{Object.entries(TASK_STATES).map(([state, label]) => <div key={state} className="rounded-xl border bg-card p-3"><p className="text-xl font-semibold tabular-nums">{tasks.filter((t) => t.estado === state && !t.outcome).length}</p><p className="text-xs text-text-2">{label}</p></div>)}</div>
     {error && <p role="alert" className="text-sm text-danger-text">{error}</p>}
     {loading ? <p role="status">Cargando tareas…</p> : visible.length ? groups.map((group) => <section key={group.id} data-task-group={group.id}>
       <h2 className="mb-2 text-sm font-semibold">{group.label} <span className="font-medium text-text-2">{group.tasks.length}</span></h2>

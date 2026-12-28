@@ -53,6 +53,7 @@ const HOUR_PX = 56;
 const TONE_CLASS: Record<BlockTone, string> = {
   agendada: "bg-warning-tint border-warning-soft text-warning-text",
   realizada: "bg-success-tint border-success-soft text-success-text",
+  concluida: "bg-subtle border-border text-text-2",
   no_show: "bg-warning-tint border-warning-soft text-warning-text",
   cancelada: "bg-subtle border-border text-text-3 line-through",
   bloqueo: "bg-danger-tint border-danger-soft text-danger-text",

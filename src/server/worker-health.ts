@@ -19,6 +19,7 @@ const WORKERS = {
   "google-business": { label: "Google Business", maxSilenceMs: 60 * MINUTE },
   anuncios: { label: "Meta Ads", maxSilenceMs: 60 * MINUTE },
   "formularios-meta": { label: "Formularios de Meta", maxSilenceMs: 15 * MINUTE },
+  publicaciones: { label: "Publicaciones en redes", maxSilenceMs: 15 * MINUTE },
   comentarios: { label: "Comentarios", maxSilenceMs: 60 * MINUTE },
   "mercado-libre": { label: "Mercado Libre", maxSilenceMs: 60 * MINUTE },
   correo: { label: "Correo", maxSilenceMs: 60 * MINUTE },
