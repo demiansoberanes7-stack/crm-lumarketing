@@ -46,7 +46,7 @@ Se enciende con `push` en `FUNCIONES_NUEVAS`. No hay claves que configurar: la p
 la primera vez y la privada se guarda cifrada con `ENCRYPTION_KEY` en `push_key`. Si esa clave
 cambiara, todos tendrían que volver a activar sus avisos.
 
-- **Activar:** Notificaciones → Mis dispositivos → «Activar notificaciones». El permiso solo se pide al tocar el botón.
+- **Activar:** Notificaciones → Mis dispositivos, o Ajustes → Notificaciones → Dispositivos → «Activar notificaciones». Ahí mismo salen los pasos para iPhone, Android y computadora. El permiso solo se pide al tocar el botón.
 - **iPhone y iPad:** desde iOS 16.4 y solo con el CRM en la pantalla de inicio: en Safari, Compartir →
   «Agregar a inicio», y abrirlo desde ese icono.
 - **Android y computadora:** Chrome, Edge o Firefox. Instalarlo es opcional.

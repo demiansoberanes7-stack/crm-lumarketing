@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Laptop, Share, Smartphone, SquarePlus } from "lucide-react";
+import { Laptop, Smartphone } from "lucide-react";
 import { LoadError } from "@/components/load-error";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -9,13 +9,14 @@ import { confirmAction } from "@/components/ui/confirm";
 import type { PushDevice } from "@/lib/notifications/push";
 import { activatePush, browserLimit, currentSubscription, forgetThisDevice, isInstalled, type PushState } from "@/lib/push-client";
 import { request, when } from "./api";
+import { PushGuide } from "./push-guide";
 
 const STATES: Record<PushState, { title: string; text: string }> = {
   cargando: { title: "Revisando este dispositivo…", text: "" },
   "sin-configurar": { title: "Avisos sin activar", text: "Actívalos para enterarte aunque el CRM esté cerrado." },
   "no-compatible": { title: "Navegador no compatible", text: "Este navegador no puede recibir avisos. Prueba con Chrome, Edge, Firefox o Safari actualizados." },
   "sin-https": { title: "Conexión no segura", text: "Los avisos solo funcionan entrando al CRM con https." },
-  instalar: { title: "Falta un paso en tu iPhone", text: "Apple solo permite avisos si el CRM está en tu pantalla de inicio." },
+  instalar: { title: "Falta un paso en tu iPhone", text: "Apple solo permite avisos si el CRM está en tu pantalla de inicio. Sigue los pasos de abajo." },
   negado: { title: "Permiso denegado", text: "Este dispositivo tiene bloqueados los avisos del CRM. Actívalos en los ajustes del teléfono o del navegador, en Notificaciones, y vuelve aquí." },
   vencida: { title: "Avisos vencidos", text: "Este dispositivo dejó de recibir. Vuelve a activarlo." },
   activa: { title: "Avisos activos en este dispositivo", text: "Llegan aunque el CRM esté cerrado." },
@@ -24,7 +25,7 @@ const STATES: Record<PushState, { title: string; text: string }> = {
 
 type InstallPrompt = Event & { prompt: () => Promise<void> };
 
-export function MyDevices() {
+export function MyDevices({ onChange }: { onChange?: () => void }) {
   const [data, setData] = useState<{ publicKey: string; devices: PushDevice[] } | null>(null);
   const [here, setHere] = useState<string | null>(null);
   const [state, setState] = useState<PushState>("cargando");
@@ -58,6 +59,7 @@ export function MyDevices() {
     await load();
     setMessage(result);
     setBusy(false);
+    onChange?.();
   }
   const activate = () => run(async () => {
     const result = await activatePush(data!.publicKey);
@@ -89,18 +91,13 @@ export function MyDevices() {
           <h2 id="este-dispositivo" className="font-semibold">{info.title}</h2>
           {info.text && <p className="text-sm text-text-2">{info.text}</p>}
         </div>
-        {state === "instalar" && (
-          <ol className="space-y-2 text-sm">
-            <li className="flex items-center gap-2"><Share className="h-5 w-5 shrink-0" aria-hidden /> 1. En Safari, toca el botón Compartir.</li>
-            <li className="flex items-center gap-2"><SquarePlus className="h-5 w-5 shrink-0" aria-hidden /> 2. Elige «Agregar a inicio» y confirma.</li>
-            <li className="flex items-center gap-2"><Smartphone className="h-5 w-5 shrink-0" aria-hidden /> 3. Abre Arveo desde el icono nuevo y vuelve a esta pantalla.</li>
-          </ol>
-        )}
         {canActivate && <Button size="lg" className="min-h-11 w-full sm:w-auto" disabled={busy || !data} onClick={() => void activate()}>{busy ? "Activando…" : "Activar notificaciones"}</Button>}
         {state === "activa" && here && <Button size="lg" variant="outline" className="min-h-11" disabled={busy} onClick={() => void test(here)}>Enviar una prueba</Button>}
         {install && !isInstalled() && <Button size="lg" variant="outline" className="min-h-11" onClick={() => void install.prompt().then(() => setInstall(null))}>Instalar Arveo en este dispositivo</Button>}
         {message && <p role={message.ok ? "status" : "alert"} className={message.ok ? "text-sm text-success-text" : "text-sm text-destructive"}>{message.text}</p>}
       </section>
+
+      {state !== "cargando" && <PushGuide open={state !== "activa"} />}
 
       {data && data.devices.length > 0 && (
         <section aria-label="Mis dispositivos">
