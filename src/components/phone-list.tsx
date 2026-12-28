@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
+import { DataFields } from "@/components/ui/data-fields";
 import { cn } from "@/lib/utils";
 
 /** Lista de un módulo en el teléfono: una sola tarjeta con renglones. */
@@ -26,12 +27,14 @@ export function Pill({ tone = "neutral", children }: { tone?: PillTone; children
  * número que importa. `action` queda fuera del renglón para tener su propio
  * toque; `children` aparece debajo, cuando el renglón se despliega.
  */
-export function PhoneRow({ icon: Icon, lead, title, sub, pills, value, valueNote, valueTone, label, expanded, onOpen, href, action, children }: {
+export function PhoneRow({ icon: Icon, lead, title, sub, fields, pills, value, valueNote, valueTone, label, expanded, onOpen, href, action, children }: {
   icon?: LucideIcon;
   /** En lugar del icono, por ejemplo un avatar. */
   lead?: ReactNode;
   title: ReactNode;
   sub?: ReactNode;
+  /** Datos con etiqueta: van debajo del nombre y del número, a todo el ancho. */
+  fields?: ComponentProps<typeof DataFields>["items"];
   pills?: ReactNode;
   value?: ReactNode;
   valueNote?: ReactNode;
@@ -46,18 +49,24 @@ export function PhoneRow({ icon: Icon, lead, title, sub, pills, value, valueNote
 }) {
   const body = (
     <>
-      {lead ?? (Icon ? <span className="grid h-[42px] w-[42px] shrink-0 place-items-center rounded-[12px] bg-accent text-text-2"><Icon className="h-5 w-5" strokeWidth={1.8} aria-hidden /></span> : null)}
+      {lead ?? (Icon ? <span className={cn("grid h-[42px] w-[42px] shrink-0 place-items-center rounded-[12px] bg-accent text-text-2", fields && "self-start")}><Icon className="h-5 w-5" strokeWidth={1.8} aria-hidden /></span> : null)}
       <span className="min-w-0 flex-1">
-        <span className="block break-words text-[15px] font-semibold leading-snug">{title}</span>
-        {sub ? <span className="block break-words text-[13px] leading-snug text-text-2">{sub}</span> : null}
-        {pills ? <span className="mt-1.5 flex flex-wrap gap-1.5">{pills}</span> : null}
-      </span>
-      {value != null ? (
-        <span className="max-w-[42%] shrink-0 text-right">
-          <span className={cn("block whitespace-nowrap text-[15px] font-semibold tabular-nums", valueTone)}>{value}</span>
-          {valueNote ? <span className="block text-[13px] leading-snug text-text-2">{valueNote}</span> : null}
+        <span className="flex items-center gap-3">
+          <span className="min-w-0 flex-1">
+            <span className="block break-words text-[15px] font-semibold leading-snug">{title}</span>
+            {sub ? <span className="block break-words text-[13px] leading-snug text-text-2">{sub}</span> : null}
+            {pills && !fields ? <span className="mt-1.5 flex flex-wrap gap-1.5">{pills}</span> : null}
+          </span>
+          {value != null ? (
+            <span className="max-w-[50%] shrink-0 text-right">
+              <span className={cn("block whitespace-nowrap text-[15px] font-semibold tabular-nums", valueTone)}>{value}</span>
+              {valueNote ? <span className="block text-[13px] leading-snug text-text-2">{valueNote}</span> : null}
+            </span>
+          ) : null}
         </span>
-      ) : null}
+        {fields ? <DataFields layout="lines" className="mt-1" items={fields} /> : null}
+        {pills && fields ? <span className="mt-1.5 flex flex-wrap gap-1.5">{pills}</span> : null}
+      </span>
     </>
   );
   const style = "flex min-h-16 w-full min-w-0 flex-1 items-center gap-3 px-3.5 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:bg-accent";

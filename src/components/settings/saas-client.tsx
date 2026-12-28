@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { DataFields } from "@/components/ui/data-fields";
 import { Building2, ChevronDown, LogIn, Plus, ReceiptText, Tag, X } from "lucide-react";
 import { LoadError } from "@/components/load-error";
 import { ModuleSearch } from "@/components/module-search";
@@ -73,7 +74,11 @@ export function SaasClient() {
         {businesses.length === 0 ? <p className="text-sm text-text-2">{query.trim() ? `Ningún negocio coincide con «${query.trim()}».` : "Todavía no hay negocios de clientes. El tuyo no lleva plan."}</p> : (
           <PhoneList data-saas-businesses="">{businesses.map((item) => (
             <PhoneRow key={item.id} icon={Building2} label={`Abrir ${item.name}`} title={item.name}
-              sub={[item.subscription?.planName, endsText(item), `${item.usage.usuarios} ${item.usage.usuarios === 1 ? "usuario" : "usuarios"}`].filter(Boolean).join(" · ")}
+              fields={[
+                item.subscription && { label: "Plan", value: item.subscription.planName },
+                endsText(item) && { label: "Vigencia", value: endsText(item) },
+                { label: "Usuarios", value: item.usage.usuarios },
+              ]}
               pills={<Pill tone={STATES[item.state].tone}>{STATES[item.state].label}</Pill>}
               value={item.subscription ? item.subscription.priceCents === 0 ? "Gratis" : formatMoneyCents(item.subscription.priceCents, item.subscription.currency) : undefined}
               valueNote={item.subscription?.priceCents ? PERIODS[item.subscription.period] : undefined}
@@ -89,7 +94,7 @@ export function SaasClient() {
           <div className="space-y-3" data-saas-plans="">{data.plans.map((item) => (
             <PhoneList key={item.id}>
               <PhoneRow icon={Tag} label={`Editar plan ${item.name}`} title={item.name}
-                sub={KINDS.map((kind) => item.limits[kind] === null ? `${LIMITS[kind].many} sin límite` : `${item.limits[kind]!.toLocaleString("es-MX")} ${item.limits[kind] === 1 ? LIMITS[kind].one : LIMITS[kind].many}`).join(" · ")}
+                fields={KINDS.map((kind) => ({ label: LIMITS[kind].many.replace(/^./, (letter) => letter.toUpperCase()), value: item.limits[kind] === null ? "Sin límite" : item.limits[kind]!.toLocaleString("es-MX") }))}
                 pills={<>{!item.active && <Pill>Inactivo</Pill>}{item.trialDays > 0 && <Pill tone="info">{item.trialDays} {item.trialDays === 1 ? "día" : "días"} de prueba</Pill>}{item.businesses === 0 && <Pill>Sin negocios</Pill>}</>}
                 value={item.priceCents === 0 ? "Gratis" : formatMoneyCents(item.priceCents, item.currency)} valueNote={item.priceCents ? PERIODS[item.period] : undefined}
                 onOpen={() => setPlan(item)} />
@@ -119,7 +124,7 @@ function Stat({ label, value, className }: { label: string; value: string; class
 }
 
 /** Un renglón que pertenece al de arriba: sangrado y más ligero. */
-function Nested({ title, sub, end, label, onOpen }: { title: string; sub?: string; end?: React.ReactNode; label?: string; onOpen?: () => void }) {
+function Nested({ title, sub, end, label, onOpen }: { title: string; sub?: React.ReactNode; end?: React.ReactNode; label?: string; onOpen?: () => void }) {
   const body = <><span className="min-w-0 flex-1"><span className="block break-words text-sm font-medium">{title}</span>{sub && <span className="block break-words text-[13px] text-text-2">{sub}</span>}</span><span className="shrink-0 text-right text-sm">{end}</span></>;
   const style = "flex min-h-12 w-full items-center gap-3 py-2 pl-[68px] pr-3.5 text-left";
   return <li className="bg-subtle">{onOpen ? <button type="button" aria-label={label} onClick={onOpen} className={`${style} active:bg-accent`}>{body}</button> : <div className={style}>{body}</div>}</li>;
@@ -136,7 +141,12 @@ function Payments({ clients, payments, reload, onOpen, onPay }: { clients: Busin
   }
   const row = (item: Payment, named = false) => (
     <Nested key={item.id} title={named ? item.organizationName : shortDate(item.paidOn)}
-      sub={[named && shortDate(item.paidOn), PAYMENT_METHODS[item.method], `cubre hasta el ${shortDate(item.coversUntil)}`, item.notes].filter(Boolean).join(" · ")}
+      sub={<DataFields layout="lines" className="mt-0.5" items={[
+        named && { label: "Fecha", value: shortDate(item.paidOn) },
+        { label: "Método", value: PAYMENT_METHODS[item.method] },
+        { label: "Cubre hasta", value: shortDate(item.coversUntil) },
+        item.notes && { label: "Nota", value: item.notes },
+      ]} />}
       end={<>
         <strong className={`block tabular-nums ${item.voided ? "line-through opacity-60" : ""}`}>{formatMoneyCents(item.amountCents, item.currency)}</strong>
         {item.voided ? <Pill tone="danger">Anulado</Pill> : item.canVoid && <Button variant="ghost" className="-mr-2 h-11 px-2 text-danger-text" aria-label={`Anular pago de ${item.organizationName}`} onClick={() => void cancel(item)}>Anular</Button>}

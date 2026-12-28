@@ -35,7 +35,8 @@ import { buildAgentSystemPrompt } from "@/server/ai/prompts";
 import { renderInventoryResults, searchInventory } from "@/server/ai/inventory";
 import { agendaEnabled } from "@/server/agenda/flag";
 import { getSettings } from "@/server/agenda/settings";
-import { bookSlot, offerSlots } from "@/server/agenda/agent";
+import { agendaContext, bookSlot, BOOKING_FAILED, offerSlots, type AgendaTurn } from "@/server/agenda/agent";
+import { dayIsoInTz, dayLabelInTz, timeInTz } from "@/lib/time/slots";
 import { getOffers, mapaDeHuecosParaModelo } from "@/server/agenda/offers";
 import { getBusinessSettings } from "@/server/business-settings";
 import { upsertFicha } from "@/server/bot/ficha";
@@ -284,29 +285,6 @@ export async function runAgentTurn(conversationId: string): Promise<void> {
   const agenda = agendaEnabled();
 
   /**
-   * 015 — Los huecos vigentes, con su instante exacto.
-   *
-   * `book_slot` exige el `startUtc` y `findOffered` compara por epoch, sin
-   * tolerancia. Pero al modelo solo le llegaban el prompt y el historial de
-   * TEXTO, donde están las etiquetas que leyó el cliente —«lun 7 sep, 11:00»—
-   * sin año, sin zona y sin la fecha de hoy. Con eso, acertar el instante era
-   * cuestión de suerte: el rechazo caía siempre en `slot_not_offered`, cuyo
-   * texto es fijo, y la conversación se quedaba en bucle repitiendo la lista.
-   *
-   * Es un agujero de INTEGRACIÓN: las pruebas de contrato pasan porque
-   * inyectan el ISO correcto, que es justo lo que el modelo no tenía.
-   *
-   * Sin oferta vigente no se añade nada, así que el modelo sigue obligado a
-   * ofrecer antes de reservar. Se entrega el catálogo COMPLETO, no solo los
-   * tres que se enseñaron: si el cliente pide otro día, ese hueco ya estaba
-   * registrado como ofrecido y ahora el modelo también lo conoce.
-   *
-   * Reportado por @Diony7004 en #50, con el diagnóstico ya hecho.
-   */
-  const ofertas = agenda ? await getOffers(organizationId, conversationId) : [];
-  const mapaDeHuecos = mapaDeHuecosParaModelo(ofertas);
-
-  /**
    * Nombre del negocio y horario. Se leen aquí porque el modelo los necesita
    * para responder "de qué negocio me hablas" y "¿atendéis los sábados?": el
    * dueño los tiene configurados en Datos de Empresa y en Ajustes → Agenda, y
@@ -316,6 +294,26 @@ export async function runAgentTurn(conversationId: string): Promise<void> {
   const businessHours = agenda
     ? await getSettings(organizationId)
     : null;
+
+  /**
+   * El estado de AHORA. Sin la fecha, «mañana a las 3» no significa nada para el
+   * modelo; sin los horarios ya ofrecidos y las citas del cliente, no sabe qué
+   * puede reservar. Un fallo al leerlos no deja callado al agente.
+   */
+  const now = new Date();
+  const timezone = businessHours?.timezone ?? business.timezone;
+  const nowContext = [
+    `AHORA es ${dayLabelInTz(now.toISOString(), timezone, now)} (${dayIsoInTz(now, timezone)}), ${timeInTz(now.toISOString(), timezone)}, hora de ${timezone}.`,
+  ];
+  if (agenda) {
+    try {
+      nowContext.push(await agendaContext(organizationId, conversationId, timezone, now));
+      const offered = mapaDeHuecosParaModelo(await getOffers(organizationId, conversationId), timezone, now);
+      if (offered) nowContext.push(offered);
+    } catch (err) {
+      console.error(`[agente] no se pudo leer la agenda para el turno: ${err}`);
+    }
+  }
 
   const messages: ChatMessage[] = [
     {
@@ -342,9 +340,7 @@ export async function runAgentTurn(conversationId: string): Promise<void> {
      * Va AL FINAL, después del historial: es el estado de AHORA, y ponerlo
      * antes lo dejaría enterrado bajo la conversación en cuanto esta crezca.
      */
-    ...(mapaDeHuecos
-      ? [{ role: "system" as const, content: mapaDeHuecos }]
-      : []),
+    { role: "system" as const, content: nowContext.join("\n\n") },
     ...(keywordStageMoved
       ? [{
           role: "system" as const,
@@ -446,38 +442,45 @@ export async function runAgentTurn(conversationId: string): Promise<void> {
     action = { ...action, ficha: undefined };
   }
 
-  // 015 — Agenda. Un fallo del motor degrada el turno (el agente responde sin
-  // agendar), nunca lo tumba: quedarse callado es peor que no agendar.
+  // 015 — Agenda. Un fallo del motor no tumba el turno: se le dice al cliente
+  // que se le confirmará. Quedarse callado es peor que no agendar.
   if (action.action === "offer_slots" || action.action === "book_slot") {
     if (!agenda) {
       action = degradeAction(action);
     } else {
+      let turn: AgendaTurn;
       try {
-        const turn =
+        turn =
           action.action === "offer_slots"
             ? await offerSlots({
                 organizationId,
                 conversationId,
+                date: action.date,
+                time: action.time,
                 intro: action.reply,
               })
             : await bookSlot({
                 organizationId,
                 conversationId,
-                startUtc: action.startUtc,
+                date: action.date,
+                time: action.time,
+                title: action.title,
+                reschedule: action.reschedule ?? false,
                 confirmation: action.reply,
               });
-        await deliverReply(conversation, turn.text);
-        if (turn.ok) {
-          publish(organizationId, {
-            type: "conversation.updated",
-            data: { conversation: { id: conversationId } },
-          });
-        }
-        return;
       } catch (err) {
         console.error(`[agente] el motor de agenda falló: ${err}`);
-        action = degradeAction(action);
+        // Jamás la frase del modelo: diría «¡Listo, te agendé!» sin haber cita.
+        turn = { ok: false, text: BOOKING_FAILED };
       }
+      await deliverReply(conversation, turn.text);
+      if (turn.ok) {
+        publish(organizationId, {
+          type: "conversation.updated",
+          data: { conversation: { id: conversationId } },
+        });
+      }
+      return;
     }
   }
 

@@ -118,7 +118,7 @@ export function InlineField({
           value={draft ?? value}
           disabled={busy}
           onChange={(event) => { setDraft(event.target.value); void commit(event.target.value); }}
-          className={cn(VALUE, EDITABLE, UNDERLINE, "appearance-none truncate border-0 max-md:!bg-none bg-transparent", value ? tone : "text-muted-foreground", valueClassName)}
+          className={cn(VALUE, EDITABLE, UNDERLINE, "appearance-none truncate border-0 max-md:!bg-none max-md:!pr-0 bg-transparent", value ? tone : "text-muted-foreground", valueClassName)}
         >
           {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select>
@@ -128,7 +128,7 @@ export function InlineField({
           type="button"
           aria-label={`${label}: ${shown || "sin capturar"}. Editar`}
           onClick={() => { setError(""); setDraft(value); }}
-          className={cn(VALUE, EDITABLE, "flex items-center gap-2", shown ? tone : "text-muted-foreground", valueClassName)}
+          className={cn(VALUE, EDITABLE, "flex items-center", shown ? tone : "text-muted-foreground", valueClassName)}
         >
           <span className={cn("min-w-0 whitespace-pre-wrap break-words", UNDERLINE)}>{shown || "Sin capturar"}</span>
         </button>

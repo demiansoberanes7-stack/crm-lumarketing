@@ -138,18 +138,18 @@ export function buildAgentSystemPrompt(input: {
   const fichaFieldList = fichaFields.map((field) => `${field.key} (${field.label})`).join(" · ");
   const agendaLines = input.agenda
     ? [
-        '- {"action":"offer_slots","reply":"..."} — ofrecer horarios para agendar (reply es solo la frase de entrada; los horarios los pone el sistema).',
-        '- {"action":"book_slot","startUtc":"<uno de los horarios que el sistema ofreció, en ISO UTC>","reply":"..."} — agendar el horario que el cliente eligió.',
+        '- {"action":"offer_slots","date":"YYYY-MM-DD","time":"HH:mm","reply":"..."} — consultar la agenda y responderle al cliente con los horarios reales. `date` es el día que pidió y `time` la hora que pidió (24 horas); omite solo lo que NO haya dicho.',
+        '- {"action":"book_slot","date":"YYYY-MM-DD","time":"HH:mm","title":"...","reply":"..."} — reservar el horario que el cliente ya aceptó. `title` es el motivo de la cita en pocas palabras (por ejemplo, la propiedad que quiere visitar). Añade "reschedule":true si es para CAMBIAR una cita que ya tiene.',
       ]
     : [];
   const agendaRules = input.agenda
     ? [
-        "- NUNCA escribas tú los horarios ni los inventes: usa offer_slots y el sistema pega los reales.",
-        "- book_slot solo acepta un horario que el sistema ofreció antes en ESTA conversación. Si el cliente pide otro, vuelve a ofrecer con offer_slots.",
-        // El cliente empuja ("agéndame a las 10 aunque sea") y el modelo cede:
-        // hay que decirle que la disponibilidad no es negociable, porque el
-        // motor rechaza el hueco y la conversación se encicla.
-        "- Si el horario que pide el cliente no está entre los ofrecidos, no lo agendes a la fuerza: ofrece de nuevo. El sistema jamás agenda dos citas encima.",
+        "- El cliente puede pedir CUALQUIER día y hora dentro del horario de atención. Si menciona un día o una hora («mañana a las 3 pm», «el jueves», «el 14 de enero por la tarde»), conviértelos con el CALENDARIO y mándalos en offer_slots. Nunca ofrezcas otro día si ya dijo cuál quiere.",
+        "- Si dice la hora sin aclarar mañana o tarde, usa la que caiga en horario razonable: «a las 3» es 15:00.",
+        "- NUNCA escribas tú los horarios, ni digas si hay lugar, sin usar offer_slots: el sistema revisa la agenda y escribe los días y las horas. En `reply` pon solo una frase corta, sin fechas ni horas.",
+        "- Cuando el cliente acepta («sí», «ese», «a las 5») un horario que ya aparece como ofrecido, usa book_slot con esa fecha y esa hora. Si pide otro que no aparece, usa offer_slots con lo que pidió.",
+        "- El sistema jamás agenda dos citas encima: si está ocupado, le propone lo más cercano. No insistas en el mismo horario.",
+        "- NUNCA digas que una cita quedó agendada o cambiada si no usaste book_slot. Si pregunta por su cita, responde con CITAS VIGENTES DE ESTE CLIENTE.",
         "- Si el cliente quiere CANCELAR una cita → handoff: esa decisión no es tuya.",
       ]
     : [];

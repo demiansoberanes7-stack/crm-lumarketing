@@ -75,7 +75,7 @@ try {
   const phoneField = page.locator('[data-supplier-record] [data-inline-field="Teléfono"]');
   await phoneField.scrollIntoViewIfNeeded();
   const target = await phoneField.getByRole("button").boundingBox();
-  check("cada dato del proveedor se toca cómodo y sin lápiz a la vista", target.height >= 44 && (await phoneField.getByRole("button").locator("svg").count()) === 0, target);
+  check("cada dato del proveedor se toca cómodo y sin lápiz", target.height >= 44 && await page.locator("[data-supplier-record] [data-inline-field] button svg").count() === 0, target);
   await phoneField.getByRole("button").tap();
   await page.waitForTimeout(500);
   const middle = await phoneField.locator("input").evaluate((el) => { const box = el.getBoundingClientRect(); return (box.top + box.bottom) / 2 / innerHeight; });

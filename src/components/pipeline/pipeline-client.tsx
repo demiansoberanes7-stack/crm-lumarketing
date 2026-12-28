@@ -1,6 +1,7 @@
 "use client";
 
 import { useTapAway } from "@/lib/use-tap-away";
+import { DataFields } from "@/components/ui/data-fields";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -709,9 +710,11 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
             </Card>
           </div>
         </CollapsibleSection>
-        <div className="mt-3 text-xs text-muted-foreground">
-          {leads.length} {pipelineLabel.toLowerCase()} · Conversión {conversion}% · Ponderado {formatMoneyCents(pipelineTotal, currency)}
-        </div>
+        <DataFields className="mt-3 max-w-lg" columns={3} items={[
+          { label: pipelineLabel, value: leads.length },
+          { label: "Conversión", value: `${conversion}%` },
+          { label: "Ponderado", value: formatMoneyCents(pipelineTotal, currency) },
+        ]} />
         {onlyUntouched && (
           <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-border bg-subtle px-3 py-2 text-xs text-text-2">
             <span>Filtro activo: prospectos sin actividad en 7 días o más</span>
