@@ -92,7 +92,7 @@ const { page } = ui;
 // ── Plantilla, captura y fórmulas ──
 await page.goto(`${BASE}/hojas`, { timeout: 90_000 });
 await page.getByRole("button", { name: /Plan estratégico/ }).waitFor();
-check("la lista vacía ofrece las siete plantillas", (await page.locator("main section button").count()) === 7);
+check("la lista vacía ofrece las siete plantillas", (await page.locator("main section button:not([aria-label])").count()) === 7);
 await ui.shot("plantillas");
 await page.getByRole("button", { name: /Plan estratégico/ }).click();
 await page.waitForURL(/\/hojas\/sht/, { timeout: 60_000 });

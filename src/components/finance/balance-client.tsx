@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { DataFields } from "@/components/ui/data-fields";
 import {
+  CalendarClock,
   DollarSign,
   TrendingDown,
   TrendingUp,
@@ -28,6 +29,14 @@ import { matchesAllTerms } from "@/lib/search";
 import { PageHeader } from "@/components/page-header";
 import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { confirmAction } from "@/components/ui/confirm";
+import { RegisterDialog, type RegisterOption } from "@/components/ui/register-options";
+
+type Registrable = "pago" | "gasto" | "cuenta";
+const REGISTER_OPTIONS: RegisterOption<Registrable>[] = [
+  { id: "pago", icon: TrendingUp, label: "Pago recibido", description: "Dinero que entró a tu negocio." },
+  { id: "gasto", icon: TrendingDown, label: "Gasto", description: "Dinero que salió de tu negocio." },
+  { id: "cuenta", icon: CalendarClock, label: "Cuenta por cobrar", description: "Dinero que te deben y aún no pagan." },
+];
 
 interface Balance {
   ingresos: number;
@@ -100,9 +109,7 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
   const [data, setData] = useState<BalanceData | null>(null);
-  const [showPaymentDialog, setShowPaymentDialog] = useState(false);
-  const [showExpenseDialog, setShowExpenseDialog] = useState(false);
-  const [showReceivable, setShowReceivable] = useState(false);
+  const [register, setRegister] = useState<"menu" | Registrable | null>(null);
   const [from, setFrom] = useState(() => zonedMonthBounds().from);
   const [to, setTo] = useState(() => zonedMonthBounds().to);
   const [period, setPeriod] = useState("");
@@ -230,18 +237,19 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
     ...expenses.map((item) => ({ id: item.id, kind: "expense" as const, title: item.descripcion, date: item.fecha, amount: item.monto, detail: [{ label: "Método", value: item.metodo }, { label: "Categoría", value: item.categoria }, { label: "Proveedor", value: item.proveedor }, { label: "Expediente", value: item.expedienteTitle }] })),
   ].sort((a, b) => b.date.localeCompare(a.date));
 
+  const registerProps = {
+    onClose: () => setRegister(null),
+    onBack: () => setRegister("menu"),
+    onSaved: () => { setRegister(null); void refetch(); },
+  };
+
   return (
     <div className="flex h-full flex-col">
       <PageHeader
         module="Comercial · Crédito y Balance"
         title="Balance general"
-        actions={
-          <>
-            <Button size="sm" variant="outline" onClick={() => setShowReceivable(true)}>Agregar cuenta por cobrar</Button>
-            <Button size="sm" variant="outline" onClick={() => setShowExpenseDialog(true)}>Agregar gasto</Button>
-            <AddButton onClick={() => setShowPaymentDialog(true)}>Registrar pago</AddButton>
-          </>
-        }
+        phoneExtras
+        actions={<AddButton onClick={() => setRegister("menu")}>Registrar</AddButton>}
       >
         <ModuleSearch className="mt-3" value={query} onChange={setQuery} placeholder="Buscar pago o gasto…" />
         {tabs}
@@ -256,7 +264,6 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
           <PdfActions url={`/api/finances/balance?format=pdf&${period}`} filename="Balance-ZORRO-TECH.pdf" />
         </div>
         {error && <p role="alert" className="text-destructive">{error}</p>}
-        {showReceivable && <NewReceivable onClose={() => setShowReceivable(false)} onSaved={() => { setShowReceivable(false); void refetch(); }} />}
         {phone && (
           <section aria-label="Neto del periodo" className="mb-6 rounded-[16px] border bg-card p-4 shadow-xs" data-net-card>
             <p className="text-sm text-text-2">{period ? "Neto del periodo" : "Neto de este mes"}</p>
@@ -487,27 +494,10 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
         </section>
       </div>
 
-      {showPaymentDialog && (
-        <NewPaymentDialog
-          timezone={data?.timezone}
-          onClose={() => setShowPaymentDialog(false)}
-          onSaved={() => {
-            setShowPaymentDialog(false);
-            void refetch();
-          }}
-        />
-      )}
-
-      {showExpenseDialog && (
-        <NewExpenseDialog
-          timezone={data?.timezone}
-          onClose={() => setShowExpenseDialog(false)}
-          onSaved={() => {
-            setShowExpenseDialog(false);
-            void refetch();
-          }}
-        />
-      )}
+      {register === "menu" && <RegisterDialog options={REGISTER_OPTIONS} onPick={setRegister} onClose={() => setRegister(null)} />}
+      {register === "pago" && <NewPaymentDialog timezone={data?.timezone} {...registerProps} />}
+      {register === "gasto" && <NewExpenseDialog timezone={data?.timezone} {...registerProps} />}
+      {register === "cuenta" && <NewReceivable {...registerProps} />}
     </div>
   );
 }

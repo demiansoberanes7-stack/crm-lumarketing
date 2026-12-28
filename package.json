@@ -33,6 +33,7 @@
     "test:e2e:calendario-dia": "node scripts/e2e-calendario-dia.mjs",
     "test:e2e:meta-ads": "node scripts/e2e-meta-ads.mjs",
     "test:e2e:panel-seguridad": "node scripts/e2e-panel-seguridad.mjs",
+    "test:e2e:registrar": "node scripts/e2e-registrar.mjs",
     "test:e2e:movil": "node scripts/e2e-movil.mjs",
     "test:e2e:projects": "node scripts/e2e-projects-tasks.mjs",
     "plugin:build:wordpress-connect": "node scripts/build-wordpress-connect-plugin.mjs",
