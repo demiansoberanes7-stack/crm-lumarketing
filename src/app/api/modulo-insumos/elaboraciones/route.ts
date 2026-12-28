@@ -3,6 +3,7 @@ import { z } from "zod";
 import { parseBody, withAuth } from "@/lib/api";
 import { listModuloProductions, registerModuloProduction } from "@/server/modulo-insumos/service";
 import { moduloInsumosErrorResponse } from "@/server/modulo-insumos/http";
+import { notifySoon } from "@/server/notifications/events";
 import { ensureModuloInsumosSchema } from "@/server/modulo-insumos/schema";
 
 export const dynamic = "force-dynamic";
@@ -53,6 +54,9 @@ export const POST = withAuth(async (session, request: Request) => {
       userId: session.userId,
       ...body.data,
     });
+    notifySoon(session.organizationId, "supply.low");
+    notifySoon(session.organizationId, "supply.out");
+    notifySoon(session.organizationId, "production.created");
     return Response.json({ ok: true, ...result }, { status: result.duplicate ? 200 : 201 });
   } catch (error) {
     return moduloInsumosErrorResponse(error);

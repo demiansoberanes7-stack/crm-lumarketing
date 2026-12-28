@@ -75,16 +75,40 @@ try {
   await tabsAt("/balance", 'main [role="tab"][aria-selected="true"]', ["Balance", "Crédito", "Deudas", "Crédito"]);
   await page.goto("/pipeline");
   const stage = page.locator('main [data-swipe-tabs] [aria-pressed="true"]');
-  await stage.waitFor();
+  await stage.waitFor({ state: "attached" });
   await page.waitForTimeout(900);
-  const first = await stage.innerText();
+  const stageName = () => stage.textContent();
+  const first = await stageName();
   await swipe(320, 90, 700);
-  check("en Pipeline deslizar pasa a la primera etapa", first.startsWith("Todas") && !(await stage.innerText()).startsWith("Todas"), [first, await stage.innerText()]);
+  const second = await stageName();
+  check("en Pipeline deslizar pasa a la primera etapa", first.startsWith("Todas") && !second.startsWith("Todas"), [first, second]);
   await swipe(90, 320, 700);
-  check("y deslizar de regreso vuelve a «Todas» sin abrir el menú", (await stage.innerText()).startsWith("Todas") && !(await menuOpen()));
+  check("y deslizar de regreso vuelve a «Todas» sin abrir el menú", (await stageName()).startsWith("Todas") && !(await menuOpen()));
   await shot("deslizar-pestanas");
   await swipe(90, 330, 700);
   check("en la primera pestaña, a la derecha sigue abriendo el menú", await menuOpen());
+
+  await page.goto("/settings/branding");
+  await page.locator('[data-settings-tab="Marca"]').waitFor();
+  await page.waitForTimeout(900);
+  const settingsPath = async (from, to, path) => { await swipe(from, to, 790); await page.waitForURL(`**${path}`, { timeout: 15_000 }).catch(() => undefined); await page.waitForTimeout(900); return new URL(page.url()).pathname === path; };
+  check("en Ajustes deslizar pasa a la pantalla de junto", await settingsPath(320, 90, "/settings/ficha"), page.url());
+  check("y de regreso", await settingsPath(90, 320, "/settings/branding") && !(await menuOpen()), page.url());
+  await page.goto("/settings/ficha");
+  await page.waitForTimeout(1200);
+  await swipe(320, 90, 790);
+  await page.waitForTimeout(2500);
+  check("en la última pantalla sigue el apartado de junto", !["/settings/ficha", "/settings/branding"].includes(new URL(page.url()).pathname), page.url());
+
+  // ── Tocar en el menú el módulo abierto ──
+  await page.goto("/inbox");
+  await page.getByText("Ana Prueba").first().click();
+  await page.locator("[data-chat-open]").waitFor();
+  await page.waitForTimeout(600);
+  await swipe(90, 330, 300);
+  await page.locator("#menu-principal").getByRole("link", { name: "Bandeja" }).tap();
+  await page.waitForTimeout(1500);
+  check("tocar Bandeja dentro de un chat regresa a la lista", (await page.locator("[data-chat-open]").count()) === 0 && await page.getByText("Ana Prueba").first().isVisible() && !(await menuOpen()));
   const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
   for (const [path, name, slug] of [["/prospectos", "Ana Prueba", "prospectos"], ["/contacts", "Leo Cliente", "clientes"]]) {

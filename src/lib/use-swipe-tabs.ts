@@ -4,9 +4,10 @@ import { useEffect } from "react";
 import { scrollsSideways } from "@/lib/use-swipe-menu";
 
 const STRIP = '[role="tablist"], [data-swipe-tabs]';
-const TAB = '[role="tab"], [aria-pressed]';
-const ACTIVE = '[aria-selected="true"], [aria-pressed="true"]';
-const BUSY = 'input, textarea, select, audio, video, canvas, [contenteditable="true"], [role="dialog"], [data-swipe-row], [data-no-swipe], .touch-none, .leaflet-container';
+const TAB = '[role="tab"], [aria-pressed], a[data-settings-tab]';
+const ACTIVE = '[aria-selected="true"], [aria-pressed="true"], [aria-current="page"]';
+/** Los campos sí se cruzan: están por toda la pantalla de Ajustes. Solo se respeta donde se escribe. */
+const BUSY = 'input[type="range"], :focus, audio, video, canvas, [contenteditable="true"], [role="dialog"], [data-swipe-row], [data-no-swipe], .touch-none, .leaflet-container';
 /** Safari usa el borde para volver a la página anterior. */
 const EDGE_PX = 24;
 const START_PX = 10;
@@ -18,14 +19,21 @@ export function neighborTab(count: number, active: number, step: 1 | -1): number
   return active < 0 || next < 0 || next >= count ? null : next;
 }
 
-/** El botón vecino en las pestañas de la pantalla. Solo cuenta lo que está a la vista. */
+/**
+ * El botón vecino en las pestañas de la pantalla. Si hay pestañas dentro de
+ * otras manda la de adentro; al llegar a su orilla sigue la de afuera, y en
+ * Ajustes, el apartado de junto (`data-swipe-beyond`).
+ */
 export function tabBeside(step: 1 | -1): HTMLElement | null {
-  const strip = [...document.querySelectorAll<HTMLElement>("main " + STRIP.split(", ").join(", main "))]
-    .find((node) => node.offsetParent && !node.closest('[data-no-swipe], [role="dialog"]'));
-  if (!strip) return null;
-  const tabs = [...strip.querySelectorAll<HTMLElement>(TAB)].filter((tab) => !tab.matches(":disabled"));
-  const next = neighborTab(tabs.length, tabs.findIndex((tab) => tab.matches(ACTIVE)), step);
-  return next === null ? null : tabs[next]!;
+  const strips = [...document.querySelectorAll<HTMLElement>(STRIP)]
+    // En el teléfono las etapas del Pipeline pueden estar guardadas en «Opciones».
+    .filter((node) => node.closest("main") && (node.offsetParent || node.matches("[data-phone-extra]")) && !node.closest('[data-no-swipe], [role="dialog"]'));
+  for (const strip of strips.reverse()) {
+    const tabs = [...strip.querySelectorAll<HTMLElement>(TAB)].filter((tab) => !tab.matches(":disabled"));
+    const next = neighborTab(tabs.length, tabs.findIndex((tab) => tab.matches(ACTIVE)), step);
+    if (next !== null) return tabs[next]!;
+  }
+  return document.querySelector<HTMLElement>(`main [data-swipe-beyond="${step}"]`);
 }
 
 /** ¿Deslizar aquí a la derecha regresa de pestaña? Entonces no abre el menú. */

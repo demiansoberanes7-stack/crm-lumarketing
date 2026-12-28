@@ -1,11 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import type { Branding } from "@/lib/branding";
 import type { ThemePreference } from "@/lib/theme";
 import type { NavPreferences } from "@/config/nav";
-import { AppNav } from "@/components/app-nav";
+import { AppNav, MODULE_HOME } from "@/components/app-nav";
 import { FormGuide, guideScope } from "@/components/form-guide";
 import { ConfirmHost } from "@/components/ui/confirm";
 import { DialogFocus } from "@/components/dialog-focus";
@@ -186,6 +186,14 @@ export function AppShell({
   useSwipeMenu(navOpen, setNavOpen, "menu-principal", returnsToTab);
   useSwipeTabs();
 
+  // Montar de nuevo la pantalla la deja como al entrar: el chat abierto vuelve a la lista.
+  const [visit, setVisit] = useState(0);
+  useEffect(() => {
+    const home = () => { setVisit((current) => current + 1); setNavOpen(false); };
+    window.addEventListener(MODULE_HOME, home);
+    return () => window.removeEventListener(MODULE_HOME, home);
+  }, []);
+
   useCommandPaletteShortcut(useCallback(() => setSearchOpen((o) => !o), []));
 
   // Navegar = cerrar el cajón. Sin esto, tocar "Pipeline" deja el velo encima
@@ -258,7 +266,7 @@ export function AppShell({
         {push && <PushBridge />}
 
         {visiting && <VisitingBanner businessName={visiting} />}
-        <main className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">{children}</main>
+        <main className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain"><Fragment key={visit}>{children}</Fragment></main>
       </div>
 
       <FormGuide />

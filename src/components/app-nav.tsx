@@ -118,6 +118,9 @@ function avatarOption(value: string | null | undefined) {
 const VERSION_CLASS =
   "mt-2 hidden text-center font-mono text-[10px] tracking-[0.06em] text-text-2 lg:block";
 
+/** Se tocó en el menú el módulo que ya está abierto: vuelve a su pantalla principal. */
+export const MODULE_HOME = "crm:inicio-del-modulo";
+
 export function AppNav({
   branding,
   businessLogoUrl,
@@ -589,6 +592,7 @@ function NavRow({
   return (
     <Link
       href={item.href}
+      onClick={() => { if (pathname === item.href) window.dispatchEvent(new Event(MODULE_HOME)); }}
       className={navItemClass(active, collapsed, pillReady)}
       aria-label={item.label}
       aria-current={active ? "page" : undefined}
