@@ -145,7 +145,10 @@ try {
       await menu.waitFor();
       const shown = await menu.evaluate((node) => {
         const box = node.getBoundingClientRect();
-        const covered = [[box.left + 6, box.top + 8], [box.right - 6, box.top + 8], [box.left + 6, box.bottom - 8], [box.right - 6, box.bottom - 8]].filter(([x, y]) => !node.contains(document.elementFromPoint(x, y)));
+        // Por dentro de la curva de la esquina: a 6 u 8 px del borde el punto cae
+        // fuera del menú cuando el radio es de 24 px, y no lo tapa nada.
+        const inset = Math.max(8, parseFloat(getComputedStyle(node).borderTopLeftRadius) / 2 || 0);
+        const covered = [[box.left + inset, box.top + inset], [box.right - inset, box.top + inset], [box.left + inset, box.bottom - inset], [box.right - inset, box.bottom - inset]].filter(([x, y]) => !node.contains(document.elementFromPoint(x, y)));
         return { left: Math.round(box.left), right: Math.round(box.right), covered: covered.length };
       });
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/menu-${path.slice(1)}-${i}.png` });
