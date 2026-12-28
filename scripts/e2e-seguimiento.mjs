@@ -1,5 +1,5 @@
 /**
- * E2E de citas y tareas vencidas: aviso a los 10 minutos, ventana al entrar,
+ * E2E de citas y tareas vencidas: aviso a los 15 minutos, ventana al entrar,
  * los cuatro resultados, archivadas, métricas, permisos y lo dejado para después.
  *
  * Requiere AGENDA, NOTIFICATIONS, FUNCIONES_NUEVAS=push, PUSH_TRUSTED_HOSTS=127.0.0.1
@@ -93,21 +93,21 @@ try {
   };
   const tarea = async (body) => (await owner.api("/api/tareas", "POST", { assigneeId: ownerId, ...body }));
 
-  // ── Aviso a los 10 minutos ──
+  // ── Aviso a los 15 minutos ──
   await until(() => sql`select id from alert_rule where organization_id = ${org} and event_type = 'booking.unresolved'`, (rows) => rows.length > 0);
   // Las reglas ya llevaban tiempo: la cita vieja queda fuera, la reciente no.
   await sql`update alert_rule set created_at = created_at - interval '30 minutes' where organization_id = ${org}`;
   await cita("vieja", "Cita vieja", -2 * DAY);
-  await cita("aviso", "Capacitación Madi", -11 * MIN);
-  await cita("pronto", "Apenas empezó", -5 * MIN);
+  await cita("aviso", "Capacitación Madi", -16 * MIN);
+  await cita("pronto", "Apenas empezó", -12 * MIN);
   await cita("futura", "Cita futura", DAY);
   const alerts = () => sql`select title, body, href, subject_id from notification where organization_id = ${org} and subject_type in ('booking_follow_up', 'task_follow_up')`;
-  await tarea({ title: "Llamar al notario", startAt: utc(-45 * MIN), endAt: utc(-15 * MIN) });
+  await tarea({ title: "Llamar al notario", startAt: utc(-50 * MIN), endAt: utc(-20 * MIN) });
   const sent = await until(alerts, (rows) => rows.length >= 2);
   await wait(1_500);
   const mine = sent.find((row) => row.subject_id === bookings.aviso);
-  check("a los 10 minutos avisa de la cita y de la tarea con horario", sent.length === 2 && mine && sent.some((row) => row.title.includes("Llamar al notario")), sent);
-  check("no manda ráfaga por lo viejo ni avisa antes de los 10 minutos", !sent.some((row) => [bookings.vieja, bookings.pronto].includes(row.subject_id)), sent);
+  check("a los 15 minutos avisa de la cita y de la tarea con horario", sent.length === 2 && mine && sent.some((row) => row.title.includes("Llamar al notario")), sent);
+  check("no manda ráfaga por lo viejo ni avisa antes de los 15 minutos", !sent.some((row) => [bookings.vieja, bookings.pronto].includes(row.subject_id)), sent);
   check("el aviso abre la ventana en su cita", mine?.href === `/bookings?seguimiento=${bookings.aviso}` && mine.title.includes("¿Se hizo la cita?"), mine);
   await until(async () => pushes, (count) => count >= 2, 20_000);
   check("sale como notificación del teléfono", pushes >= 2, pushes);

@@ -107,12 +107,12 @@ anterior no necesita tocar la base.
 
 ## Citas y tareas vencidas
 
-Diez minutos después de la hora fijada, una cita o una tarea que sigue abierta avisa a su responsable y, al entrar al CRM, sale una ventana que pregunta en qué terminó.
+Quince minutos después de la hora fijada, una cita o una tarea que sigue abierta avisa a su responsable y, al entrar al CRM, sale una ventana que pregunta en qué terminó.
 
 | Qué | Cuándo cuenta | Aviso |
 |---|---|---|
-| Cita | 10 minutos después de su hora de inicio | Regla «¿Se hizo la cita?» |
-| Tarea con horario | 10 minutos después de su hora de fin | Regla «¿Se hizo la tarea?» |
+| Cita | 15 minutos después de su hora de inicio | Regla «¿Se hizo la cita?» |
+| Tarea con horario | 15 minutos después de su hora de fin | Regla «¿Se hizo la tarea?» |
 | Tarea con día y sin hora | Al terminar ese día, en la hora del negocio | Regla «Tarea vencida», a las 8 de la mañana siguiente |
 
 | Respuesta | Cita | Tarea |

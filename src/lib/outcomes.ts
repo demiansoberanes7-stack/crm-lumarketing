@@ -2,7 +2,7 @@ import { z } from "zod";
 import { parseClock, parseDay } from "@/lib/time/slots";
 
 /** Lo que se espera después de la hora fijada antes de preguntar en qué terminó. */
-export const FOLLOW_UP_AFTER_MINUTES = 10;
+export const FOLLOW_UP_AFTER_MINUTES = 15;
 /** Parámetro con el que un aviso abre la ventana en su cita o tarea. */
 export const FOLLOW_UP_PARAM = "seguimiento";
 /** Se emite al guardar un resultado, para que la pantalla de atrás se actualice. */
