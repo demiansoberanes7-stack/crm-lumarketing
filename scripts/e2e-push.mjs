@@ -159,7 +159,7 @@ try {
   const iconOf = async () => { const html = await (await owner.context.request.get(`${BASE}/notificaciones`)).text(); return html.match(/rel="apple-touch-icon" href="([^"]+)"/)?.[1]?.replaceAll("&amp;", "&"); };
   const oldIcon = await iconOf();
   const orange = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGN4UKDwoECBAUIBACtOBcHUMyyRAAAAAElFTkSuQmCC", "base64");
-  const uploaded = await owner.context.request.put(`${BASE}/api/settings/branding/favicon`, { headers: { origin: BASE }, multipart: { file: { name: "zorro.png", mimeType: "image/png", buffer: orange } } });
+  const uploaded = await owner.context.request.put(`${BASE}/api/settings/branding/favicon`, { headers: { origin: BASE, "content-type": "image/png" }, data: orange });
   const newIcon = await iconOf();
   check("al cambiar el icono, el de la pantalla de inicio cambia de dirección", uploaded.ok() && Boolean(newIcon) && newIcon !== oldIcon, [uploaded.status(), oldIcon, newIcon]);
   const { default: sharp } = await import("sharp");

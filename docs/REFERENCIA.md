@@ -6,10 +6,10 @@
 | Qué | Cuántas |
 | --- | --- |
 | Pantallas | 98 |
-| Direcciones de API | 368 |
-| Tablas declaradas en `schema.ts` | 181 |
-| Migraciones registradas | 171 (última: `0180_message_alert_now`, `when` 1798700000037) |
-| Procesos de fondo | 21 |
+| Direcciones de API | 369 |
+| Tablas declaradas en `schema.ts` | 183 |
+| Migraciones registradas | 172 (última: `0181_message_alert_now`, `when` 1798700000038) |
+| Procesos de fondo | 22 |
 | Variables de entorno | 87 |
 
 ## Pantallas
@@ -730,6 +730,7 @@
 | `/api/settings/mercado-libre` | GET, PUT, DELETE | Propietario |
 | `/api/settings/messenger` | GET, PUT, DELETE | Propietario |
 | `/api/settings/messenger/webhook` | GET, POST | Propietario |
+| `/api/settings/meta-leads` | GET, POST, PUT, DELETE | Propietario |
 | `/api/settings/modules` | GET, PATCH | Propietario |
 | `/api/settings/notifications/devices` | GET | Administración |
 | `/api/settings/notifications/devices/[id]` | DELETE | Administración |
@@ -936,6 +937,8 @@
 | `message` | `message` |  |
 | `messenger_credentials` | `messengerCredentials` |  |
 | `meta_credentials` | `metaCredentials` |  |
+| `meta_form_lead` | `metaFormLead` | Un envío de un formulario instantáneo de Meta. |
+| `meta_lead_event` | `metaLeadEvent` | Avance de un prospecto que se le reporta a Meta. |
 | `notification` | `notification` | Aviso de una persona. |
 | `notification_delivery` | `notificationDelivery` | Cola e historial de envíos, uno por canal. |
 | `notification_group` | `notificationGroup` |  |
@@ -1015,6 +1018,7 @@ Arrancan con la aplicación desde `src/instrumentation.ts`.
 - worker de campañas
 - worker de Google Business
 - worker de Meta Ads
+- formularios de Meta
 - worker de comentarios
 - worker de Mercado Libre
 - worker de correo
