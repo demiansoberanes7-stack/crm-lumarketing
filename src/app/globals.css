@@ -298,37 +298,39 @@
     letter-spacing: -0.035em;
     line-height: 1.2;
   }
-  .form-dialog-tabs {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    flex: none;
-    overflow: hidden;
-    border-bottom: 1px solid var(--border-strong);
-    background: var(--bg);
-  }
-  .form-dialog-tab {
+  .form-dialog-pills {
     position: relative;
     display: flex;
-    min-width: 0;
-    min-height: 72px;
+    flex: none;
+    gap: 8px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    border-bottom: 1px solid var(--border-strong);
+    background: var(--bg);
+    padding: 10px clamp(14px, 4vw, 42px);
+    scrollbar-width: none;
+  }
+  .form-dialog-pills::-webkit-scrollbar { display: none; }
+  .form-dialog-pill {
+    display: inline-flex;
+    min-height: 44px;
     flex: none;
     align-items: center;
-    justify-content: flex-start;
-    gap: 9px;
-    border: 0;
-    border-bottom: 3px solid transparent;
-    background: transparent;
-    padding: 10px 8px;
+    gap: 8px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background: var(--bg-subtle);
+    padding: 0 16px;
     color: var(--text-2);
-    font-size: .84rem;
-    font-weight: 650;
-    line-height: 1.2;
-    text-align: left;
-    cursor: pointer;
+    font-size: .92rem;
+    font-weight: 550;
+    white-space: nowrap;
   }
-  .form-dialog-tab[aria-selected="true"] {
-    border-bottom-color: var(--accent);
+  .form-dialog-pill[aria-current="step"] {
+    border-color: var(--accent);
+    background: var(--accent-tint);
     color: var(--accent-text);
+    font-weight: 650;
   }
   .form-dialog-scroll {
     min-height: 0;
@@ -384,17 +386,6 @@
     }
     .form-dialog-header {
       padding: 12px 16px;
-    }
-    .form-dialog-tabs {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      overflow: hidden;
-    }
-    .form-dialog-tab {
-      min-height: 46px;
-      gap: 7px;
-      padding: 5px 6px;
-      font-size: .8rem;
-      line-height: 1.2;
     }
     .form-dialog-scroll {
       padding: 14px;

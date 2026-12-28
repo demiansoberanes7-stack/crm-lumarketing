@@ -80,6 +80,7 @@ const next = () => press("Siguiente");
 const titulo = "CASA EN VENTA | CAMINO VERDE, TIJUANA";
 await page.getByRole("button", { name: "Opciones" }).click();
 await page.getByRole("button", { name: "Agregar propiedad" }).first().click();
+await page.locator("[data-register-option=manual]").click();
 const enlace = "https://maps.app.goo.gl/jFAf4Ya7kqfA3ReH6";
 await page.route("**/api/catalog/location-from-map-url", (route) =>
   route.fulfill({ json: { location: { canonicalUrl: enlace, query: null, latitude: "32.5014766", longitude: "-116.8568329" } } }));
@@ -202,7 +203,7 @@ for (const [name, description] of Object.entries(textos)) {
 }
 await admin.goto(`${BASE}/catalog`, { waitUntil: "networkidle" });
 const formulario = admin.getByRole("dialog", { name: /^(Agregar|Editar) propiedad$/ });
-// Sin pestañas: se avanza o regresa hasta el paso que dice el encabezado.
+// Se avanza o regresa con los botones hasta el paso que dice el encabezado.
 const PASOS = ["Ubicación", "Características", "Multimedia", "Publicación"];
 const paso = async (name) => {
   for (let i = 0; i < 4; i++) {
@@ -211,6 +212,10 @@ const paso = async (name) => {
     if (actual === meta) return;
     await formulario.getByRole("button", { name: actual < meta ? "Siguiente" : "Anterior", exact: true }).click();
   }
+};
+const cancelar = async () => {
+  await formulario.getByRole("button", { name: "Más acciones" }).click();
+  await formulario.getByRole("menuitem", { name: "Cancelar" }).click();
 };
 const abrirEdicion = async (name) => {
   await admin.getByRole("button", { name: `Ver ficha de ${name}` }).getByText(name, { exact: true }).click();
@@ -222,15 +227,17 @@ for (const [name, description] of Object.entries(textos)) {
   await abrirEdicion(name);
   const visto = await descripcion();
   check(`«${name}» se edita con su propio texto`, visto === description, visto);
-  await formulario.getByRole("button", { name: "Cancelar" }).click();
+  await cancelar();
 }
 await admin.getByRole("button", { name: "Agregar propiedad" }).first().click();
+await admin.locator("[data-register-option=manual]").click();
 check("una propiedad nueva empieza sin texto", (await descripcion()) === "");
-await formulario.getByRole("button", { name: "Cancelar" }).click();
+await cancelar();
 
 // Mientras se guarda una propiedad nueva (con una foto lenta que al final
 // falla) se intenta pasar a otra: los datos de esa otra no deben pisar la nueva.
 await admin.getByRole("button", { name: "Agregar propiedad" }).first().click();
+await admin.locator("[data-register-option=manual]").click();
 await formulario.getByLabel("Colonia / fraccionamiento").fill("Colonia Tres");
 await formulario.getByLabel("Tipo de propiedad", { exact: true }).selectOption("Casa");
 await formulario.getByLabel("Precio *").fill("900000");

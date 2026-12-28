@@ -310,7 +310,7 @@ const cutPlaceholders = (scope) => page.locator(`${scope} input[placeholder]`).l
 }).map((input) => input.placeholder));
 /** Título, X y pasos de la ventana que la barra de avance (u otra cosa) está tapando. */
 const hiddenHead = () => page.evaluate(() => {
-  const parts = document.querySelectorAll(".sheet-overlay :is(.sheet-head, .form-dialog-header) :is(h2, h3, button), .sheet-overlay .form-dialog-tab");
+  const parts = document.querySelectorAll(".sheet-overlay :is(.sheet-head, .form-dialog-header) :is(h2, h3, button), .sheet-overlay .form-dialog-pill[aria-current]");
   return [...parts].filter((part) => {
     const box = part.getBoundingClientRect();
     if (!box.width) return false;
@@ -440,6 +440,7 @@ ok("«Listo» sí cierra el llenado", (await guide.count()) === 0);
 await visit("/catalog");
 await options();
 await page.getByRole("button", { name: /^agregar propiedad/i }).first().click();
+await page.locator("[data-register-option=manual]").click();
 await walkForm("Agregar propiedad", page.locator(".sheet-overlay input").locator("visible=true").first());
 await visit("/catalog");
 const download = page.getByRole("button", { name: /elegir archivo/ }).first();

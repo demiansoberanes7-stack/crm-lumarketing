@@ -1,23 +1,35 @@
 "use client";
 
 import { EmptyState } from "@/components/ui/empty-state";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
   Bath,
   BedDouble,
   Car,
   ChevronDown,
+  CircleDollarSign,
+  Camera,
   Download,
+  FileText,
+  Globe,
+  Handshake,
+  House,
   ImageOff,
+  Images,
+  Landmark,
   MapPin,
   Package,
   Pencil,
+  PencilLine,
   Ruler,
+  Save,
   Send,
+  SlidersHorizontal,
   Trash2,
   Upload,
   X,
+  type LucideIcon,
 } from "lucide-react";
 import type { ProductImageDto } from "@/lib/catalog/dto";
 import { Badge } from "@/components/ui/badge";
@@ -43,6 +55,11 @@ import { PDF_TEXT_LIMITS, shortenText } from "@/lib/pdf-text-limits";
 import { ImportInventoryDialog } from "@/components/catalog/import-inventory-dialog";
 import { ProductCosts } from "@/components/catalog/product-costs";
 import { createFichaVariant, optimizeProductImage, ProductImages } from "@/components/catalog/product-images";
+import { FormActionsMenu } from "@/components/catalog/form-actions-menu";
+import { LinkImportDialog } from "@/components/catalog/link-import-dialog";
+import { PendingPhotos } from "@/components/catalog/photo-tiles";
+import { RegisterDialog, type RegisterOption } from "@/components/ui/register-options";
+import type { LinkListing } from "@/lib/catalog/link-import";
 import { SendProductDialog } from "@/components/catalog/send-product-dialog";
 import { marginOf } from "@/lib/catalog/cost";
 import { bathroomsInput, withCombinedBathrooms } from "@/lib/catalog/bathrooms";
@@ -340,12 +357,66 @@ function emptyFormForMode(mode: InventoryMode): FormState {
 
 type FormState = typeof EMPTY_FORM;
 type FormStep = "esencial" | "detalles" | "multimedia" | "publicacion";
-const FORM_STEPS: Array<{ id: FormStep; label: string }> = [
-  { id: "esencial", label: "Ubicación y operación" },
-  { id: "detalles", label: "Características y descripción" },
-  { id: "multimedia", label: "Multimedia" },
-  { id: "publicacion", label: "Publicación y asignación" },
+const FORM_STEPS: Array<{ id: FormStep; label: string; icon: LucideIcon }> = [
+  { id: "esencial", label: "General", icon: House },
+  { id: "detalles", label: "Características", icon: SlidersHorizontal },
+  { id: "multimedia", label: "Fotos", icon: Images },
+  { id: "publicacion", label: "Publicación", icon: Send },
 ];
+
+const ADD_OPTIONS: RegisterOption<"manual" | "link">[] = [
+  { id: "manual", icon: PencilLine, label: "Llenar a mano", description: "Escribes los datos y eliges las fotos." },
+  { id: "link", icon: Globe, label: "Desde un link", description: "Se llena con los datos y las fotos de un anuncio." },
+];
+
+/** Datos que se le piden al anuncio; lo que no traiga se avisa para capturarlo. */
+const LINK_FIELDS: Array<[keyof FormState, string]> = [
+  ["operacion", "operación"], ["subtipo", "tipo de propiedad"], ["precio", "precio"], ["moneda", "moneda"],
+  ["ciudad", "ciudad"], ["colonia", "colonia"], ["recamaras", "recámaras"], ["banos", "baños"], ["autos", "autos"],
+  ["terreno", "terreno"], ["construccion", "construcción"], ["descripcion", "descripción"],
+];
+const PRODUCT_LINK_FIELDS = new Set<keyof FormState>(["precio", "moneda", "descripcion"]);
+
+type LinkReview = { source: string; missing: string[]; photos: number };
+
+function formFromListing(listing: LinkListing, mode: InventoryMode): FormState {
+  const { precio, name, descripcion, amenidades, ...rest } = listing.fields;
+  const base = emptyFormForMode(mode);
+  const tipo = mode === "ambos" ? listing.tipo ?? base.tipo : base.tipo;
+  const form: FormState = {
+    ...base,
+    ...rest,
+    tipo,
+    name: shortenText(name ?? "", PDF_TEXT_LIMITS.productName),
+    descripcion: shortenText(descripcion ?? "", PDF_TEXT_LIMITS.productDescription),
+    amenidades: shortenText(amenidades ?? "", PDF_TEXT_LIMITS.productAmenities),
+    precio: formatAmountInput(precio ?? ""),
+  };
+  return { ...form, ubicacion: [form.colonia || form.calle, form.ciudad].filter(Boolean).join(", ") };
+}
+
+function SectionTitle({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {
+  return <h4 className="form-dialog-section-title flex items-center gap-2"><Icon className="h-5 w-5 shrink-0" strokeWidth={1.8} aria-hidden />{children}</h4>;
+}
+
+/** Secciones del formulario en una sola fila que se desliza; la activa siempre queda a la vista. */
+function FormSections({ current, onPick }: { current: FormStep; onPick: (step: FormStep) => void }) {
+  const active = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const row = active.current?.parentElement;
+    if (row && active.current) row.scrollTo({ left: active.current.offsetLeft - (row.clientWidth - active.current.offsetWidth) / 2, behavior: "smooth" });
+  }, [current]);
+  return (
+    <nav aria-label="Secciones del formulario" className="form-dialog-pills">
+      {FORM_STEPS.map(({ id, label, icon: Icon }) => (
+        <button key={id} ref={id === current ? active : undefined} type="button" aria-current={id === current ? "step" : undefined} onClick={() => onPick(id)} className="form-dialog-pill">
+          <Icon className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden />
+          {label}
+        </button>
+      ))}
+    </nav>
+  );
+}
 
 const PROPERTY_SUBTIPOS = [
   "Casa",
@@ -578,7 +649,10 @@ export function CatalogClient({
   landing,
   photos = false,
   mine = null,
+  maxPhotos = 8,
 }: {
+  /** Tope de fotos por ficha que aplica el servidor. */
+  maxPhotos?: number;
   photos?: boolean;
   mine?: MyLanding | null;
   compact?: boolean;
@@ -596,6 +670,9 @@ export function CatalogClient({
   const [listFailureDetail, setListFailureDetail] = useState("");
   const [showNew, setShowNew] = useState(false);
   const [showImport, setShowImport] = useState(false);
+  /** Antes del formulario se elige cómo agregar: a mano o desde un link. */
+  const [adding, setAdding] = useState<"elegir" | "link" | null>(null);
+  const [linkReview, setLinkReview] = useState<LinkReview | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<FormState>(() => emptyFormForMode(mode));
   const [pendingImages, setPendingImages] = useState<File[]>([]);
@@ -709,6 +786,7 @@ export function CatalogClient({
     setEditingId(null);
     setForm(emptyFormForMode(mode));
     setPendingImages([]);
+    setLinkReview(null);
     setFormStep("esencial");
     setFormError("");
   }
@@ -726,6 +804,7 @@ export function CatalogClient({
     setEditingId(product.id);
     setForm(formFromProduct(product, members));
     setPendingImages([]);
+    setLinkReview(null);
     setFormStep("esencial");
     setFormError("");
     setShowNew(true);
@@ -968,15 +1047,32 @@ export function CatalogClient({
   const configuredRecipes = productProducts.filter((product) => product.costSummary).length;
 
   function startNew() {
+    setAdding("elegir");
+  }
+
+  function startManual() {
+    setAdding(null);
     setEditingId(null);
     setForm(emptyFormForMode(mode));
     setPendingImages([]);
+    setLinkReview(null);
     setFormStep("esencial");
     setFormError("");
     setShowNew(true);
   }
   // El acceso rápido hace lo mismo que el botón de agregar.
   useOpenParam("agregar", startNew, !compact);
+
+  function startFromListing(listing: LinkListing, photos: File[]) {
+    startManual();
+    const next = formFromListing(listing, mode);
+    setForm(next);
+    setPendingImages(photos);
+    const missing = LINK_FIELDS.filter(([key]) => !listing.fields[key as keyof LinkListing["fields"]] && (next.tipo === "inmueble" || PRODUCT_LINK_FIELDS.has(key)));
+    setLinkReview({ source: listing.source, missing: missing.map(([, label]) => label), photos: photos.length });
+  }
+
+  const addLabel = mode === "productos" ? "Agregar producto" : "Agregar propiedad";
 
   return (
     <div className={`flex h-full flex-col ${compact ? "min-h-[70dvh]" : ""}`}>
@@ -1026,7 +1122,7 @@ export function CatalogClient({
                 Importar
               </Button>
             )}
-            <AddButton onClick={startNew}>{mode === "productos" ? "Agregar producto" : "Agregar propiedad"}</AddButton>
+            <AddButton onClick={startNew}>{addLabel}</AddButton>
             {onClose && <Button size="sm" variant="ghost" onClick={onClose}>Cerrar</Button>}
           </>
         }
@@ -1116,7 +1212,7 @@ export function CatalogClient({
               description={mode === "propiedades"
                 ? "Registra propiedades para comenzar a filtrar y gestionar tu cartera inmobiliaria."
                 : "Agrega productos o servicios a tu inventario. El bot los usará para armar cotizaciones y responder disponibilidad."}
-              action={<AddButton onClick={startNew}>{mode === "productos" ? "Agregar producto" : "Agregar propiedad"}</AddButton>}
+              action={<AddButton onClick={startNew}>{addLabel}</AddButton>}
             />
           )
         ) : view === "tabla" ? (
@@ -1311,7 +1407,7 @@ export function CatalogClient({
       </div>
 
       <InventoryInspector
-        key={selectedProduct?.id ?? "none"}
+        key={`ficha-${selectedProduct?.id ?? "none"}`}
         product={selectedProduct}
         // De la lista y no de la copia abierta: cambia con el asesor y el estatus.
         webPage={products.find((item) => item.id === selectedProduct?.id)?.webPage}
@@ -1336,11 +1432,18 @@ export function CatalogClient({
       />
 
       <FlyerDialog
-        key={flyerProduct?.id ?? "none"}
+        key={`volante-${flyerProduct?.id ?? "none"}`}
         product={flyerProduct}
         availableProducts={products.filter((product) => product.available)}
         onClose={() => setFlyerProduct(null)}
       />
+
+      {adding === "elegir" && (
+        <RegisterDialog title={addLabel} question={mode === "productos" ? "¿Cómo quieres agregarlo?" : "¿Cómo quieres agregarla?"} options={ADD_OPTIONS} onClose={() => setAdding(null)} onPick={(id) => (id === "manual" ? startManual() : setAdding("link"))} />
+      )}
+      {adding === "link" && (
+        <LinkImportDialog title={addLabel} maxPhotos={maxPhotos} onClose={() => setAdding(null)} onBack={() => setAdding("elegir")} onManual={startManual} onReady={startFromListing} />
+      )}
 
       {showNew && (
         <div
@@ -1355,26 +1458,35 @@ export function CatalogClient({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="form-dialog-header">
-              <div>
-                <h3 className="form-dialog-title">{editingId ? `Editar ${form.tipo === "producto" ? "producto" : "propiedad"}` : `Agregar ${form.tipo === "producto" ? "producto" : "propiedad"}`}</h3>
-                <p className="text-xs text-muted-foreground">Paso {FORM_STEPS.findIndex((step) => step.id === formStep) + 1} de {FORM_STEPS.length} · {FORM_STEPS.find((step) => step.id === formStep)!.label}</p>
+              <div className="min-w-0">
+                <h3 className="form-dialog-title flex items-center gap-2.5">{form.tipo === "producto" ? <Package className="h-6 w-6 shrink-0 text-brand-text" strokeWidth={1.8} aria-hidden /> : <House className="h-6 w-6 shrink-0 text-brand-text" strokeWidth={1.8} aria-hidden />}{editingId ? `Editar ${form.tipo === "producto" ? "producto" : "propiedad"}` : `Agregar ${form.tipo === "producto" ? "producto" : "propiedad"}`}</h3>
+                <p className="text-xs text-muted-foreground">Paso {FORM_STEPS.findIndex((step) => step.id === formStep) + 1} de {FORM_STEPS.length}</p>
               </div>
-              <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Cerrar" disabled={saving} onClick={dismissNew}>
-                <X className="h-4 w-4" />
+              <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0" aria-label="Cerrar" disabled={saving} onClick={dismissNew}>
+                <X className="h-5 w-5" />
               </Button>
             </div>
 
+            <FormSections current={formStep} onPick={setFormStep} />
+
             <div key={formStep} className="form-dialog-scroll">
+            {linkReview && formStep === "esencial" && (
+              <div role="status" data-link-review className="mb-5 space-y-1.5 rounded-2xl bg-primary p-4 text-sm text-primary-foreground">
+                <p className="flex items-center gap-2 font-semibold"><Globe className="h-4 w-4 shrink-0" aria-hidden />Datos leídos de {linkReview.source}</p>
+                <p>{linkReview.photos === 0 ? "No se pudieron traer fotos; agrégalas en Fotos." : linkReview.photos === 1 ? "Se trajo 1 foto." : `Se trajeron ${linkReview.photos} fotos.`} Revisa todo antes de guardar, también que el texto no traiga teléfonos de otra persona.</p>
+                {linkReview.missing.length > 0 && <p>La página no dice: {linkReview.missing.join(", ")}.</p>}
+              </div>
+            )}
             <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
               <div className="min-w-0 space-y-6">
                 {formStep === "esencial" && (
                   <>
                     {form.tipo === "inmueble" && <section className="form-dialog-section space-y-4">
-                      <h4 className="form-dialog-section-title">1. Ubicación de la propiedad</h4>
+                      <SectionTitle icon={MapPin}>Ubicación de la propiedad</SectionTitle>
                       <LocationPicker value={locationValue} onChange={applyLocation} />
                     </section>}
                     <section className="form-dialog-section space-y-4">
-                      <h4 className="form-dialog-section-title">2. Tipo de propiedad y operación</h4>
+                      <SectionTitle icon={form.tipo === "producto" ? Package : House}>{form.tipo === "producto" ? "Datos del producto" : "Tipo de propiedad y operación"}</SectionTitle>
                       <div className="grid gap-4 sm:grid-cols-2">
                         {mode === "ambos" ? (
                           <div className="space-y-1.5">
@@ -1466,7 +1578,7 @@ export function CatalogClient({
                     </section>
 
                     <section className="form-dialog-section space-y-4">
-                      <h4 className="form-dialog-section-title">3. Precio y moneda</h4>
+                      <SectionTitle icon={CircleDollarSign}>Precio y moneda</SectionTitle>
                       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                           <div className="space-y-1.5">
                            <Label htmlFor="prod-precio">{form.tipo === "inmueble" && form.operacion === "Renta" ? "Renta mensual *" : "Precio *"}</Label>
@@ -1499,7 +1611,7 @@ export function CatalogClient({
                       </div>
                     </section>
                     {form.tipo === "inmueble" && form.operacion === "Venta" && <section className="form-dialog-section space-y-2">
-                      <h4 className="form-dialog-section-title">5. Tipo de financiamiento</h4>
+                      <SectionTitle icon={Landmark}>Tipo de financiamiento</SectionTitle>
                       <div role="group" aria-label="Tipo de financiamiento" className="grid gap-2 sm:grid-cols-2">
                         {[...new Set([...FINANCING_OPTIONS, ...parseFinancing(form.financiamiento)])].map((option) => (
                           <label key={option} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-outline-variant bg-surface-bright px-3 text-sm font-medium has-[:checked]:border-primary has-[:checked]:bg-primary/10">
@@ -1511,9 +1623,9 @@ export function CatalogClient({
                       <p className="text-[11px] text-text-3">Palomea todos los que acepta la propiedad.</p>
                     </section>}
                     {form.tipo === "inmueble" && <section className="form-dialog-section space-y-2">
-                      <h4 className="form-dialog-section-title">6. Título del anuncio</h4>
-                      <Label htmlFor="prod-name">Título generado automáticamente</Label>
-                      <LimitedInput id="prod-name" limit={PDF_TEXT_LIMITS.productName} value={form.name} readOnly={!editingId} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} placeholder="Se genera con tipo y ubicación" />
+                      <SectionTitle icon={FileText}>Título del anuncio</SectionTitle>
+                      <Label htmlFor="prod-name">{linkReview ? "Título del anuncio" : "Título generado automáticamente"}</Label>
+                      <LimitedInput id="prod-name" limit={PDF_TEXT_LIMITS.productName} value={form.name} readOnly={!editingId && !linkReview} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} placeholder="Se genera con tipo y ubicación" />
                       {editingId && <p className="text-xs text-muted-foreground">Se conserva el título existente; puedes editarlo manualmente.</p>}
                     </section>}
                   </>
@@ -1523,7 +1635,7 @@ export function CatalogClient({
                   <>
                     {form.tipo === "inmueble" && (
                       <section className="form-dialog-section space-y-4">
-                        <h4 className="form-dialog-section-title">Características de la propiedad</h4>
+                        <SectionTitle icon={SlidersHorizontal}>Características de la propiedad</SectionTitle>
                         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                           <div className="space-y-1.5"><Label htmlFor="prod-recamaras">Recámaras</Label><Input id="prod-recamaras" inputMode="decimal" value={form.recamaras} onChange={(e) => setForm((f) => ({ ...f, recamaras: e.target.value }))} placeholder="Ej. 3" /></div>
                           <div className="space-y-1.5"><Label htmlFor="prod-banos">Baños</Label><Input id="prod-banos" inputMode="decimal" value={form.banos} onChange={(e) => setForm((f) => ({ ...f, banos: bathroomsInput(e.target.value) }))} placeholder="Ej. 1.5" aria-describedby="prod-banos-ayuda" /><p id="prod-banos-ayuda" className="text-[11px] text-text-3">1.5 es un baño y medio.</p></div>
@@ -1537,12 +1649,12 @@ export function CatalogClient({
                       </section>
                     )}
                     <section className="form-dialog-section space-y-2">
-                      <h4 className="form-dialog-section-title">Información adicional</h4>
+                      <SectionTitle icon={FileText}>Información adicional</SectionTitle>
                       <Label htmlFor="prod-description">Descripción del anuncio</Label>
                       <LimitedTextarea id="prod-description" limit={PDF_TEXT_LIMITS.productDescription} rows={5} placeholder="Describe la propiedad y lo que la hace destacar." value={form.descripcion} onChange={(e) => setForm((f) => ({ ...f, descripcion: e.target.value }))} />
                     </section>
                     <section className="form-dialog-section space-y-2">
-                      <h4 className="form-dialog-section-title">Proveedor vinculado</h4>
+                      <SectionTitle icon={Handshake}>Proveedor vinculado</SectionTitle>
                       <ContactPicker label="Proveedor" kinds={["proveedor"]} value={form.supplierId || null} onChange={(id) => setForm((current) => ({ ...current, supplierId: id ?? "" }))} />
                       <p className="text-xs text-muted-foreground">El proveedor queda vinculado a esta ficha y aparece en el resumen comercial.</p>
                     </section>
@@ -1564,48 +1676,10 @@ export function CatalogClient({
                 {formStep === "multimedia" && (
                   <>
                     <section className="form-dialog-section space-y-3">
-                      <div>
-                        <h4 className="form-dialog-section-title">{form.tipo === "producto" ? "Fotos del producto" : "Fotos de la propiedad"}</h4>
-                        <p className="mt-1 text-xs text-muted-foreground">Las imágenes se optimizan y generan automáticamente en formato vertical para la ficha PDF.</p>
-                      </div>
-                      {editingId ? (
-                        <>
-                          <ProductImages productId={editingId} productName={form.name.trim() || (form.tipo === "producto" ? "producto" : "propiedad")} />
-                        </>
-                      ) : (
-                        <div className="space-y-2">
-                          <label htmlFor={`prod-pending-images-${compact ? "compact" : "full"}`} className="flex min-h-36 w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-outline-variant bg-surface-bright p-5 text-center transition-colors hover:border-primary hover:bg-accent">
-                            <span className="grid h-11 w-11 place-items-center rounded-full bg-primary/10 text-primary"><Upload className="h-5 w-5" aria-hidden /></span>
-                            <span className="text-sm font-semibold">Seleccionar fotografías</span>
-                            <span className="text-xs text-muted-foreground">JPG, PNG, WEBP o GIF · hasta 12 imágenes</span>
-                          </label>
-                          <input
-                            id={`prod-pending-images-${compact ? "compact" : "full"}`}
-                            type="file"
-                            accept=".jpg,.jpeg,.png,.webp,.gif,image/jpeg,image/png,image/webp,image/gif"
-                            multiple
-                            className="sr-only"
-                            onChange={(event) => {
-                              const files = Array.from(event.target.files ?? []);
-                              if (files.length) setPendingImages((current) => [...current, ...files].slice(0, 12));
-                              event.target.value = "";
-                            }}
-                          />
-                        </div>
-                      )}
-                      {pendingImages.length > 0 && (<>
-                        {editingId && <p role="status" className="text-xs text-warning-text">Estas fotos aún no se suben. Al guardar se vuelven a intentar.</p>}
-                        <ul className="grid gap-2 rounded-xl border bg-card p-3 text-xs sm:grid-cols-2">
-                          {pendingImages.map((file, index) => (
-                            <li key={`${file.name}-${file.size}-${index}`} className="flex min-w-0 items-center justify-between gap-2 rounded-lg bg-subtle px-3 py-2">
-                              <span className="min-w-0 truncate">{file.name}</span>
-                              <button type="button" className="shrink-0 rounded-full px-2 py-1 text-muted-foreground hover:bg-danger-tint hover:text-danger-text" aria-label={`Quitar ${file.name}`} onClick={() => setPendingImages((current) => current.filter((_, i) => i !== index))}>
-                                ×
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
-                      </>)}
+                      <SectionTitle icon={Camera}>Fotos</SectionTitle>
+                      {editingId && <ProductImages productId={editingId} productName={form.name.trim() || (form.tipo === "producto" ? "producto" : "propiedad")} max={maxPhotos} />}
+                      {editingId && pendingImages.length > 0 && <p role="status" className="text-sm text-warning-text">Estas fotos aún no se suben. Al guardar se vuelven a intentar.</p>}
+                      {(!editingId || pendingImages.length > 0) && <PendingPhotos files={pendingImages} max={maxPhotos} addTile={!editingId} saved={editingId ? 1 : 0} onChange={setPendingImages} />}
                     </section>
                   </>
                 )}
@@ -1688,33 +1762,29 @@ export function CatalogClient({
             </div>
 
             {formError && <p role="alert" className="mx-6 mt-2 rounded-xl border border-danger-soft bg-danger-tint px-4 py-2 text-sm text-danger-text">{formError}</p>}
-            <div className="form-dialog-footer items-center justify-between">
-              <div className="flex gap-2">
-                <Button variant="ghost" disabled={saving} onClick={dismissNew}>Cancelar</Button>
-                {formStep !== "esencial" && (
-                  <Button variant="outline" onClick={() => {
-                    const index = FORM_STEPS.findIndex((s) => s.id === formStep);
-                    setFormStep(FORM_STEPS[index - 1]!.id);
-                  }}>Anterior</Button>
-                )}
-              </div>
-              <div className="flex gap-2">
-                {formStep !== "publicacion" ? (
-                  <Button onClick={() => {
-                    const index = FORM_STEPS.findIndex((s) => s.id === formStep);
-                    setFormStep(FORM_STEPS[index + 1]!.id);
-                  }}>Siguiente</Button>
-                ) : (
-                  <>
-                    <Button variant="outline" disabled={saving} onClick={() => void saveProduct(true)}>
-                      Guardar como borrador
-                    </Button>
-                    <Button disabled={saving} onClick={() => void saveProduct()}>
-                      {saving ? "Guardando…" : editingId ? "Guardar cambios" : `Guardar ${form.tipo === "producto" ? "producto" : "propiedad"}`}
-                    </Button>
-                  </>
-                )}
-              </div>
+            <div className="form-dialog-footer !flex-nowrap items-center">
+              {formStep !== "esencial" && (
+                <Button variant="outline" className="h-12 !flex-none rounded-xl sm:mr-auto" onClick={() => {
+                  const index = FORM_STEPS.findIndex((s) => s.id === formStep);
+                  setFormStep(FORM_STEPS[index - 1]!.id);
+                }}>Anterior</Button>
+              )}
+              {formStep !== "publicacion" ? (
+                <Button className="h-12 rounded-xl text-base sm:min-w-64" onClick={() => {
+                  const index = FORM_STEPS.findIndex((s) => s.id === formStep);
+                  setFormStep(FORM_STEPS[index + 1]!.id);
+                }}>Siguiente</Button>
+              ) : (
+                <Button className="h-12 rounded-xl text-base sm:min-w-64" disabled={saving} onClick={() => void saveProduct()}>
+                  <Save className="h-5 w-5" strokeWidth={1.8} aria-hidden />
+                  {saving ? "Guardando…" : editingId ? "Guardar cambios" : `Guardar ${form.tipo === "producto" ? "producto" : "propiedad"}`}
+                </Button>
+              )}
+              <FormActionsMenu disabled={saving} actions={[
+                ...(formStep !== "publicacion" ? [{ label: editingId ? "Guardar cambios" : "Guardar ahora", run: () => void saveProduct() }] : []),
+                { label: "Guardar como borrador", run: () => void saveProduct(true) },
+                { label: "Cancelar", run: dismissNew },
+              ]} />
             </div>
           </div>
         </div>
