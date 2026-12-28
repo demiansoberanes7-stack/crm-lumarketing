@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { ImagePlus, Trash2 } from "lucide-react";
 import { FlyerEditorShell, FlyerField, request, useFlyerActions } from "@/components/catalog/flyer-editor-shell";
+import { FlyerLayoutPicker } from "@/components/catalog/flyer-layout-picker";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { FREE_FLYER_DEFAULT, FREE_FLYER_LIMITS, FREE_FLYER_NAME_MAX, type FreeFlyer, type SavedFreeFlyer } from "@/lib/flyer/free";
@@ -76,6 +77,7 @@ export function FreeFlyerEditor({ initial, onSaved, onClose }: {
       <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5" checked={sync} onChange={(event) => setSync(event.target.checked)} /><span>Replicar cambios en los 4<span className="block text-xs text-muted-foreground">Quítalo para que cada volante de la hoja sea distinto.</span></span></label>
       <FlyerField id="flyer-name" label="Nombre para encontrarlo (no se imprime)" value={name} max={FREE_FLYER_NAME_MAX} placeholder="Ej. Promoción de enero" disabled={busy} onChange={(value) => { setName(value); setDirty(true); }} />
     </section>
+    <FlyerLayoutPicker art={arts[selected]!} photoUrl={freeFlyerPhotoUrl} disabled={busy} onChange={(layout) => change(() => ({ layout }))} />
     <section className="space-y-3">
       <h3 className={heading}>Marca y colores</h3>
       <div className={fields}>

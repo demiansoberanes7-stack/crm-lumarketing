@@ -33,10 +33,12 @@ function Flyer({ art, photoUrl }: { art: FlyerArt; photoUrl: (id: string) => str
 }
 
 /** La hoja carta completa o, con `only`, un volante en grande. */
-export function FlyerPreview({ arts, selected, only, onSelect, photoUrl, className }: {
+export function FlyerPreview({ arts, selected, only, thumbnail = false, onSelect, photoUrl, className }: {
   arts: FlyerArt[];
   selected: number;
   only: boolean;
+  /** Miniatura decorativa dentro de un botón que ya tiene nombre. */
+  thumbnail?: boolean;
   onSelect: (index: number) => void;
   photoUrl: (id: string) => string | undefined;
   className?: string;
@@ -46,7 +48,7 @@ export function FlyerPreview({ arts, selected, only, onSelect, photoUrl, classNa
     viewBox={only ? `0 0 ${FLYER_W} ${FLYER_H}` : `0 0 ${SHEET_W} ${SHEET_H}`}
     fontFamily="Helvetica, Arial, 'Liberation Sans', sans-serif"
     className={className}
-    data-flyer-preview
+    {...(thumbnail ? { "aria-hidden": true } : { "data-flyer-preview": "" })}
   >
     {only ? current && <Flyer art={current} photoUrl={photoUrl} /> : <>
       {arts.map((art, index) => <g

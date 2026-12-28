@@ -43,7 +43,7 @@ export async function flyerSheetPdf(flyers: readonly FlyerArt[], photoFiles: Rea
   // El mismo recorte se repite en los cuatro volantes: se incrusta una sola vez.
   const photos = new Map<string, Promise<PDFImage | null>>();
   const photo = (id: string, w: number, h: number, r: number, background: string) => {
-    const key = `${id}:${w}:${h}:${background}`;
+    const key = `${id}:${w}:${h}:${r}:${background}`;
     let pending = photos.get(key);
     if (!pending) {
       pending = cropPhoto(photoFiles.get(id) ?? [], w, h, r, background).then((bytes) => bytes ? doc.embedJpg(bytes) : null);
