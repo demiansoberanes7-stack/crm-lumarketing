@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { DataFields } from "@/components/ui/data-fields";
 import { ChevronDown, SlidersHorizontal } from "lucide-react";
 import { LoadError } from "@/components/load-error";
 import { Field, selectClass } from "@/components/notifications/fields";
@@ -120,11 +121,13 @@ function Row({ event }: { event: Event }) {
               ))}
             </dl>
           )}
-          <p className="text-xs text-text-2">
-            {new Date(event.at).toLocaleString("es-MX", { dateStyle: "full", timeStyle: "medium" })} · {ROLES[event.actorRole] ?? teamRoleLabel(event.actorRole)}
-            {event.device && <> · {event.device}</>}{event.ip && <> · IP {event.ip}</>}
-            {event.detail && !warn && <> · {event.detail}</>}
-          </p>
+          <DataFields layout="lines" items={[
+            { label: "Cuándo", value: new Date(event.at).toLocaleString("es-MX", { dateStyle: "full", timeStyle: "medium" }) },
+            { label: "Rol", value: ROLES[event.actorRole] ?? teamRoleLabel(event.actorRole) },
+            event.device && { label: "Equipo", value: event.device },
+            event.ip && { label: "IP", value: event.ip },
+            event.detail && !warn && { label: "Detalle", value: event.detail },
+          ]} />
         </div>
       </details>
     </li>

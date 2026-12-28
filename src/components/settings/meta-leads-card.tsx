@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { DataFields } from "@/components/ui/data-fields";
 import { useCallback, useEffect, useState } from "react";
 import { ClipboardList, RefreshCw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -196,12 +197,12 @@ function Activity({ activity, reporting }: { activity: MetaLeadActivity; reporti
   }
   return (
     <div className="space-y-2">
-      <p className="text-sm">
-        <strong>{activity.received}</strong> recibidos
-        {activity.waiting > 0 && <> · <strong>{activity.waiting}</strong> por dar de alta</>}
-        {reporting && <> · <strong>{activity.sent}</strong> avances enviados a Meta</>}
-        {reporting && activity.rejected > 0 && <> · <strong>{activity.rejected}</strong> no aceptados</>}
-      </p>
+      <DataFields columns={4} items={[
+        { label: "Recibidos", value: activity.received },
+        activity.waiting > 0 && { label: "Por dar de alta", value: activity.waiting },
+        reporting && { label: "Avances enviados a Meta", value: activity.sent },
+        reporting && activity.rejected > 0 && { label: "No aceptados", value: activity.rejected, tone: "text-danger-text" },
+      ]} />
       <ul className="divide-y rounded-lg border">
         {activity.recent.map((lead) => (
           <li key={lead.id} className="space-y-1 p-3 text-sm">

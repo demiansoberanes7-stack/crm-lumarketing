@@ -1,4 +1,5 @@
 import { UsageBars, price, shortDate } from "@/components/settings/plan-parts";
+import { DataFields } from "@/components/ui/data-fields";
 import { Pill } from "@/components/phone-list";
 import { formatMoneyCents } from "@/lib/money";
 import { PAYMENT_METHODS, STATES } from "@/lib/saas";
@@ -18,7 +19,11 @@ export function OwnPlan({ plan }: { plan: OwnPlanData }) {
       <section className="space-y-3 rounded-[16px] border bg-card p-4 shadow-xs"><h3 className="font-semibold">Lo que llevas usado</h3><UsageBars usage={plan.usage} limits={plan.limits} /></section>
       <section className="space-y-2 rounded-[16px] border bg-card p-4 shadow-xs">
         <h3 className="font-semibold">Pagos</h3>
-        {plan.payments.length === 0 ? <p className="text-sm text-text-2">Sin pagos registrados.</p> : <ul className="divide-y text-sm">{plan.payments.map((item) => <li key={item.id} className="flex justify-between gap-3 py-2"><span className="text-text-2">{shortDate(item.paidOn)} · {PAYMENT_METHODS[item.method]} · cubre hasta el {shortDate(item.coversUntil)}</span><strong className="tabular-nums">{formatMoneyCents(item.amountCents, item.currency)}</strong></li>)}</ul>}
+        {plan.payments.length === 0 ? <p className="text-sm text-text-2">Sin pagos registrados.</p> : <ul className="divide-y text-sm">{plan.payments.map((item) => <li key={item.id} className="flex justify-between gap-3 py-2"><DataFields layout="lines" className="min-w-0" items={[
+          { label: "Fecha", value: shortDate(item.paidOn) },
+          { label: "Método", value: PAYMENT_METHODS[item.method] },
+          { label: "Cubre hasta", value: shortDate(item.coversUntil) },
+        ]} /><strong className="shrink-0 tabular-nums">{formatMoneyCents(item.amountCents, item.currency)}</strong></li>)}</ul>}
       </section>
       <p className="text-sm text-text-2">Para cambiar de plan o aclarar un pago, comunícate con quien te da el servicio.</p>
     </div>

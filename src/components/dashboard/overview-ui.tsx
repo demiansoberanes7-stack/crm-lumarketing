@@ -36,7 +36,7 @@ export function Metric({
   icon?: ReactNode;
   label: string;
   value: string;
-  hint: string;
+  hint: ReactNode;
   detail?: string;
   /** En el teléfono ocupa las dos columnas: montos largos. */
   wide?: boolean;
@@ -54,7 +54,7 @@ export function Metric({
       <p className="mt-2 break-words text-[28px] font-bold leading-none tracking-[-0.02em] tabular-nums">
         {value}
       </p>
-      <p className="mt-2 text-[12.5px] leading-snug text-text-2">{hint}</p>
+      <div className="mt-2 text-[12.5px] leading-snug text-text-2">{hint}</div>
       {detail && <p className="mt-1 text-[12.5px] leading-snug text-text-2">{detail}</p>}
     </div>
   );

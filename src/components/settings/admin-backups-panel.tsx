@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { DataFields } from "@/components/ui/data-fields";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -253,7 +254,11 @@ export function AdminBackupsPanel() {
           {data?.jobs.length ? data.jobs.map((job) => <div key={job.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3 text-sm">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2"><strong>{job.kind === "backup_daily" ? "Respaldo diario" : job.kind === "backup_manual" ? "Respaldo manual" : "Prueba de restauración"}</strong><span>{STATUS_LABELS[job.status] ?? job.status}</span></div>
-              <p className="mt-1 text-xs text-muted-foreground">{job.progress}% · {new Date(job.createdAt).toLocaleString("es-MX")}{job.attempts ? ` · intento ${job.attempts}` : ""}</p>
+              <DataFields layout="lines" className="mt-1" items={[
+                { label: "Avance", value: `${job.progress}%` },
+                { label: "Creado", value: new Date(job.createdAt).toLocaleString("es-MX") },
+                job.attempts ? { label: "Intento", value: job.attempts } : null,
+              ]} />
               {job.failureMessage && <p role="alert" className="mt-1 text-xs text-danger-text">{job.failureMessage}</p>}
             </div>
             {job.status === "queued" && <Button size="sm" variant="outline" disabled={Boolean(busy)} onClick={() => cancelJob(job)}>{busy === "cancel_job" ? "Cancelando…" : "Cancelar"}</Button>}

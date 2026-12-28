@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { DataFields } from "@/components/ui/data-fields";
 import { CheckCircle2, ExternalLink, RefreshCw, TriangleAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -135,9 +136,13 @@ export function SecurityPanel() {
           <CardContent className="space-y-3">
             <ul className="divide-y rounded-lg border text-sm">
               {data.scans.slice(0, 10).map((item) => (
-                <li key={item.at} className="flex flex-wrap justify-between gap-x-4 p-3">
+                <li key={item.at} className="p-3">
                   <span className="font-semibold">{when(item.at)}</span>
-                  <span className="text-text-2">{plural(item.open, "abierta", "abiertas")} · {plural(item.added, "nueva", "nuevas")} · {plural(item.resolved, "resuelta", "resueltas")}</span>
+                  <DataFields className="mt-1.5" columns={3} items={[
+                    { label: "Abiertas", value: item.open },
+                    { label: "Nuevas", value: item.added },
+                    { label: "Resueltas", value: item.resolved },
+                  ]} />
                 </li>
               ))}
             </ul>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { DataFields } from "@/components/ui/data-fields";
 import Link from "next/link";
 import { Bot, FileText, Send, Sparkles, Workflow, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -168,7 +169,11 @@ export function IaHubClient() {
                 {rules.length === 0 ? <p>No hay reglas de automatización guardadas.</p> : rules.map((rule) => (
                   <div key={rule.id} className="rounded-lg border p-3">
                     <p className="font-medium text-foreground">{rule.name}</p>
-                    <p className="text-xs">{rule.trigger} · {rule.channel} · {rule.delayHours} h</p>
+                    <DataFields layout="lines" className="mt-1" items={[
+                      { label: "Se activa", value: rule.trigger },
+                      { label: "Canal", value: rule.channel },
+                      { label: "Espera", value: `${rule.delayHours} h` },
+                    ]} />
                     <p className="mt-1 line-clamp-2 text-xs">{rule.messageText}</p>
                     <p className="mt-1 text-xs font-medium">{rule.enabled ? "Activa" : "Pausada"}</p>
                   </div>

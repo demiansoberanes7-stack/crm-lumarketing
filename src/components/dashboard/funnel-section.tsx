@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { DataFields } from "@/components/ui/data-fields";
 import { FunnelChart } from "./charts";
 import { ChartCard } from "./chart-card";
 
@@ -59,10 +60,11 @@ export function FunnelSection({ title, stages, hint, formatValue }: { title: str
         </p>
       )}
       {/* Volumen total vs. salida */}
-      <p className="mt-2 text-[11px] text-muted-foreground">
-        Entrada: {formatValue ? formatValue(stages[0]!.value) : stages[0]!.value} · Salida: {formatValue ? formatValue(stages[stages.length - 1]!.value) : stages[stages.length - 1]!.value} · Conversión global:{" "}
-        {stages[0]!.value > 0 ? `${((stages[stages.length - 1]!.value / stages[0]!.value) * 100).toFixed(1)}%` : "N/D"}
-      </p>
+      <DataFields className="mt-3 border-t pt-3" columns={3} items={[
+        { label: "Entrada", value: formatValue ? formatValue(stages[0]!.value) : stages[0]!.value },
+        { label: "Salida", value: formatValue ? formatValue(stages[stages.length - 1]!.value) : stages[stages.length - 1]!.value },
+        { label: "Conversión global", value: stages[0]!.value > 0 ? `${((stages[stages.length - 1]!.value / stages[0]!.value) * 100).toFixed(1)}%` : "N/D" },
+      ]} />
     </ChartCard>
   );
 }

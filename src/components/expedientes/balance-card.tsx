@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { DataFields } from "@/components/ui/data-fields";
 import { Calculator, CheckCircle, Link2, Plus, RotateCcw, Unlink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { NumberInput } from "@/components/ui/number-input";
@@ -175,10 +176,12 @@ export function BalanceCard({ expedienteId, title, onChanged }: { expedienteId: 
             {balance.gastos.map((gasto) => (
               <li key={gasto.id} className="flex items-center gap-3 py-2 text-sm">
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">{gasto.descripcion}</span>
-                  <span className="block truncate text-xs text-muted-foreground">
-                    {[fechaCorta(gasto.fecha), gasto.categoria, gasto.proveedor].filter(Boolean).join(" · ")}
-                  </span>
+                  <span className="block break-words font-medium">{gasto.descripcion}</span>
+                  <DataFields layout="lines" className="mt-0.5" items={[
+                    { label: "Fecha", value: fechaCorta(gasto.fecha) },
+                    gasto.categoria && { label: "Categoría", value: gasto.categoria },
+                    gasto.proveedor && { label: "Proveedor", value: gasto.proveedor },
+                  ]} />
                 </span>
                 <span className="shrink-0 tabular-nums">−{dinero(gasto.monto)}</span>
                 <button

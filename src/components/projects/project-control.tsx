@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { DataFields } from "@/components/ui/data-fields";
 import { Copy, ExternalLink, Lock, Play, Square, Star, Trash2 } from "lucide-react";
 import { taskRequest } from "@/components/tasks/api";
 import type { Task } from "@/components/tasks/task-panel";
@@ -185,7 +186,12 @@ function TimeCard({ control, tasks, busy, run, projectId }: CardProps) {
         {control.entries.length > 0 && (
           <details><summary className="flex min-h-11 cursor-pointer items-center font-semibold md:min-h-8">Ver registros ({control.entries.length})</summary>
             <ul className="divide-y">{control.entries.map((entry) => (
-              <li key={entry.id} className="flex items-center gap-2 py-1"><span className="min-w-0 flex-1 break-words">{entry.name ?? "Cuenta eliminada"} · {hoursLabel(entry.minutes)}<span className="block text-xs text-text-2">{day(entry.startedAt)}{entry.taskId && ` · ${tasks.find((task) => task.id === entry.taskId)?.title ?? "Tarea archivada"}`}{entry.note && ` · ${entry.note}`}</span></span>
+              <li key={entry.id} className="flex items-center gap-2 py-1"><span className="min-w-0 flex-1 break-words"><span className="flex justify-between gap-3 font-semibold"><span className="min-w-0 break-words">{entry.name ?? "Cuenta eliminada"}</span><span className="shrink-0 tabular-nums">{hoursLabel(entry.minutes)}</span></span>
+                <DataFields layout="lines" className="mt-0.5" items={[
+                  { label: "Día", value: day(entry.startedAt) },
+                  entry.taskId && { label: "Tarea", value: tasks.find((task) => task.id === entry.taskId)?.title ?? "Tarea archivada" },
+                  entry.note && { label: "Nota", value: entry.note },
+                ]} /></span>
                 <Button size="icon" variant="ghost" className="h-11 w-11 md:h-8 md:w-8" disabled={busy} aria-label={`Eliminar ${hoursLabel(entry.minutes)} de ${entry.name ?? "cuenta eliminada"}`} onClick={async () => { if (await confirmAction({ title: "¿Eliminar este registro de horas?", confirmLabel: "Eliminar", tone: "danger" })) await run({ action: "time.remove", id: entry.id }); }}><Trash2 className="h-4 w-4" /></Button></li>
             ))}</ul>
           </details>
