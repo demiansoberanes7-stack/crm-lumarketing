@@ -146,6 +146,10 @@ try {
   await page.goto("/contratos");
   const card = page.locator("[data-word-templates]");
   const upload = card.getByLabel("Elegir contratos en Word");
+  // El campo ya viene en el HTML del servidor: un archivo elegido antes de que
+  // React lo atienda se pierde sin aviso.
+  const attended = () => page.waitForFunction(() => Object.keys(document.querySelector("[data-word-templates] input[type=file]") ?? {}).some((key) => key.startsWith("__reactProps")));
+  await attended();
   await upload.setInputFiles(file("Sin datos.docx", docx(`<w:p>${run1("Nada que llenar")}</w:p>`)));
   check("un Word sin datos marcados explica qué falta", (await card.getByRole("alert").innerText()).includes("{{COMPRADOR}}"));
   await upload.setInputFiles(file("Recibo de apartado.docx", APARTADO));

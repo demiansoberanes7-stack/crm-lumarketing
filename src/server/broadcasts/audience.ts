@@ -5,6 +5,7 @@ import { scoped } from "@/lib/db/tenant";
 import { capabilitiesFor } from "@/server/channels/capabilities";
 import { isWindowOpen, isWindowOpenFor } from "@/server/inbox/window";
 import { whatsappProvider } from "@/server/whatsapp/provider";
+import { sendsOnTime } from "@/lib/scheduled-send";
 import type { BroadcastChannel } from "@/server/broadcasts/filters";
 
 export type BroadcastFilters = {
@@ -43,7 +44,7 @@ export function noConversationReason(channel: BroadcastChannel | string): string
 /**
  * ¿Se puede enviar AHORA por ese canal? WhatsApp con WAHA ignora la ventana
  * (comportamiento histórico de la instancia); el resto respeta la ventana
- * declarada en capabilities — un envío masivo jamás sale por la etiqueta de
+ * declarada en capabilities. Un envío masivo jamás sale por la etiqueta de
  * agente humano, esa es para respuestas del operador.
  */
 function broadcastWindowOpen(
@@ -75,6 +76,8 @@ export function classifyBroadcastConversation(
      * envío aunque la ventana esté cerrada (vía legal de Meta).
      */
     hasTemplate?: boolean;
+    /** Mensaje de una persona a un solo contacto: ver `isPersonalSend`. */
+    personal?: boolean;
   },
   now: Date = new Date()
 ): Pick<BroadcastAudienceRecipient, "conversationId" | "status" | "skipReason"> {
@@ -88,7 +91,10 @@ export function classifyBroadcastConversation(
   if (options.hasTemplate && options.channel === "whatsapp") {
     return { conversationId: conversation.id, status: "queued", skipReason: null };
   }
-  if (!broadcastWindowOpen(options.channel, conversation.lastInboundAt, options.provider, now)) {
+  const open = options.personal
+    ? sendsOnTime(options.channel, conversation.lastInboundAt, now, options.provider)
+    : broadcastWindowOpen(options.channel, conversation.lastInboundAt, options.provider, now);
+  if (!open) {
     // La ventana se reabre cuando el cliente escribe; guardar la fila (en vez
     // de omitirla) es lo que hace que el envío programado sea funcional.
     return {
@@ -100,12 +106,15 @@ export function classifyBroadcastConversation(
   return { conversationId: conversation.id, status: "queued", skipReason: null };
 }
 
-/** Resuelve la audiencia; `options.hasTemplate` relaja la ventana de WhatsApp. */
+/**
+ * Resuelve la audiencia; `options.hasTemplate` relaja la ventana de WhatsApp.
+ * `options.at` es la hora del envío: la ventana se mide entonces, no ahora.
+ */
 export async function resolveBroadcastAudience(
   organizationId: string,
   filters: BroadcastFilters,
   channel: BroadcastChannel = "whatsapp",
-  options: { hasTemplate?: boolean } = {}
+  options: { hasTemplate?: boolean; personal?: boolean; at?: Date } = {}
 ): Promise<BroadcastAudienceRecipient[]> {
   const db = getDb();
   let stageContactIds: string[] | undefined;
@@ -200,7 +209,7 @@ export async function resolveBroadcastAudience(
   // El proveedor de WhatsApp solo decide la ventana de ese canal; los demás
   // la leen de capabilities.
   const provider = channel === "whatsapp" ? await whatsappProvider(organizationId) : "meta";
-  const now = new Date();
+  const now = options.at ?? new Date();
 
   return contacts.map(({ id: contactId }) => {
     const conversation = conversationByContact.get(contactId);
@@ -209,7 +218,7 @@ export async function resolveBroadcastAudience(
       channel,
       ...classifyBroadcastConversation(
         conversation ?? null,
-        { channel, provider, hasTemplate: options.hasTemplate },
+        { channel, provider, hasTemplate: options.hasTemplate, personal: options.personal },
         now
       ),
     };

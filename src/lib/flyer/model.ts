@@ -37,10 +37,20 @@ const link = text(FLYER_LIMITS.qrl).refine((value) => {
   try { return ["http:", "https:"].includes(new URL(value.trim()).protocol); } catch { return false; }
 }, "El enlace del QR debe empezar con https://");
 
+/** Acomodos del volante. Los volantes y plantillas guardados sin este dato usan el clásico. */
+export const FLYER_LAYOUTS = [
+  { id: "clasico", name: "Clásico", hint: "Marca arriba, foto horizontal y datos en recuadros." },
+  { id: "portada", name: "Portada", hint: "Foto grande con el título encima y contacto en una franja." },
+  { id: "lateral", name: "Lateral", hint: "Columna de color con marca, datos y QR grande." },
+] as const;
+export type FlyerLayoutId = (typeof FLYER_LAYOUTS)[number]["id"];
+export const flyerLayoutSchema = z.enum(FLYER_LAYOUTS.map((item) => item.id) as [FlyerLayoutId, ...FlyerLayoutId[]]);
+
 /** Lo que guarda una plantilla: la marca, no los datos de una propiedad. */
 export const flyerStyleSchema = z.object({
   brand: text(FLYER_LIMITS.brand),
   tag: text(FLYER_LIMITS.tag),
+  layout: flyerLayoutSchema.optional(),
   c1: hex,
   c2: hex,
   pl: text(FLYER_LIMITS.pl),

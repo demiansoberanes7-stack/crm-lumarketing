@@ -35,10 +35,12 @@ export function RegisterOptions<T extends string>({ options, onPick, disabled }:
  * Ventana del botón único «Registrar»: en vez de un botón por cada cosa, pregunta
  * qué se va a registrar y abre la captura que toca.
  */
-export function RegisterDialog<T extends string>({ title = "Registrar", question = "¿Qué quieres registrar?", options, onPick, onClose }: {
+export function RegisterDialog<T extends string>({ title = "Registrar", question = "¿Qué quieres registrar?", options, disabled, error, onPick, onClose }: {
   title?: string;
   question?: string;
   options: RegisterOption<T>[];
+  disabled?: boolean;
+  error?: string;
   onPick: (id: T) => void;
   onClose: () => void;
 }) {
@@ -70,7 +72,8 @@ export function RegisterDialog<T extends string>({ title = "Registrar", question
           </button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4 sm:px-5">
-          <RegisterOptions options={options} onPick={onPick} />
+          {error && <p role="alert" className="mb-3 rounded-lg bg-danger-tint px-3 py-2 text-sm text-danger-text">{error}</p>}
+          <RegisterOptions options={options} disabled={disabled} onPick={onPick} />
         </div>
       </div>
     </div>

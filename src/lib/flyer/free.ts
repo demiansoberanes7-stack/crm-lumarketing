@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { FLYER_LIMITS, FLYERS_PER_SHEET } from "./model";
+import { FLYER_LIMITS, FLYERS_PER_SHEET, flyerLayoutSchema } from "./model";
 
 /**
  * Volante de diseño libre (sección Volantes): misma estructura que el de una
@@ -20,6 +20,7 @@ export const freeFlyerSchema = z.object({
   brand: text("brand"), tag: text("tag"), status: text("status"), title: text("title"), loc: text("loc"),
   pl: text("pl"), price: text("price"), cur: text("cur"), fin: text("fin"), feat: text("feat"), info: text("info"),
   lbl: text("lbl"), adv: text("adv"), tel: text("tel"), email: text("email"), qrt: text("qrt"),
+  layout: flyerLayoutSchema.optional(),
   c1: hex, c2: hex, background: hex, ink: hex,
   specs: z.array(z.object({ label: text("spec"), value: text("spec") })).length(FREE_FLYER_SPECS),
   photo: z.string().regex(/^fph_[\w-]{1,60}$/, "Foto inválida").nullable(),
