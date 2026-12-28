@@ -118,12 +118,13 @@ check("cabe en el teléfono", await panel.evaluate((node) => [...node.querySelec
 if (SHOTS) await panel.screenshot({ path: `${SHOTS}/captacion-celular.png` });
 await panel.getByLabel("Filtrar por inmueble").selectOption({ index: 1 });
 await panel.getByText(/Deja solo el filtro de campaña/).waitFor();
-check("explica por qué falta el costo", (await panel.getByText("$250.00").count()) === 0);
+await panel.getByText("$250.00").first().waitFor({ state: "detached" });
+check("explica por qué falta el costo", true);
 await view.route("**/api/dashboard/captacion*", (route) => route.fulfill({ status: 500, body: "{}" }));
 await panel.getByLabel("Filtrar por inmueble").selectOption("");
-await panel.getByText("No se pudo leer la captación.").waitFor();
+await view.getByText("No se pudo leer la captación.").waitFor();
 await view.unroute("**/api/dashboard/captacion*");
-await panel.getByRole("button", { name: "Reintentar" }).click();
+await view.getByRole("alert").filter({ hasText: "la captación" }).getByRole("button", { name: "Reintentar" }).click();
 await panel.getByLabel("Filtrar por canal").waitFor();
 check("una falla se puede reintentar", true);
 check("sin errores en pantalla", errors.length === 0, errors);
