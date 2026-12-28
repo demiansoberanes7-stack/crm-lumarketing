@@ -114,6 +114,10 @@ En la ficha de una propiedad publicada, «Sitio web» trae solo el enlace de esa
 de su asesor asignado, listo para copiar. Si escribes otra dirección, se usa la tuya; al borrarla vuelve
 la automática.
 
+Los enlaces son cortos: `/inventario/nombre-de-la-propiedad` y `/inventario/nombre-del-asesor`. El de una
+propiedad abre siempre el WhatsApp de su asesor asignado, aunque alguien lo reenvíe; si cambias de
+asesor, el mismo enlace pasa al nuevo. La forma sin `/inventario` y los enlaces largos siguen abriendo.
+
 ### Panel SaaS
 
 Está en Ajustes → Panel SaaS y solo lo ve quien opera la instancia, con `saas` en

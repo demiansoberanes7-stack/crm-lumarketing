@@ -83,7 +83,7 @@ export const resolveLandingBusiness = cache(async (slug: string) => {
   ]);
   return {
     organizationId: organization.id,
-    path: inventoryLandingPath(slug),
+    path: inventoryLandingPath(organization.slug || organization.id),
     // Sin nombre configurado, `branding.name` trae el de fábrica: ese no es el suyo.
     name: business.companyName || (metadata?.branding as { name?: string } | undefined)?.name?.trim() || organization.name,
     branding,

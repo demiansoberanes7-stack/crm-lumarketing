@@ -13,7 +13,8 @@ Automatizado: `pnpm test:e2e:inventario-landing` contra la app en localhost, con
    salen ni en el HTML ni en los datos de la página.
 6. Al apagarla, el mismo enlace vuelve a responder 404.
 7. En la ficha de una propiedad publicada, «Sitio web» muestra sin capturarlo el
-   enlace de esa propiedad con la clave de su asesor asignado: quien lo abre le
-   escribe a ese número. Se copia y se abre desde ahí.
+   enlace corto de esa propiedad (`/inventario/nombre`): quien lo abre le escribe a su
+   asesor asignado, también si se reenvía desde el mensaje de WhatsApp. Se copia y se
+   abre desde ahí. `/nombre`, el enlace largo y los de `?a=` siguen funcionando.
 8. Lo escrito a mano manda; al borrarlo vuelve el enlace automático. Lo vendido, lo
    no disponible y una página apagada no dan enlace, y la ficha dice por qué.
