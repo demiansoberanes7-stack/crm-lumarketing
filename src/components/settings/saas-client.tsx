@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DataFields } from "@/components/ui/data-fields";
-import { Building2, LogIn, Plus, ReceiptText, Tag, X } from "lucide-react";
+import { Building2, ChevronDown, LogIn, Plus, ReceiptText, Tag, X } from "lucide-react";
 import { LoadError } from "@/components/load-error";
 import { ModuleSearch } from "@/components/module-search";
 import { request } from "@/components/notifications/api";
@@ -10,6 +10,7 @@ import { Check, Field, selectClass, Tabs } from "@/components/notifications/fiel
 import { PhoneList, PhoneRow, Pill } from "@/components/phone-list";
 import { switchBusiness } from "@/components/switch-business";
 import { Button } from "@/components/ui/button";
+import { BusinessAccounts, type ClientBusiness, type ClientsResponse } from "@/components/settings/client-businesses-card";
 import { price, shortDate, UsageBars } from "@/components/settings/plan-parts";
 import { confirmAction } from "@/components/ui/confirm";
 import { Input } from "@/components/ui/input";
@@ -319,7 +320,34 @@ function BusinessDialog({ business, startPaying, data, reload, onClose }: { busi
         }} busy={busy} />}
         {payments.length === 0 ? !paying && <p className="text-sm text-text-2">Sin pagos registrados.</p> : <ul className="divide-y text-sm">{payments.map((item) => <li key={item.id} className="flex justify-between gap-3 py-2"><span className="text-text-2">{shortDate(item.paidOn)} · {PAYMENT_METHODS[item.method]}</span><strong className="tabular-nums">{formatMoneyCents(item.amountCents, item.currency)}</strong></li>)}</ul>}
       </section>}
+      <AccountsSection businessId={business.id} onDeleted={async () => { onClose(); await reload(); }} />
     </Dialog>
+  );
+}
+
+/** Sus cuentas y el borrado, plegados: se usan poco. */
+function AccountsSection({ businessId, onDeleted }: { businessId: string; onDeleted: () => Promise<void> }) {
+  const [found, setFound] = useState<{ business: ClientBusiness; viewerUserId: string } | null>(null);
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState("");
+  async function toggle() {
+    setOpen(!open);
+    if (open || found) return;
+    const result = await request<ClientsResponse>("/api/settings/clients");
+    const business = result.ok ? result.data.organizations.find((item) => item.id === businessId) : undefined;
+    if (result.ok && business) setFound({ business, viewerUserId: result.data.viewerUserId });
+    else setError(result.ok ? "No se encontró el negocio." : result.message);
+  }
+  return (
+    <section className="form-dialog-section space-y-3">
+      <button type="button" aria-expanded={open} className="flex min-h-11 w-full items-center justify-between gap-3 text-left" onClick={() => void toggle()}>
+        <span className="form-dialog-section-title">Contraseñas y eliminar</span><ChevronDown className={`h-5 w-5 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
+      </button>
+      {/* Enter aquí no debe guardar el plan. */}
+      {open && <div className="space-y-5" onKeyDown={(event) => { if (event.key === "Enter" && event.target instanceof HTMLInputElement) event.preventDefault(); }}>
+        {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : found ? <BusinessAccounts business={found.business} viewerUserId={found.viewerUserId} onDeleted={() => void onDeleted()} /> : <p className="text-sm text-text-2">Cargando…</p>}
+      </div>}
+    </section>
   );
 }
 

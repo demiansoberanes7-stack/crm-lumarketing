@@ -120,6 +120,8 @@ export const PERMISSION_ROUTE_EXCEPTIONS = new Set<string>([
   "settings/google/calendars",
   "settings/avatar",
   "settings/organizations",
+  // El WhatsApp de su propio enlace del catálogo web.
+  "catalog/landing/mio",
   // Comprueban el rol dentro del handler (`canManageTeam` o equivalente).
   "contacts/export",
   "contacts/import",

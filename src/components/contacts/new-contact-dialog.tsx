@@ -61,7 +61,6 @@ export function NewContactDialog({
   const [duplicado, setDuplicado] = useState<{ id: string; name: string } | null>(
     null
   );
-  const [activeTab, setActiveTab] = useState<"basicos" | "seguimiento">("basicos");
 
   const loadStages = useCallback(async () => {
     const pipeline = CONTACT_TYPE_PIPELINES[tipo];
@@ -156,13 +155,8 @@ export function NewContactDialog({
           </button>
         </header>
 
-        <div className="form-dialog-tabs" role="tablist" aria-label="Secciones del cliente">
-          <button type="button" role="tab" aria-controls="nc-panel" aria-selected={activeTab === "basicos"} className="form-dialog-tab" onClick={() => setActiveTab("basicos")}>Datos básicos</button>
-          <button type="button" role="tab" aria-controls="nc-panel" aria-selected={activeTab === "seguimiento"} className="form-dialog-tab" onClick={() => setActiveTab("seguimiento")}>Seguimiento</button>
-        </div>
-
-        <div id="nc-panel" className="form-dialog-scroll space-y-4" role="tabpanel">
-        {activeTab === "basicos" ? <section className="form-dialog-section space-y-5">
+        <div className="form-dialog-scroll space-y-4">
+        <section className="form-dialog-section space-y-5">
           <h4 className="form-dialog-section-title">Información del contacto</h4>
           <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
@@ -214,7 +208,7 @@ export function NewContactDialog({
           <p className="form-status--info rounded-xl border px-4 py-3 text-sm">
             La oportunidad se abrirá en el pipeline asociado a «{contactTypeLabels[tipo]}».
           </p>
-        </section> : <div className="space-y-5">
+        </section>
           <section className="form-dialog-section space-y-5">
           <h4 className="form-dialog-section-title">Origen y etapa</h4>
 
@@ -285,7 +279,6 @@ export function NewContactDialog({
             />
           </div>
           </section>
-        </div>}
 
         {duplicado && (
           <div className="form-status--warning mx-5 mb-3 rounded-xl border px-4 py-3">
@@ -328,11 +321,6 @@ export function NewContactDialog({
             <ul className="mt-1 list-inside list-disc">
               {blockers.map((blocker) => <li key={blocker}>{blocker}</li>)}
             </ul>
-            {(name.trim().length === 0 || phone.replace(/\D/g, "").length < 11) && activeTab === "seguimiento" && (
-              <button type="button" className="mt-2 font-medium underline" onClick={() => setActiveTab("basicos")}>
-                Ir a Datos básicos
-              </button>
-            )}
           </div>
         )}
         </div>

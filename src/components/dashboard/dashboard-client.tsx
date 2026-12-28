@@ -1,5 +1,6 @@
 "use client";
 
+import { LandingSection } from "@/components/dashboard/landing-section";
 import { PhoneOptions } from "@/components/phone-options";
 import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
@@ -342,6 +343,8 @@ export function DashboardClient({ userName, reports = false }: { userName: strin
             />
           ) : <Empty>Sin prospectos, citas ni cierres en el período.</Empty>}
         </Panel>
+
+        <LandingSection period={period} advisor={advisor} wholeTeam={wholeTeam} />
 
         {wholeTeam && data.byAdvisor.length > 0 && (
           <Panel title="Comparativo por asesor" subtitle="Leads activos hoy; prospectos, citas y cierres del período">

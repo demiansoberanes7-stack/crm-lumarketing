@@ -11,6 +11,9 @@ import { Label } from "@/components/ui/label";
  * 015 — La app de Google de la instancia. Solo la ve quien opera el sistema, y
  * una vez guardada queda plegada: el resto del mundo solo ve el botón.
  */
+const GOOGLE_APIS = [["Analytics Data", "analyticsdata"], ["Analytics Admin", "analyticsadmin"], ["Search Console", "searchconsole"], ["Calendar", "calendar-json"]] as const;
+const GOOGLE_SCOPES = ["analytics.readonly", "webmasters.readonly", "calendar.events", "calendar.calendarlist.readonly"].map((scope) => `https://www.googleapis.com/auth/${scope}`).join("\n");
+
 export function GoogleAppSetup({ clientId, redirectUri }: { clientId: string | null; redirectUri: string }) {
   const router = useRouter();
   const [id, setId] = useState(clientId ?? "");
@@ -42,11 +45,23 @@ export function GoogleAppSetup({ clientId, redirectUri }: { clientId: string | n
     <div className="space-y-4">
       <ol className="list-decimal space-y-1 pl-5 text-sm text-text-2">
         <li>
-          En Google Cloud, activa la{" "}
-          <ConsoleLink href="https://console.cloud.google.com/apis/library/calendar-json.googleapis.com">
-            API de Google Calendar
-          </ConsoleLink>
+          En Google Cloud, activa{" "}
+          {GOOGLE_APIS.map(([name, id], index) => (
+            <span key={id}>
+              {index > 0 && ", "}
+              <ConsoleLink href={`https://console.cloud.google.com/apis/library/${id}.googleapis.com`}>{name}</ConsoleLink>
+            </span>
+          ))}
           .
+        </li>
+        <li>
+          En <ConsoleLink href="https://console.cloud.google.com/auth/branding">Marca</ConsoleLink>, escribe el
+          nombre del CRM, tu correo y tu dominio.
+        </li>
+        <li>
+          En <ConsoleLink href="https://console.cloud.google.com/auth/scopes">Acceso a los datos</ConsoleLink>, pega
+          estos permisos:
+          <code className="mt-1 block select-all whitespace-pre-wrap break-all rounded-md bg-subtle p-2 text-xs">{GOOGLE_SCOPES}</code>
         </li>
         <li>
           En{" "}

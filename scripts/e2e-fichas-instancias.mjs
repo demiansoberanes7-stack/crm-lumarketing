@@ -143,8 +143,9 @@ try {
   const secret = (await client.must("/api/contacts", "POST", { name: "Cliente de Honeycat", phone: "6640000001" })).contact;
   const honeycat = (await client.must("/api/settings/organizations")).organizations[0].id;
   check("antes de entrar no se ven sus datos", (await owner.call(`/api/contacts/${secret.id}`)).status === 404);
-  await page.goto("/settings/roles");
-  await page.getByRole("button", { name: "Entrar a Honeycat" }).tap();
+  await page.goto("/settings/saas");
+  await page.getByRole("button", { name: "Abrir Honeycat" }).tap();
+  await page.getByRole("button", { name: "Entrar", exact: true }).tap();
   await page.waitForURL("**/inicio");
   const banner = page.locator("[data-visiting-business]");
   await banner.getByText("Honeycat").waitFor();

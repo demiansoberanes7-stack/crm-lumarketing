@@ -2,123 +2,120 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, Download, ImagePlus, LoaderCircle, Share, TriangleAlert, X } from "lucide-react";
+import { Download, Eraser, ImagePlus, Share, X } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { cleanNames, MAX_PHOTO_BYTES, MAX_PHOTOS, PHOTO_FIXES, PHOTO_TYPES, readAnswer, zipName, type PhotoFix } from "@/lib/photo-ai";
-import { cn } from "@/lib/utils";
+import { cleanNames, fitSide, improveLight, MAX_PHOTO_BYTES, MAX_PHOTOS, PHOTO_TYPES, zipName } from "@/lib/photo-edit";
+import { newCanvas } from "@/lib/photo-eraser";
+import { PhotoEditor } from "./photo-editor";
 
-type Photo = { id: number; file: File; preview: string; state: "lista" | "limpiando" | "hecha" | "error"; error?: string; result?: Blob; resultUrl?: string };
-type Stage = "elegir" | "limpiando" | "preparando" | "entregada" | "borrada";
-const AT_ONCE = 2;
-const RETRIES = 2;
-const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+/** `base` ya trae lo que se quitó; `shown` es lo que se ve y se descarga, con la luz corregida o no. */
+type Photo = { id: number; name: string; base: Blob; light: boolean; edited: boolean; shown: Blob; url: string };
+const QUALITY = 0.93;
 
-/**
- * Las fotos viven solo en la memoria de esta pantalla: se mandan de una en una,
- * vuelven editadas y se descargan. Al vencer el tiempo o salir, desaparecen.
- */
-export function PhotoCleaner({ minutes, ready }: { minutes: number; ready: boolean }) {
+const toBlob = (canvas: HTMLCanvasElement) => new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("sin imagen"))), "image/jpeg", QUALITY));
+async function toCanvas(source: Blob): Promise<HTMLCanvasElement> {
+  const url = URL.createObjectURL(source);
+  try {
+    // `<img>` y no `createImageBitmap`: endereza la foto del teléfono en todos los navegadores.
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const { width, height } = fitSide(image.naturalWidth, image.naturalHeight);
+    const [canvas, context] = newCanvas(width, height);
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, width, height);
+    context.drawImage(image, 0, 0, width, height);
+    return canvas;
+  } finally { URL.revokeObjectURL(url); }
+}
+async function render(canvas: HTMLCanvasElement, light: boolean): Promise<Blob> {
+  if (!light) return toBlob(canvas);
+  const [copy, context] = newCanvas(canvas.width, canvas.height);
+  context.drawImage(canvas, 0, 0);
+  const pixels = context.getImageData(0, 0, copy.width, copy.height);
+  improveLight(pixels.data);
+  context.putImageData(pixels, 0, 0);
+  const blob = await toBlob(copy);
+  // Safari tarda en soltar la memoria de un lienzo si no se vacía.
+  copy.width = copy.height = 0;
+  return blob;
+}
+
+/** Limpiar fotos sin mandarlas a ningún lado: la luz y el borrado corren en este aparato y no cuestan. */
+export function PhotoCleaner() {
   const [photos, setPhotos] = useState<Photo[]>([]);
-  const [fixes, setFixes] = useState<PhotoFix[]>(["objetos", "luz"]);
   const [title, setTitle] = useState("");
-  const [stage, setStage] = useState<Stage>("elegir");
   const [message, setMessage] = useState("");
-  const [expires, setExpires] = useState(0);
+  const [busy, setBusy] = useState("");
+  const [editing, setEditing] = useState<{ id: number; canvas: HTMLCanvasElement } | null>(null);
   const live = useRef<Photo[]>([]);
-  const stop = useRef<AbortController | null>(null);
   const nextId = useRef(1);
-
   const store = useCallback((list: Photo[]) => { live.current = list; setPhotos(list); }, []);
-  const patch = useCallback((id: number, next: Partial<Photo>) => store(live.current.map((photo) => (photo.id === id ? { ...photo, ...next } : photo))), [store]);
-  const release = useCallback(() => {
-    stop.current?.abort();
-    for (const photo of live.current) { URL.revokeObjectURL(photo.preview); if (photo.resultUrl) URL.revokeObjectURL(photo.resultUrl); }
-    live.current = [];
-  }, []);
-  useEffect(() => release, [release]);
-  useEffect(() => {
-    if (!expires) return;
-    const timer = setTimeout(() => { release(); setPhotos([]); setExpires(0); setStage("borrada"); }, Math.max(0, expires - Date.now()));
-    return () => clearTimeout(timer);
-  }, [expires, release]);
-  const busy = stage === "limpiando" || stage === "preparando";
-  useEffect(() => {
-    if (!busy) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [busy]);
+  useEffect(() => () => { for (const photo of live.current) URL.revokeObjectURL(photo.url); }, []);
+  const replace = (id: number, next: Partial<Photo>) => store(live.current.map((photo) => {
+    if (photo.id !== id) return photo;
+    if (next.shown) { URL.revokeObjectURL(photo.url); return { ...photo, ...next, url: URL.createObjectURL(next.shown) }; }
+    return { ...photo, ...next };
+  }));
 
-  function add(files: FileList | null) {
+  async function add(files: FileList | null) {
     const chosen = Array.from(files ?? []);
-    const good = chosen.filter((file) => PHOTO_TYPES.includes(file.type) && file.size <= MAX_PHOTO_BYTES);
-    const room = MAX_PHOTOS - live.current.length;
-    setMessage(good.length < chosen.length ? "Se dejaron fuera las que no son JPG, PNG o WebP, o pasan de 15 MB." : good.length > room ? `Máximo ${MAX_PHOTOS} fotos a la vez.` : "");
-    store([...live.current, ...good.slice(0, room).map((file) => ({ id: nextId.current++, file, preview: URL.createObjectURL(file), state: "lista" as const }))]);
-    setStage("elegir");
+    if (!chosen.length) return;
+    const good = chosen.filter((file) => PHOTO_TYPES.includes(file.type) && file.size <= MAX_PHOTO_BYTES).slice(0, Math.max(0, MAX_PHOTOS - live.current.length));
+    let left = chosen.length - good.length;
+    for (const [index, file] of good.entries()) {
+      setBusy(`Mejorando la luz: ${index + 1} de ${good.length}…`);
+      try {
+        const canvas = await toCanvas(file);
+        const base = await toBlob(canvas);
+        const shown = await render(canvas, true);
+        canvas.width = canvas.height = 0;
+        store([...live.current, { id: nextId.current++, name: file.name, base, light: true, edited: false, shown, url: URL.createObjectURL(shown) }]);
+      } catch { left++; }
+    }
+    setBusy("");
+    setMessage(left ? `${left === 1 ? "Una foto no se agregó" : `${left} fotos no se agregaron`}. Usa JPG, PNG o WebP de hasta 25 MB, máximo ${MAX_PHOTOS} a la vez.` : "");
   }
   function remove(photo: Photo) {
-    URL.revokeObjectURL(photo.preview);
+    URL.revokeObjectURL(photo.url);
     store(live.current.filter((item) => item.id !== photo.id));
   }
-
-  async function clean(photo: Photo, signal: AbortSignal) {
-    patch(photo.id, { state: "limpiando", error: undefined });
-    for (let attempt = 0; ; attempt++) {
-      const response = await fetch(`/api/photo-ai?arreglos=${fixes.join(",")}`, { method: "POST", headers: { "content-type": photo.file.type }, body: photo.file, signal, cache: "no-store" }).catch(() => null);
-      if (signal.aborted) return patch(photo.id, { state: "lista" });
-      const text = await response?.text().catch(() => "") ?? "";
-      if (signal.aborted) return patch(photo.id, { state: "lista" });
-      if (response && !response.ok) {
-        let reason = "No se pudo enviar esta foto.";
-        try { reason = (JSON.parse(text) as { error?: { message?: string } }).error?.message ?? reason; } catch { /* no era del CRM */ }
-        return patch(photo.id, { state: "error", error: reason });
-      }
-      const answer = readAnswer(text);
-      if ("image" in answer) {
-        const result = new Blob([Uint8Array.from(atob(answer.image), (char) => char.charCodeAt(0))], { type: "image/jpeg" });
-        return patch(photo.id, { state: "hecha", result, resultUrl: URL.createObjectURL(result) });
-      }
-      if (!answer.retry || attempt >= RETRIES) return patch(photo.id, { state: "error", error: answer.error });
-      await pause(4_000 * (attempt + 1));
-      if (signal.aborted) return patch(photo.id, { state: "lista" });
-    }
+  async function toggleLight(photo: Photo) {
+    setBusy("Cambiando la luz…");
+    const canvas = await toCanvas(photo.base);
+    replace(photo.id, { light: !photo.light, shown: await render(canvas, !photo.light) });
+    setBusy("");
   }
-
-  async function start() {
-    stop.current = new AbortController();
-    const { signal } = stop.current;
-    setMessage("");
-    setExpires(0);
-    setStage("limpiando");
-    const queue = live.current.filter((photo) => photo.state !== "hecha");
-    await Promise.all(Array.from({ length: AT_ONCE }, async () => { for (let photo = queue.shift(); photo && !signal.aborted; photo = queue.shift()) await clean(photo, signal); }));
-    const done = live.current.filter((photo) => photo.result);
-    if (signal.aborted || !done.length) return setStage("elegir");
-    setStage("preparando");
-    await download();
-    setStage("entregada");
-    setExpires(Date.now() + minutes * 60_000);
+  async function closeEditor(changed: boolean) {
+    const { id, canvas } = editing!;
+    setEditing(null);
+    if (changed) {
+      setBusy("Guardando los cambios…");
+      const photo = live.current.find((item) => item.id === id)!;
+      replace(id, { base: await toBlob(canvas), shown: await render(canvas, photo.light), edited: true });
+      setBusy("");
+    }
+    canvas.width = canvas.height = 0;
   }
 
   const results = () => {
-    const done = live.current.filter((photo) => photo.result);
-    const names = cleanNames(done.map((photo) => photo.file.name));
-    return done.map((photo, index) => new File([photo.result!], names[index]!, { type: "image/jpeg" }));
+    const names = cleanNames(live.current.map((photo) => photo.name));
+    return live.current.map((photo, index) => new File([photo.shown], names[index]!, { type: "image/jpeg" }));
   };
   async function download() {
     const files = results();
-    if (!files.length) return;
     let blob: Blob = files[0]!;
     let name = files[0]!.name;
     if (files.length > 1) {
+      setBusy("Preparando la descarga…");
       const { zipSync } = await import("fflate");
       // Un JPG ya viene comprimido: volver a comprimirlo solo tarda.
       const entries = Object.fromEntries(await Promise.all(files.map(async (file) => [file.name, [new Uint8Array(await file.arrayBuffer()), { level: 0 }]] as const)));
       blob = new Blob([zipSync(entries as Parameters<typeof zipSync>[0]) as Uint8Array<ArrayBuffer>], { type: "application/zip" });
       name = zipName(title);
+      setBusy("");
     }
     const url = URL.createObjectURL(blob);
     const link = Object.assign(document.createElement("a"), { href: url, download: name });
@@ -129,78 +126,47 @@ export function PhotoCleaner({ minutes, ready }: { minutes: number; ready: boole
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
   }
   /** En el teléfono, el menú de compartir permite guardarlas directo en Fotos. */
-  const canShare = stage === "entregada" && typeof navigator !== "undefined" && Boolean(navigator.canShare?.({ files: results().slice(0, 1) })) && navigator.maxTouchPoints > 0;
-  const finish = () => { release(); setPhotos([]); setExpires(0); setStage("borrada"); setMessage(""); };
+  const canShare = photos.length > 0 && typeof navigator !== "undefined" && navigator.maxTouchPoints > 0 && Boolean(navigator.canShare?.({ files: results().slice(0, 1) }));
 
-  const done = photos.filter((photo) => photo.state === "hecha").length;
-  const bad = photos.filter((photo) => photo.state === "error").length;
-  const status: Record<Stage, string> = {
-    elegir: photos.length ? `${photos.length === 1 ? "1 fotografía cargada" : `${photos.length} fotografías cargadas`}.` : "",
-    limpiando: `Aplicando limpieza: ${done} de ${photos.length} listas. No cierres esta pantalla.`,
-    preparando: "Preparando descarga…",
-    entregada: "¡Tus fotografías están listas! Se han descargado en tu dispositivo y los archivos temporales del sistema han sido eliminados.",
-    borrada: "Las fotografías se borraron de esta pantalla. El sistema no guardó ninguna copia.",
-  };
   return (
-    <div className="flex h-full flex-col" data-photo-stage={stage}>
-      <PageHeader module="Inventario" title="Limpiar fotos con IA" description="Quita el desorden y mejora la luz. Las fotos no se guardan en el CRM." />
+    <div className="flex h-full flex-col" data-photo-stage={busy ? "trabajando" : "lista"}>
+      <PageHeader module="Inventario" title="Limpiar fotos" description="Mejora la luz y quita lo que sobra. Gratis y dentro de tu aparato: las fotos no se envían a ningún lado." />
       <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6"><div className="mx-auto max-w-3xl space-y-5">
         <Link href="/catalog" className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">Volver a Inventario</Link>
-        {!ready && (
-          <section role="note" className="space-y-1 rounded-lg border bg-card p-4 text-sm">
-            <h2 className="font-semibold">Falta conectar la IA de fotos</h2>
-            <p className="text-text-2">Quien administra la instancia crea una clave en openrouter.ai, le pone saldo y la guarda en Hostinger con el nombre <code>PHOTO_AI_API_KEY</code>. Después se reinicia la aplicación.</p>
-          </section>
-        )}
-        {ready && !busy && (
-          <label className="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border-strong bg-card p-4 text-center text-sm font-semibold hover:border-foreground focus-within:ring-2 focus-within:ring-ring">
-            <ImagePlus className="h-6 w-6" aria-hidden />{photos.length ? "Agregar más fotos" : "Elegir fotos"}
-            <span className="font-normal text-text-2">Hasta {MAX_PHOTOS}, de 15 MB cada una</span>
-            <input type="file" multiple accept={PHOTO_TYPES.join(",")} className="sr-only" onChange={(event) => { add(event.target.files); event.target.value = ""; }} />
-          </label>
-        )}
-        {status[stage] && <p role="status" className={cn("text-sm font-semibold", stage === "entregada" && "text-success-text")}>{status[stage]}</p>}
+        <label className="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border-strong bg-card p-4 text-center text-sm font-semibold hover:border-foreground focus-within:ring-2 focus-within:ring-ring">
+          <ImagePlus className="h-6 w-6" aria-hidden />{photos.length ? "Agregar más fotos" : "Elegir fotos"}
+          <span className="font-normal text-text-2">Hasta {MAX_PHOTOS}. La luz se mejora sola al agregarlas.</span>
+          <input type="file" multiple disabled={busy !== ""} accept={PHOTO_TYPES.join(",")} className="sr-only" onChange={(event) => { void add(event.target.files).then(() => undefined); event.target.value = ""; }} />
+        </label>
+        {busy && <p role="status" className="text-sm font-semibold">{busy}</p>}
         {message && <p role="alert" className="text-sm text-danger-text">{message}</p>}
         {photos.length > 0 && (
-          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">{photos.map((photo) => (
-            <li key={photo.id} data-photo={photo.state} className="overflow-hidden rounded-lg border bg-card">
+          <ul className="grid gap-3 sm:grid-cols-2">{photos.map((photo) => (
+            <li key={photo.id} data-photo={photo.edited ? "editada" : "lista"} className="overflow-hidden rounded-lg border bg-card">
               <div className="relative aspect-[4/3] bg-subtle">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={photo.resultUrl ?? photo.preview} alt={photo.file.name} className="h-full w-full object-cover" />
-                {!busy && stage === "elegir" && photo.state !== "hecha" && <button type="button" aria-label={`Quitar ${photo.file.name}`} onClick={() => remove(photo)} className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center"><span className="rounded-full bg-background p-1.5 shadow"><X className="h-4 w-4" /></span></button>}
+                <img src={photo.url} alt={photo.name} className="h-full w-full object-contain" />
+                <button type="button" aria-label={`Quitar ${photo.name}`} disabled={busy !== ""} onClick={() => remove(photo)} className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center"><span className="rounded-full bg-background p-1.5 shadow"><X className="h-4 w-4" /></span></button>
               </div>
-              <p className="flex items-start gap-1.5 p-2 text-xs">
-                {photo.state === "limpiando" ? <LoaderCircle className="h-4 w-4 shrink-0 animate-spin" aria-hidden /> : photo.state === "hecha" ? <Check className="h-4 w-4 shrink-0 text-success-text" aria-hidden /> : photo.state === "error" ? <TriangleAlert className="h-4 w-4 shrink-0 text-danger-text" aria-hidden /> : null}
-                <span className="min-w-0 break-words">{photo.state === "error" ? photo.error : photo.state === "limpiando" ? "Limpiando…" : photo.state === "hecha" ? "Lista" : photo.file.name}</span>
-              </p>
+              <div className="space-y-2 p-3">
+                <Button variant="outline" className="h-11 w-full" disabled={busy !== ""} aria-label={`Quitar objetos de ${photo.name}`} onClick={() => { setBusy("Abriendo la foto…"); void toCanvas(photo.base).then((canvas) => setEditing({ id: photo.id, canvas })).finally(() => setBusy("")); }}><Eraser className="h-4 w-4" aria-hidden />Quitar objetos o personas</Button>
+                <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" disabled={busy !== ""} checked={photo.light} onChange={() => void toggleLight(photo)} />Mejorar luz y color</label>
+              </div>
             </li>
           ))}</ul>
         )}
-        {stage === "elegir" && photos.length > 0 && (
+        {photos.length > 0 && (
           <div className="space-y-4 rounded-lg border bg-card p-4">
-            <fieldset><legend className="font-bold">Qué quieres arreglar</legend>
-              {(Object.keys(PHOTO_FIXES) as PhotoFix[]).map((key) => <label key={key} className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" checked={fixes.includes(key)} onChange={(event) => setFixes(event.target.checked ? [...fixes, key] : fixes.filter((item) => item !== key))} />{PHOTO_FIXES[key].label}</label>)}
-            </fieldset>
             {photos.length > 1 && <label className="block text-sm font-semibold">Nombre para el archivo<Input className="mt-1 h-11" maxLength={60} placeholder="Propiedad" value={title} onChange={(event) => setTitle(event.target.value)} /></label>}
-            <Button className="min-h-11 w-full sm:w-auto" disabled={!fixes.length} onClick={() => void start()}>{bad ? "Reintentar las que faltan" : "Limpiar y descargar"}</Button>
-            <p className="text-xs text-text-2">Se envían a un servicio de IA que no las conserva. Cada foto tiene costo en tu cuenta de IA.</p>
-          </div>
-        )}
-        {busy && <Button variant="outline" className="min-h-11" onClick={() => stop.current?.abort()}>Cancelar</Button>}
-        {stage === "entregada" && (
-          <div className="space-y-3 rounded-lg border bg-card p-4">
-            <p className="text-sm">Revísalas antes de publicarlas: la IA puede cambiar detalles y el comprador debe ver la propiedad como es.</p>
-            {bad > 0 && <p role="alert" className="text-sm text-danger-text">{bad === 1 ? "Una foto no se pudo limpiar" : `${bad} fotos no se pudieron limpiar`} y no {bad === 1 ? "va" : "van"} en la descarga.</p>}
             <div className="flex flex-wrap gap-2">
-              <Button variant="outline" className="min-h-11" onClick={() => void download()}><Download className="h-4 w-4" aria-hidden /> Volver a descargar</Button>
-              {canShare && <Button variant="outline" className="min-h-11" onClick={() => void navigator.share({ files: results() }).catch(() => undefined)}><Share className="h-4 w-4" aria-hidden /> Guardar en Fotos</Button>}
-              {bad > 0 && <Button variant="outline" className="min-h-11" onClick={() => void start()}>Reintentar las que faltan</Button>}
-              <Button className="min-h-11" onClick={finish}>Ya las tengo, borrar</Button>
+              <Button className="min-h-11" disabled={busy !== ""} onClick={() => void download()}><Download className="h-4 w-4" aria-hidden />Descargar</Button>
+              {canShare && <Button variant="outline" className="min-h-11" disabled={busy !== ""} onClick={() => void navigator.share({ files: results() }).catch(() => undefined)}><Share className="h-4 w-4" aria-hidden />Guardar en Fotos</Button>}
             </div>
-            <p className="text-xs text-text-2">El sistema no guardó copias. Siguen solo en esta pantalla {minutes} minutos más, o hasta que la cierres.</p>
+            <p className="text-xs text-text-2">Quita lo que está de paso, no los daños: quien compra debe ver la propiedad como es. Al salir de esta pantalla las fotos se borran.</p>
           </div>
         )}
       </div></div>
+      {editing && <PhotoEditor photo={editing.canvas} name={photos.find((photo) => photo.id === editing.id)?.name ?? "foto"} onClose={(changed) => void closeEditor(changed)} />}
     </div>
   );
 }

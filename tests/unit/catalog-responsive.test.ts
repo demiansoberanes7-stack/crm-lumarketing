@@ -6,15 +6,10 @@ const ROOT = path.resolve(import.meta.dirname, "..", "..");
 const read = (...parts: string[]) => readFileSync(path.join(ROOT, ...parts), "utf8");
 
 describe("responsividad del editor y detalle de propiedades", () => {
-  it("ajusta el stepper a cuatro columnas amplias y dos en móvil, sin etiquetas rígidas", () => {
-    const css = read("src", "app", "globals.css");
+  it("guía por pasos desde el encabezado, sin una fila de pestañas que quite espacio", () => {
     const client = read("src", "components", "catalog", "catalog-client.tsx");
-
-    expect(css).toContain("grid-template-columns: repeat(4, minmax(0, 1fr))");
-    expect(css).toContain("grid-template-columns: repeat(2, minmax(0, 1fr))");
-    expect(css).toContain("overflow: hidden");
-    expect(client).toContain('text-left text-sm leading-tight');
-    expect(client).not.toContain("whitespace-nowrap text-sm");
+    expect(client).not.toContain("form-dialog-tabs");
+    expect(client).toContain("Paso {FORM_STEPS.findIndex");
   });
 
   it("da al enlace de Google Maps un foco visible coherente y contenido", () => {

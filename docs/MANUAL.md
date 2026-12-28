@@ -70,7 +70,7 @@ prospecto o cliente: esa es una regla aparte.
 | Cotizador | `/quotes` | Cotizaciones con PDF que se envían por chat o correo |
 | Inventario | `/catalog` | Propiedades con fotos, ubicación de Google Maps, tipos de crédito, estado y ficha en PDF. Importa y exporta CSV |
 | Insumos | `/modulo-insumos` | Valor en existencia, qué falta reabastecer, para cuántas piezas alcanza, tareas de producción e instructivos |
-| Limpiar fotos | `/fotos` | Quita desorden y mejora la luz con IA, y descarga el resultado (un ZIP si son varias). No guarda fotos: solo pasan por la memoria del servidor. Pide a la IA proveedores que no conserven datos. Se enciende con `fotos` en `FUNCIONES_NUEVAS` |
+| Limpiar fotos | `/fotos` | Mejora la luz sola y quita lo que se marca con el dedo. Todo corre en el teléfono o la computadora de quien la usa: no se envía ninguna foto, no lleva claves y no cuesta. Los modelos están en `public/modelos` |
 | Volantes | `/volantes` | Editor de volantes libres o a partir de una propiedad, con foto horizontal |
 | Sucursales | `/branches` | Existencias por sucursal. La dirección acepta un enlace de Google Maps |
 | Crédito y Balance | `/balance` | Cobros, abonos, gastos, deudas del negocio y metas |
@@ -102,6 +102,13 @@ ocultan mientras se escribe; «Listo» los devuelve. El menú sale deslizando a 
 datos de la persona salen deslizando a la izquierda un chat abierto, o su renglón en la Bandeja,
 Prospectos o Clientes; deslizar a la derecha los guarda. Una
 notificación se borra deslizándola a la izquierda, y tocar un espacio vacío quita los filtros.
+
+### Catálogo web por asesor
+
+En Inventario → Compartir inventario cada persona tiene su propio enlace. Quien lo abre le escribe
+al WhatsApp que esa persona guardó; si no guardó ninguno, al número general. Las visitas, fichas
+abiertas, tiempo de lectura y clics salen en el Dashboard, en «Catálogo web», con el filtro por
+asesor de siempre. Se guardan sumadas por día, sin datos de quien visita, y no cuentan las del equipo.
 
 ### Panel SaaS
 
@@ -290,8 +297,7 @@ responden 404 si están apagados. Hay que reiniciar para que un cambio surta efe
 | `NOTIFICATIONS` | Centro de notificaciones. Viene encendido; `off` lo apaga |
 | `DEVICE_CACHE` | Copia en el navegador para seguir viendo el CRM durante una caída. Guía: [copia-en-el-dispositivo.md](copia-en-el-dispositivo.md) |
 | `LEGAL_PAGES` | Publica los documentos legales, si ya no tienen nada entre corchetes |
-| `FUNCIONES_NUEVAS` | `todas`, o una lista: `auditoria` (actividad y sesiones), `proyectos` (subtareas, horas, presupuesto, entregas y encuesta), `copiloto` (cifras exactas), `salud` (calificación de clientes), `push` (avisos en el celular), `reportes` (reporte por correo y Excel), `fotos` (limpiar fotos con IA), `saas` (planes, límites, pagos y suspensión de los negocios de la instancia) |
-| `PHOTO_AI_API_KEY` | Clave de OpenRouter para limpiar fotos. Hace falta si la IA del CRM es Groq. Gastan de ella todos los negocios |
+| `FUNCIONES_NUEVAS` | `todas`, o una lista: `auditoria` (actividad y sesiones), `proyectos` (subtareas, horas, presupuesto, entregas y encuesta), `copiloto` (cifras exactas), `salud` (calificación de clientes), `push` (avisos en el celular), `reportes` (reporte por correo y Excel), `fotos` (limpiar fotos en el propio aparato), `saas` (planes, límites, pagos y suspensión de los negocios de la instancia) |
 | `KEEP_AWAKE` | El servidor se visita a sí mismo para no dormirse |
 
 ## 9. Desarrollo y pruebas

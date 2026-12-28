@@ -3,7 +3,9 @@ import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { getSessionOrNull, getOrphanSession, getViewer, isSessionSuspended } from "@/lib/auth/session";
 import { normalizeThemePreference, THEME_COOKIE } from "@/lib/theme";
-import { getBranding } from "@/server/branding";
+import { DEFAULT_BRANDING } from "@/lib/branding";
+import { faviconCacheKey } from "@/lib/favicon";
+import { getBranding, getBrandingContextForRequest } from "@/server/branding";
 import { getBusinessSettings } from "@/server/business-settings";
 import { agendaEnabled } from "@/server/agenda/flag";
 import { notificationsEnabled } from "@/server/notifications/flag";
@@ -16,13 +18,16 @@ import { ModuleAccessGate } from "@/components/module-access-gate";
 import { resolveBuildCommit } from "@/lib/version";
 
 /** El CRM se puede poner en la pantalla de inicio; las páginas públicas no. */
-export function generateMetadata(): Metadata {
+export async function generateMetadata(): Promise<Metadata> {
   if (!pushEnabled()) return {};
+  // Cambia con el icono: sin esto el teléfono instala el anterior, que tenía guardado.
+  const context = await getBrandingContextForRequest().catch(() => null);
+  const version = faviconCacheKey(context?.branding ?? DEFAULT_BRANDING);
   return {
     applicationName: "ARVEO CRM",
-    manifest: "/arveo.webmanifest",
+    manifest: `/arveo.webmanifest?v=${encodeURIComponent(version)}`,
     appleWebApp: { capable: true, title: "ARVEO CRM", statusBarStyle: "default" },
-    icons: { apple: { url: "/api/branding/app-icon?size=180", sizes: "180x180" } },
+    icons: { apple: { url: `/api/branding/app-icon?size=180&v=${encodeURIComponent(version)}`, sizes: "180x180" } },
   };
 }
 

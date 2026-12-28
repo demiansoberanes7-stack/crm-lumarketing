@@ -7,7 +7,7 @@ const RESPONSIBLE = to({ responsible: true });
 const ADMINS = to({ admins: true });
 const BOTH = to({ responsible: true, admins: true });
 
-type DefaultRule = Partial<Pick<typeof schema.alertRule.$inferInsert, "cooldownMinutes" | "minCount" | "windowMinutes" | "active" | "maxPerDay">> & {
+type DefaultRule = Partial<Pick<typeof schema.alertRule.$inferInsert, "cooldownMinutes" | "minCount" | "windowMinutes" | "active" | "maxPerDay" | "channels">> & {
   type: EventType;
   name: string;
   recipients: RuleRecipients;
@@ -46,7 +46,7 @@ export const DEFAULT_RULES: DefaultRule[] = [
   { type: "lead.lost", name: "Prospecto perdido", recipients: ADMINS, active: false },
   { type: "lead.stale", name: "Prospecto sin seguimiento", recipients: RESPONSIBLE, cooldownMinutes: 1440 },
   { type: "property.submitted", name: "Propiedad por aprobar", recipients: ADMINS, cooldownMinutes: 0 },
-  { type: "conversation.message", name: "Mensaje nuevo de un cliente", recipients: RESPONSIBLE, cooldownMinutes: 15, maxPerDay: 60 },
+  { type: "conversation.message", name: "Mensaje nuevo de un cliente", recipients: RESPONSIBLE, cooldownMinutes: 1, maxPerDay: 200, channels: ["push"] },
   { type: "quote.sent", name: "Cotización enviada", recipients: ADMINS, active: false },
   { type: "quote.expired", name: "Cotización vencida", recipients: RESPONSIBLE },
   { type: "task.due_soon", name: "Tarea por vencer", recipients: RESPONSIBLE },
