@@ -98,9 +98,8 @@ try {
     check(`${path}: «Agregar» está junto al título sin abrir opciones`, box && box.y < 130 && box.height >= 44, box);
     check(`${path}: la lista es compacta y cabe`, (await row.boundingBox()).height < 130 && (await fits()), await row.boundingBox());
     await shot(singular);
-    await page.locator("[data-phone-toggle]:visible").first().tap();
-    check(`${path}: «Opciones» enseña lo demás`, (await page.getByRole("button", { name: "Exportar" }).isVisible()) && (await fits()));
-    await shot(`${singular}-opciones`);
+    const [up, down] = [await page.getByRole("button", { name: "Importar" }).boundingBox(), await page.getByRole("button", { name: "Exportar" }).boundingBox()];
+    check(`${path}: importar y exportar van junto a «Agregar», sin «Opciones»`, [up, down].every((side) => side && Math.abs(side.y - box.y) < 4 && side.x + side.width <= box.x) && (await page.locator("[data-phone-toggle]:visible").count()) === 0 && (await fits()), { up, down, box });
   }
   await page.goto("/prospectos");
   await page.getByRole("button", { name: "Acciones de Ana Prueba" }).tap();

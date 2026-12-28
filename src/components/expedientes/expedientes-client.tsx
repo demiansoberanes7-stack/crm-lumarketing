@@ -425,10 +425,6 @@ export function ExpedientesClient() {
               {assignmentError && <p role="alert" className="text-xs text-danger-text">{assignmentError}</p>}
             </div>
 
-            {canSeeBalance && selected.scope === "expediente" && !activeFolder && (
-              <BalanceCard key={selected.ownerId} expedienteId={selected.ownerId} title={selected.title} onChanged={() => void loadDossiers()} />
-            )}
-
             <div className="flex flex-wrap items-center gap-2">
               <Button size="sm" data-expediente-subir disabled={uploading} onClick={() => fileInputRef.current?.click()}>
                 <UploadCloud className="mr-2 h-4 w-4" /> {uploading ? "Subiendo…" : "Subir PDF"}
@@ -518,6 +514,10 @@ export function ExpedientesClient() {
                 </p>
               )}
             </div>
+
+            {canSeeBalance && selected.scope === "expediente" && !activeFolder && (
+              <BalanceCard key={selected.ownerId} expedienteId={selected.ownerId} title={selected.title} onChanged={() => void loadDossiers()} />
+            )}
           </section>
         )}
 
