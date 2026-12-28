@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { parseBody, withAuth } from "@/lib/api";
+import { parseBody, withAdmin, withAuth } from "@/lib/api";
 import { deleteModuloInstruction, listModuloInstructives, setModuloInstructionActive, updateModuloInstruction } from "@/server/modulo-insumos/service";
 import { moduloInsumosErrorResponse } from "@/server/modulo-insumos/http";
 import { ensureModuloInsumosSchema } from "@/server/modulo-insumos/schema";
@@ -57,7 +57,8 @@ export const PATCH = withAuth(async (session, request: Request, { params }: Para
   }
 });
 
-export const DELETE = withAuth(async (session, _request: Request, { params }: Params) => {
+/** Borra con todas sus versiones y no se recupera: solo administración. */
+export const DELETE = withAdmin(async (session, _request: Request, { params }: Params) => {
   await ensureModuloInsumosSchema();
   try {
     return Response.json({ ok: true, ...(await deleteModuloInstruction(session.organizationId, (await params).id)) });
