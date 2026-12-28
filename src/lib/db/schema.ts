@@ -1,5 +1,6 @@
 import type { FollowUp } from "@/lib/outcomes";
 import type { ContractData } from "@/lib/contract-client-data";
+import type { ChannelStatus } from "@/lib/social-posts";
 import type { ReminderRepeat } from "@/lib/reminders";
 import type { FreeFlyer } from "@/lib/flyer/free";
 import type { SpreadsheetContent, SpreadsheetVisibility } from "@/lib/spreadsheet/model";
@@ -5454,6 +5455,47 @@ export const reminder = pgTable("reminder", {
   index("reminder_due_idx").on(t.nextAt).where(sql`${t.active} = true and ${t.nextAt} is not null`),
   check("reminder_repeat_check", sql`${t.repeat} in ('once', 'hours', 'days', 'weeks', 'months')`),
   check("reminder_every_check", sql`${t.every} > 0`),
+]);
+
+/**
+ * Publicaciones en Facebook e Instagram (migración 0190). Cada canal lleva su
+ * estado: uno puede salir y el otro fallar. `*_try_at` es cuándo le toca al
+ * barrido; en `sending`, hasta cuándo se le espera a quien la tomó.
+ */
+export const socialPost = pgTable("social_post", {
+  id: varchar("id", { length: 255 }).primaryKey(),
+  organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
+  createdBy: varchar("created_by", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
+  requestKey: varchar("request_key", { length: 64 }).notNull(),
+  productId: varchar("product_id", { length: 255 }).references(() => catalogProduct.id, { onDelete: "set null" }),
+  body: text("body").notNull().default(""),
+  link: text("link"),
+  /** Archivos propios en `MEDIA_DIR/{negocio}/social`. */
+  photos: jsonb("photos").$type<string[]>().notNull().default([]),
+  scheduledAt: timestamp("scheduled_at"),
+  facebookStatus: varchar("facebook_status", { length: 10 }).$type<ChannelStatus>().notNull().default("off"),
+  facebookPostId: varchar("facebook_post_id", { length: 255 }),
+  facebookUrl: text("facebook_url"),
+  facebookError: text("facebook_error"),
+  facebookAttempts: integer("facebook_attempts").notNull().default(0),
+  facebookTryAt: timestamp("facebook_try_at"),
+  instagramStatus: varchar("instagram_status", { length: 10 }).$type<ChannelStatus>().notNull().default("off"),
+  /** Lo preparado en Instagram: dice si alcanzó a publicarse cuando la red falla. */
+  instagramContainerId: varchar("instagram_container_id", { length: 255 }),
+  instagramPostId: varchar("instagram_post_id", { length: 255 }),
+  instagramUrl: text("instagram_url"),
+  instagramError: text("instagram_error"),
+  instagramAttempts: integer("instagram_attempts").notNull().default(0),
+  instagramTryAt: timestamp("instagram_try_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("social_post_request_uq").on(t.organizationId, t.requestKey),
+  index("social_post_org_idx").on(t.organizationId, t.createdAt),
+  index("social_post_facebook_due_idx").on(t.facebookTryAt).where(sql`${t.facebookTryAt} is not null`),
+  index("social_post_instagram_due_idx").on(t.instagramTryAt).where(sql`${t.instagramTryAt} is not null`),
+  check("social_post_facebook_status_check", sql`${t.facebookStatus} in ('off', 'draft', 'waiting', 'sending', 'scheduled', 'published', 'failed')`),
+  check("social_post_instagram_status_check", sql`${t.instagramStatus} in ('off', 'draft', 'waiting', 'sending', 'published', 'failed')`),
 ]);
 
 /** Enlace corto y público del catálogo (`dominio/nombre`): el de un negocio, el de una persona o el de una ficha. */

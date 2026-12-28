@@ -18,6 +18,7 @@ const RECORDS: Array<[RegExp, PgTable]> = [
   [/^project-templates\/([^/]+)$/, schema.projectTemplate],
   [/^tareas\/([^/]+)$/, schema.caltodoTask],
   [/^recordatorios\/([^/]+)(?:\/estado)?$/, schema.reminder],
+  [/^publicaciones\/([^/]+)(?:\/(?:cancelar|reintentar))?$/, schema.socialPost],
   [/^bookings\/([^/]+)$/, schema.booking],
   [/^catalog\/([^/]+)$/, schema.catalogProduct],
   [/^ofertas\/([^/]+)$/, schema.propertyOffer],

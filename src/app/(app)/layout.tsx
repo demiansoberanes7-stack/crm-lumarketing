@@ -12,7 +12,8 @@ import { agendaEnabled } from "@/server/agenda/flag";
 import { notificationsEnabled } from "@/server/notifications/flag";
 import { pushEnabled } from "@/server/notifications/push";
 import { getNavPreferences } from "@/server/nav-preferences";
-import { EMPTY_NAV_PREFERENCES } from "@/config/nav";
+import { EMPTY_NAV_PREFERENCES, withoutModules } from "@/config/nav";
+import { featureOn } from "@/server/features";
 import { deviceCacheEnabled } from "@/server/device-cache";
 import { AppShell } from "@/components/app-shell";
 import { ModuleAccessGate } from "@/components/module-access-gate";
@@ -43,12 +44,13 @@ export default async function AppLayout({
     if (await isSessionSuspended()) redirect("/suspendido");
     redirect((await getOrphanSession()) ? "/crear-negocio" : "/login");
   }
-  const [branding, business, navPreferences, landingEnabled] = await Promise.all([
+  const [branding, business, savedPreferences, landingEnabled] = await Promise.all([
     getBranding(session.organizationId),
     getBusinessSettings(session.organizationId),
     getNavPreferences(session.organizationId).catch(() => EMPTY_NAV_PREFERENCES),
     inventoryLandingEnabled(session.organizationId).catch(() => false),
   ]);
+  const navPreferences = withoutModules(savedPreferences, { ads: featureOn("ads") });
   const viewer = await getViewer();
   const theme = normalizeThemePreference(
     (await cookies()).get(THEME_COOKIE)?.value

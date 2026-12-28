@@ -235,6 +235,9 @@ jobs:
       - name: formularios de Meta en Prospectos
         if: ${{ !cancelled() }}
         run: $RECORRIDO scripts/e2e-formularios-meta.mjs
+      - name: ADS, publicaciones en Facebook e Instagram
+        if: ${{ !cancelled() }}
+        run: $RECORRIDO scripts/e2e-publicaciones.mjs
       - name: panel de seguridad y documentos legales
         if: ${{ !cancelled() }}
         run: $RECORRIDO scripts/e2e-panel-seguridad.mjs

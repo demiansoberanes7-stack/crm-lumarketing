@@ -5,11 +5,11 @@
 
 | Qué | Cuántas |
 | --- | --- |
-| Pantallas | 100 |
-| Direcciones de API | 380 |
-| Tablas declaradas en `schema.ts` | 187 |
-| Migraciones registradas | 180 (última: `0189_follow_up_results`, `when` 1798700000046) |
-| Procesos de fondo | 22 |
+| Pantallas | 101 |
+| Direcciones de API | 388 |
+| Tablas declaradas en `schema.ts` | 188 |
+| Migraciones registradas | 181 (última: `0190_social_posts`, `when` 1798700000047) |
+| Procesos de fondo | 23 |
 | Variables de entorno | 87 |
 
 ## Pantallas
@@ -61,6 +61,7 @@
 | `/pipeline` | `src/app/(app)/pipeline/page.tsx` |
 | `/projects` | `src/app/(app)/projects/page.tsx` |
 | `/prospectos` | `src/app/(app)/prospectos/page.tsx` |
+| `/publicaciones` | `src/app/(app)/publicaciones/page.tsx` |
 | `/quotes` | `src/app/(app)/quotes/page.tsx` |
 | `/recordatorios` | `src/app/(app)/recordatorios/page.tsx` |
 | `/recuperar` | `src/app/(auth)/recuperar/page.tsx` |
@@ -638,6 +639,18 @@
 | `/api/public/inventario/[slug]/propiedades` | POST | Propio de la ruta |
 | `/api/public/inventario/[slug]/visita` | POST | Propio de la ruta |
 
+### /api/publicaciones
+
+| Dirección | Métodos | Acceso |
+| --- | --- | --- |
+| `/api/publicaciones` | GET, POST | Propio de la ruta |
+| `/api/publicaciones/[id]` | PATCH, DELETE | Propio de la ruta |
+| `/api/publicaciones/[id]/cancelar` | POST | Propio de la ruta |
+| `/api/publicaciones/[id]/reintentar` | POST | Propio de la ruta |
+| `/api/publicaciones/fotos` | POST | Propio de la ruta |
+| `/api/publicaciones/propiedades` | GET | Propio de la ruta |
+| `/api/publicaciones/propiedades/[id]` | GET | Propio de la ruta |
+
 ### /api/quotes
 
 | Dirección | Métodos | Acceso |
@@ -774,6 +787,7 @@
 | `/api/settings/saas/plans` | POST | Propio de la ruta |
 | `/api/settings/saas/plans/[id]` | PUT, DELETE | Propio de la ruta |
 | `/api/settings/sessions` | GET, DELETE | Administración |
+| `/api/settings/social` | GET, PUT, DELETE | Propietario |
 | `/api/settings/team` | GET, POST, PATCH, DELETE | Administración |
 | `/api/settings/tiktok` | GET, PUT, DELETE | Propietario |
 | `/api/settings/webchat` | GET, PUT | Propietario |
@@ -1019,6 +1033,7 @@
 | `session` | `session` |  |
 | `short_link` | `shortLink` | Enlace corto y público del catálogo (`dominio/nombre`). |
 | `social_comment` | `socialComment` | Comentarios públicos de publicaciones (Instagram / Facebook / TikTok), sincronizados por el poller de `comments`. |
+| `social_post` | `socialPost` | Publicaciones en Facebook e Instagram (migración 0190). |
 | `spreadsheet` | `spreadsheet` | Archivo del módulo Hojas de cálculo. |
 | `supplier` | `supplier` |  |
 | `supplier_service` | `supplierService` | Catálogo de servicios vendidos por proveedor; distinto del costo incurrido. |
@@ -1056,6 +1071,7 @@ Arrancan con la aplicación desde `src/instrumentation.ts`.
 - limpieza de contadores de límite
 - reportes por correo
 - salud de clientes
+- publicaciones en redes
 - purga del registro de actividad
 - mantenimiento MCP
 - worker de respaldos SaaS
