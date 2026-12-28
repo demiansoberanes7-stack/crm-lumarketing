@@ -108,7 +108,8 @@ async function applyRule(tx: Tx, rule: RuleRow, event: EventRow & { type: EventT
   const userIds = await resolveRecipients(tx, { organizationId, scope: event.scope, recipients: rule.recipients, subject, actorUserId: event.actorUserId });
   if (userIds.length === 0) return;
   const definition = eventDefinition(event.type);
-  const [stored, today, { timezone }] = await Promise.all([
+  // Juntas viajan en una sola vuelta a la base.
+  const [stored, today, { timezone }, devices] = await Promise.all([
     tx.select().from(schema.notificationPreference)
       .where(scoped(schema.notificationPreference.organizationId, organizationId, inArray(schema.notificationPreference.userId, userIds))),
     tx.select({ userId: schema.notification.userId, total: count() }).from(schema.notification)
@@ -118,10 +119,10 @@ async function applyRule(tx: Tx, rule: RuleRow, event: EventRow & { type: EventT
         gte(schema.notification.createdAt, new Date(now.getTime() - 86_400_000))))
       .groupBy(schema.notification.userId),
     getBusinessSettings(organizationId),
+    !pushEnabled() ? [] : tx.selectDistinct({ userId: schema.pushDevice.userId }).from(schema.pushDevice)
+      .where(scoped(schema.pushDevice.organizationId, organizationId, inArray(schema.pushDevice.userId, userIds), eq(schema.pushDevice.status, "activa"))),
   ]);
-
-  const withPush = new Set(!pushEnabled() ? [] : (await tx.selectDistinct({ userId: schema.pushDevice.userId }).from(schema.pushDevice)
-    .where(scoped(schema.pushDevice.organizationId, organizationId, inArray(schema.pushDevice.userId, userIds), eq(schema.pushDevice.status, "activa")))).map((row) => row.userId));
+  const withPush = new Set(devices.map((row) => row.userId));
 
   let sent = 0;
   let first: string | null = null;
@@ -169,17 +170,19 @@ async function applyRule(tx: Tx, rule: RuleRow, event: EventRow & { type: EventT
 async function processEvent(tx: Tx, event: EventRow, now: Date): Promise<void> {
   let data: Data = event.data;
   if (isEventType(event.type)) {
-    const subject = await loadSubject(tx, event.organizationId, event.subjectType, event.subjectId);
-    if (subject) {
-      data = { ...event.data, ...eventData(event.type, subject.facts) };
-      const rules = await tx.select().from(schema.alertRule)
+    const [subject, rules] = await Promise.all([
+      loadSubject(tx, event.organizationId, event.subjectType, event.subjectId),
+      tx.select().from(schema.alertRule)
         .where(scoped(schema.alertRule.organizationId, event.organizationId,
           eq(schema.alertRule.eventType, event.type),
           eq(schema.alertRule.scope, event.scope),
           eq(schema.alertRule.active, true),
           event.ruleId ? eq(schema.alertRule.id, event.ruleId) : undefined))
         // Orden fijo: dos procesos toman sus filas en la misma secuencia y no se bloquean.
-        .orderBy(asc(schema.alertRule.id));
+        .orderBy(asc(schema.alertRule.id)),
+    ]);
+    if (subject) {
+      data = { ...event.data, ...eventData(event.type, subject.facts) };
       for (const rule of rules) await applyRule(tx, rule, { ...event, type: event.type }, data, subject, now);
     }
   }
@@ -191,7 +194,7 @@ async function processEvent(tx: Tx, event: EventRow, now: Date): Promise<void> {
  * SKIP LOCKED: durante una publicación hay dos procesos y ninguno repite el
  * trabajo del otro; si uno muere a la mitad, el evento vuelve a quedar libre.
  */
-export async function processEventsOnce(now = new Date()): Promise<number> {
+export async function processEventsOnce(now = new Date(), onProcessed?: () => void): Promise<number> {
   const db = getDb();
   const organizations = await db.selectDistinct({ id: schema.appEvent.organizationId }).from(schema.appEvent)
     .where(and(eq(schema.appEvent.status, "pending"), lte(schema.appEvent.runAt, now)));
@@ -221,6 +224,7 @@ export async function processEventsOnce(now = new Date()): Promise<number> {
     }
     if (!current) break;
     processed++;
+    onProcessed?.();
   }
   return processed;
 }

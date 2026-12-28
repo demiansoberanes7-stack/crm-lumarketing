@@ -77,6 +77,12 @@ export async function recordEvent(input: EventInput): Promise<void> {
   }
 }
 
+/** Avisa al momento de algo que ya quedó guardado; ver `scanSoon` en worker.ts. */
+export function notifySoon(organizationId: string, type: EventType): void {
+  if (!notificationsEnabled()) return;
+  void import("./worker").then(({ scanSoon, messageArrived }) => type === "conversation.message" ? messageArrived(organizationId) : scanSoon(organizationId, type)).catch(() => undefined);
+}
+
 type Payload = Record<string, unknown>;
 const text = (value: unknown) => (typeof value === "string" && value ? value : null);
 const subjectOf = (type: string, id: unknown) => (text(id) ? { type, id: text(id)! } : null);

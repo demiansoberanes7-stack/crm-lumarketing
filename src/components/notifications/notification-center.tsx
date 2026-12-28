@@ -35,7 +35,10 @@ export function NotificationCenter() {
     const refresh = () => void load();
     const timer = window.setInterval(refresh, REFRESH_MS);
     window.addEventListener(NOTIFICATION_SIGNAL, refresh);
-    return () => { window.clearInterval(timer); window.removeEventListener(NOTIFICATION_SIGNAL, refresh); };
+    // El celular congela la página en segundo plano: al volver no se espera al siguiente minuto.
+    const onVisible = () => { if (document.visibilityState === "visible") refresh(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); window.removeEventListener(NOTIFICATION_SIGNAL, refresh); };
   }, [load]);
 
   useEffect(() => { setOpen(false); }, [pathname]);
