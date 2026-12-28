@@ -81,6 +81,7 @@ prospecto o cliente: esa es una regla aparte.
 | --- | --- | --- |
 | Tareas | `/tareas` | Pendientes sueltos o de un proyecto, agrupados en Atrasadas, Hoy, Después y Terminadas |
 | Proyectos | `/projects` | Procesos por pasos, con plantillas por negocio. Con `proyectos`: subtareas, horas, presupuesto, ganancia, entrega al cliente y encuesta |
+| Recordatorios | `/recordatorios` | Avisos de una vez o que se repiten por horas, días, semanas o meses, en la campana y el celular |
 | Hojas de cálculo | `/hojas` | Hojas con fórmulas, plantillas, importación de Excel y CSV y exportación. Hasta 2,000 filas y 78 columnas |
 | Expedientes | `/expedientes` | Documentos de cada operación por carpetas. El balance y la utilidad solo los ve administración |
 | Contratos | `/contratos` | Se llenan con la ficha del cliente y salen en PDF o Word. Administración puede cargar hasta 10 contratos propios en Word: los datos van como `{{COMPRADOR}}` y las claves nuevas se piden al hacerlo |

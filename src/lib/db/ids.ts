@@ -181,6 +181,8 @@ const prefixes = {
   pushDevice: "pdv",
   notificationPreference: "ntp",
   notificationGroup: "ntg",
+  // Recordatorios (0186)
+  reminder: "rem",
 } as const;
 
 export type IdKind = keyof typeof prefixes;

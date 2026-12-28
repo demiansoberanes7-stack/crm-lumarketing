@@ -192,6 +192,9 @@ jobs:
       - name: avisos al momento
         if: ${{ !cancelled() }}
         run: $RECORRIDO scripts/e2e-avisos-rapidos.mjs
+      - name: recordatorios
+        if: ${{ !cancelled() }}
+        run: $RECORRIDO scripts/e2e-recordatorios.mjs
       # Corren aunque uno falle, para ver la lista completa en una vuelta.
       - name: fichas, instancias y limpieza
         run: $RECORRIDO scripts/e2e-fichas-instancias.mjs

@@ -49,6 +49,7 @@ export async function saveBusinessSettings(
   organizationId: string,
   change: Partial<BusinessSettings> | ((current: BusinessSettings) => Partial<BusinessSettings>)
 ): Promise<void> {
+  let moved: string | null = null;
   await updateOrganizationMetadata(organizationId, async (metadata, tx) => {
     const current = await settingsFrom(tx, organizationId, metadata);
     const patch = typeof change === "function" ? change(current) : change;
@@ -60,7 +61,10 @@ export async function saveBusinessSettings(
         eq(schema.calendarSettings.organizationId, organizationId),
         isNull(schema.calendarSettings.userId)
       ));
+    moved = normalized.timezone === current.timezone ? null : normalized.timezone;
   });
+  // «A las 9» sigue siendo a las 9 de la zona nueva.
+  if (moved) await (await import("@/server/reminders/service")).rescheduleReminders(organizationId, moved);
 }
 
 /** `YYYY-MM-DD` de hoy en la zona horaria de este negocio. */

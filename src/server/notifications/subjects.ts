@@ -1,9 +1,10 @@
 import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
 import { featureOn } from "@/server/features";
-import { eq, sql } from "drizzle-orm";
+import { eq, isNotNull, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { formatMoneyCents } from "@/lib/money";
+import { reminderMoment } from "@/lib/reminders";
 import type { EventType } from "@/lib/notifications/catalog";
 import { getBranding } from "@/server/branding";
 import { getBusinessSettings } from "@/server/business-settings";
@@ -199,6 +200,21 @@ export async function loadSubject(db: Executor, organizationId: string, type: st
         .where(eq(schema.saasSubscription.organizationId, id)).limit(1);
       return row && row.status !== "suspendido" ? { label: row.name, detail: `Plan ${row.plan}${row.status === "prueba" ? ", en prueba" : ""}`, href: "/settings/saas", contactId: null, owners: [], adminOnly: true } : null;
     }
+    case "reminder": {
+      const r = schema.reminder;
+      const [row] = await db.select().from(r).where(scoped(r.organizationId, organizationId, eq(r.id, id), eq(r.active, true))).limit(1);
+      // Ya lo marcó como hecho, lo pausó o lo cambió de hora: no hay nada que recordar.
+      if (!row?.pendingAt) return null;
+      const when = reminderMoment(row.pendingAt, (await getBusinessSettings(organizationId)).timezone);
+      return { label: row.title, detail: [`Era para el ${when}.`, row.notes?.slice(0, 300)].filter(Boolean).join(" "), href: "/recordatorios", contactId: null, owners: people(row.assignedUserId) };
+    }
+    case "reminders_late": {
+      // Varios atrasados de la misma persona viajan en un solo aviso; `id` es la persona.
+      const r = schema.reminder;
+      const [row] = await db.select({ total: sql<number>`count(*)::int` }).from(r)
+        .where(scoped(r.organizationId, organizationId, eq(r.assignedUserId, id), eq(r.active, true), isNotNull(r.pendingAt))).limit(1);
+      return row?.total ? { label: `tienes ${row.total} por atender`, detail: "Se juntaron mientras el CRM no estuvo disponible.", href: "/recordatorios", contactId: null, owners: [id] } : null;
+    }
     case "backup":
       return { label: "", href: "/settings/performance", contactId: null, owners: [], adminOnly: true };
     case "connection":
@@ -269,6 +285,7 @@ const TITLES: Record<EventType, string> = {
   "charge.overdue": "Cobro atrasado",
   "task.assigned": "Tarea asignada",
   "task.overdue": "Tarea vencida",
+  "reminder.due": "Recordatorio",
   "project.created": "Proyecto nuevo",
   "project.stage_changed": "Proyecto en otra etapa",
   "booking.created": "Cita nueva",
