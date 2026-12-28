@@ -135,7 +135,7 @@ const TABS = [
   { id: "elaborar", label: "Elaboración" },
 ] as const;
 
-export function ModuloInsumosClient() {
+export function ModuloInsumosClient({ canDeleteInstructions }: { canDeleteInstructions: boolean }) {
   const phone = useIsPhone();
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("insumos");
   const [materials, setMaterials] = useState<Material[]>([]);
@@ -618,7 +618,7 @@ export function ModuloInsumosClient() {
                       <Button size="sm" variant="outline" onClick={() => abrirEdicion(instruction)}><Pencil className="mr-1.5 h-3.5 w-3.5" />Editar</Button>
                       <Button size="icon" variant="ghost" aria-label={`Duplicar ${instruction.name}`} onClick={() => void duplicarInstructivo(instruction)}><Copy className="h-4 w-4" /></Button>
                       <Button size="sm" variant="ghost" onClick={() => void cambiarActivo(instruction)}>{instruction.active ? "Desactivar" : "Activar"}</Button>
-                      <Button size="icon" variant="ghost" className="text-destructive" aria-label={`Borrar ${instruction.name}`} onClick={() => void borrarInstructivo(instruction)}><Trash2 className="h-4 w-4" /></Button>
+                      {canDeleteInstructions && <Button size="icon" variant="ghost" className="text-destructive" aria-label={`Borrar ${instruction.name}`} onClick={() => void borrarInstructivo(instruction)}><Trash2 className="h-4 w-4" /></Button>}
                     </div>
                   </div>)}
                 </div>

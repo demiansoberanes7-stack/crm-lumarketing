@@ -3,6 +3,7 @@ import { apiError, parseBody, withPermission, requireAdvisorSettingsModule } fro
 import { landingAssignmentSchema } from "@/lib/advisor-catalog";
 import { ensureAdvisorCatalogSchema } from "@/server/advisor-catalog/schema";
 import { notifyCatalogPublished } from "@/server/advisor-catalog/events";
+import { publishedSlugTaken } from "@/server/advisor-catalog/published-slug";
 import {
   deactivateAssignment,
   getCatalogConfigById,
@@ -31,6 +32,9 @@ export const PUT = withPermission("settings:access", async (session, req: Reques
   const config = await getCatalogConfigById(session.organizationId, data.configId);
   if (!config) return apiError(404, "catalog_not_found", "El catálogo del asesor no existe.");
   if (session.role === "member" && config.userId !== session.userId) return apiError(403, "forbidden", "Solo puedes publicar tu propia web.");
+  if (data.isActive && data.publishedUrlSlug && await publishedSlugTaken(data.publishedUrlSlug, { organizationId: session.organizationId, configId: config.id, userId: config.userId })) {
+    return apiError(409, "slug_taken", "Esa dirección ya la usa otra web o un enlace compartido.");
+  }
   const id = await saveAssignment(session.organizationId, {
     configId: data.configId,
     themeId: data.themeId,

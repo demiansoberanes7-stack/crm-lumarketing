@@ -20,6 +20,8 @@ export const GET = withPermission("finances:access", async (session, _req: Reque
 const patchSchema = z.object({
   gananciaCents: z.number().int().min(0).max(100_000_000_000_000).nullable().optional(),
   status: z.enum(["abierto", "cerrado"]).optional(),
+  /** Pago ya capturado en Contabilidad que es el ingreso de este cierre. */
+  paymentId: z.string().trim().min(1).max(255).optional(),
 }).refine((value) => value.gananciaCents !== undefined || value.status !== undefined, "Indica qué quieres cambiar.");
 
 export const PATCH = withPermission("finances:access", async (session, req: Request, ctx: Ctx) => {
@@ -29,5 +31,6 @@ export const PATCH = withPermission("finances:access", async (session, req: Requ
   const result = await updateExpedienteBalance(session.organizationId, id, body.data, session.userId);
   if (result === "not_found") return apiError(404, "not_found", "Expediente no encontrado");
   if (result === "sin_ganancia") return apiError(422, "sin_ganancia", "Escribe cuánto se ganó: al cerrar se registra como ingreso en Contabilidad.");
+  if (result === "pago_no_disponible") return apiError(409, "payment_unavailable", "Ese pago ya no existe o ya pertenece a un expediente.");
   return Response.json({ ok: true });
 });
