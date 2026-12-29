@@ -1,6 +1,6 @@
 # Bugs y estado
 
-Actualizado el 28 de diciembre de 2026 sobre la versión 1.8.0, con lo unido hasta la propuesta 164.
+Actualizado el 28 de diciembre de 2026 sobre la versión 1.8.0, con lo unido hasta la propuesta 166.
 
 «Corregido» quiere decir publicado en `main` y probado contra servicios simulados, salvo que
 se diga otra cosa. El repositorio es público: aquí no se describen fallos de seguridad
@@ -13,8 +13,6 @@ abiertos. Esos se siguen en el manual privado del proyecto.
 | Bug o límite | Qué provoca | Gravedad |
 | --- | --- | --- |
 | En producción sobran tablas y columnas de una versión anterior | Confunde y complica una mudanza | Media |
-| El Dashboard suma ofertas cuyo cliente o propiedad ya se borró, y la lista de Ofertas no las muestra | El monto en negociación sale de más | Alta |
-| El costo vigente de un producto toma uno vencido, y Comercial suma costos sin mirar su vigencia | Margen equivocado cuando hay costos con fechas | Media |
 | Cobros, ingresos y gastos no guardan moneda | Pagar una deuda en dólares se suma como pesos | Media |
 | Una cotización copia el precio de un producto en dólares como si fuera en pesos | Total equivocado | Media |
 | Aceptar una oferta no registra el cierre ni cambia la propiedad | Se puede seguir ofreciendo | Media |
@@ -56,6 +54,14 @@ Funcionan con simuladores. Falta usarlos con la cuenta o el aparato de verdad.
 - Envíos de WhatsApp y correo, Mercado Libre y Zoom.
 - Recuperación completa de un respaldo.
 - Archivos de Hojas abiertos en Microsoft Excel. Se probaron en LibreOffice.
+
+## Corregidos el 28 de diciembre de 2026
+
+| Bug | Propuesta |
+| --- | --- |
+| El Dashboard y Reportes sumaban ofertas cuyo cliente o propiedad ya se había borrado | 166 |
+| El costo vigente de un producto tomaba uno vencido | 166 |
+| Comercial y Dashboard sumaban costos fuera de su vigencia | 166 |
 
 ## Corregidos el 26 de diciembre de 2026
 
