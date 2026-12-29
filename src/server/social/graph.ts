@@ -46,6 +46,13 @@ export function createPagePost(token: string, pageId: string, input: { message: 
   });
 }
 
+/** Facebook descarga el video de su dirección y lo procesa después de contestar. */
+export const createPageVideo = (token: string, pageId: string, input: { message: string; link: string | null; url: string }): Promise<string> =>
+  post(`${pageId}/videos`, token, { file_url: input.url, description: input.link && !input.message.includes(input.link) ? [input.message, input.link].filter(Boolean).join("\n\n") : input.message });
+
+export const readPageVideo = (token: string, videoId: string) =>
+  graphRequest<{ status?: { video_status?: string }; permalink_url?: string }>(`${videoId}?fields=status,permalink_url`, { token });
+
 export const readPagePost = (token: string, postId: string) =>
   graphRequest<{ is_published?: boolean; permalink_url?: string }>(`${postId}?fields=is_published,permalink_url`, { token });
 
@@ -63,8 +70,9 @@ export async function deletePagePost(token: string, postId: string): Promise<voi
 }
 
 /** Prepara la publicación de Instagram. Nadie la ve hasta `publishInstagram`. */
-export async function createInstagramContainer(token: string, instagramId: string, caption: string, urls: string[]): Promise<string> {
+export async function createInstagramContainer(token: string, instagramId: string, caption: string, urls: string[], video: string | null = null): Promise<string> {
   const path = `${instagramId}/media`;
+  if (video) return post(path, token, { media_type: "REELS", video_url: video, caption, share_to_feed: true });
   if (urls.length === 1) return post(path, token, { image_url: urls[0], caption });
   const children: string[] = [];
   for (const url of urls) children.push(await post(path, token, { image_url: url, is_carousel_item: true }));

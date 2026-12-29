@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { GoogleLeadsCard } from "@/components/settings/google-leads-card";
 import { MetaAudiencesCard } from "@/components/settings/meta-audiences-card";
+import { SocialTemplatesCard } from "@/components/settings/social-templates-card";
 import { MetaLeadsCard } from "@/components/settings/meta-leads-card";
 
 /* ─── Types ─── */
@@ -481,6 +482,8 @@ export function MarketingClient({ serviceAccounts = false }: { serviceAccounts?:
       <MetaLeadsCard key={String(tests.meta_ads.state === "connected")} />
 
       <MetaAudiencesCard key={`publicos-${tests.meta_ads.state === "connected"}`} />
+
+      <SocialTemplatesCard />
 
       <GoogleLeadsCard />
 

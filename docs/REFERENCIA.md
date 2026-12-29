@@ -6,9 +6,9 @@
 | Qué | Cuántas |
 | --- | --- |
 | Pantallas | 103 |
-| Direcciones de API | 397 |
+| Direcciones de API | 400 |
 | Tablas declaradas en `schema.ts` | 188 |
-| Migraciones registradas | 181 (última: `0190_social_posts`, `when` 1798700000047) |
+| Migraciones registradas | 182 (última: `0191_social_text_video`, `when` 1798700000048) |
 | Procesos de fondo | 25 |
 | Variables de entorno | 87 |
 
@@ -653,9 +653,12 @@
 | `/api/publicaciones/[id]` | PATCH, DELETE | Propio de la ruta |
 | `/api/publicaciones/[id]/cancelar` | POST | Propio de la ruta |
 | `/api/publicaciones/[id]/reintentar` | POST | Propio de la ruta |
+| `/api/publicaciones/[id]/reusar` | POST | Propio de la ruta |
 | `/api/publicaciones/fotos` | POST | Propio de la ruta |
+| `/api/publicaciones/plantillas` | GET, PUT | Propio de la ruta |
 | `/api/publicaciones/propiedades` | GET | Propio de la ruta |
 | `/api/publicaciones/propiedades/[id]` | GET | Propio de la ruta |
+| `/api/publicaciones/video` | POST | Propio de la ruta |
 
 ### /api/quotes
 

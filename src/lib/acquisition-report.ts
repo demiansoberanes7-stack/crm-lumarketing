@@ -3,6 +3,8 @@
  * entraron al CRM en el período; sus citas y cierres cuentan aunque ocurran después.
  */
 
+import type { SocialCounts } from "@/lib/social-posts";
+
 export type AcquisitionGroup = {
   channel: string;
   /** null = no llegó de ninguna campaña registrada. */
@@ -46,6 +48,8 @@ export type AcquisitionReport = {
 /** Lo que recibe la pantalla. `spend` explica por qué hay costo o por qué falta. */
 export type AcquisitionResponse = AcquisitionReport & {
   segments: { id: string; name: string }[];
+  /** null = el módulo ADS está apagado o hay un filtro que las publicaciones no tienen. */
+  posts: SocialCounts | null;
   /** Con un segmento elegido los prospectos son parciales. */
   spend: "real" | "disconnected" | "error" | "empty" | "hidden";
 };

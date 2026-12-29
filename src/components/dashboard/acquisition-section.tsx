@@ -90,6 +90,17 @@ export function AcquisitionSection({ period, advisor, wholeTeam }: { period: str
   return (
     <div data-acquisition>
       <Panel title="Captación de prospectos" subtitle="Quienes entraron en el período y hasta dónde han llegado">
+        {data.posts && (
+          <div data-acquisition-posts className="mb-4 space-y-2 rounded-lg border p-3">
+            <p className="text-sm font-semibold">Publicaciones</p>
+            <DataFields columns={4} items={[
+              { label: "Salieron en Facebook", value: number(data.posts.facebook) },
+              { label: "Salieron en Instagram", value: number(data.posts.instagram) },
+              { label: "Programadas hoy", value: number(data.posts.scheduled) },
+              { label: "Con error", value: number(data.posts.failed) },
+            ]} />
+          </div>
+        )}
         {data.channels.length === 0 && !partial && !campaign ? (
           <p className="py-6 text-sm text-text-2">Sin prospectos nuevos en el período.</p>
         ) : (

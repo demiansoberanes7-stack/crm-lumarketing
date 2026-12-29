@@ -13,5 +13,5 @@ export async function GET(
   { params }: { params: Promise<{ orgId: string; path: string[] }> }
 ) {
   const { orgId, path } = await params;
-  return publicMediaResponse(orgId, path, req.headers.get("accept"));
+  return publicMediaResponse(orgId, path, req.headers.get("accept"), req.headers.get("range"));
 }

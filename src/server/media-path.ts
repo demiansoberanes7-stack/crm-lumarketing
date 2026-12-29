@@ -1,8 +1,9 @@
-import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { createReadStream, existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { resolve, sep } from "node:path";
+import { Readable } from "node:stream";
 import { CATALOG_DIR } from "@/lib/product-images";
-import { isSocialPhoto } from "@/lib/social-posts";
+import { isSocialFile, isSocialVideo } from "@/lib/social-posts";
 
 /**
  * Rutas de archivo bajo `MEDIA_DIR`, siempre contenidas en el directorio del
@@ -62,7 +63,7 @@ export function isPublicMediaPath(segments: string[]): boolean {
       && segments[2]!.startsWith("photo-");
   }
   // Copias que Meta descarga para publicarlas; ver `src/server/social/media.ts`.
-  if (segments[0] === "social") return segments.length === 2 && isSocialPhoto(segments[1]!);
+  if (segments[0] === "social") return segments.length === 2 && isSocialFile(segments[1]!);
   return segments.length === 1 && segments[0]!.startsWith("logo-");
 }
 
@@ -134,7 +135,7 @@ export async function removeOrganizationMedia(orgId: string): Promise<boolean> {
  * tiene sesión, y un 403 sería la confirmación gratis de que el archivo del
  * cliente existe. Lo mismo para la ruta inválida que para el archivo perdido.
  */
-export function publicMediaResponse(orgId: string, segments: string[], accept?: string | null): Response {
+export function publicMediaResponse(orgId: string, segments: string[], accept?: string | null, range: string | null = null): Response {
   if (!isPublicMediaPath(segments)) {
     return Response.json({ error: "not found" }, { status: 404 });
   }
@@ -142,6 +143,7 @@ export function publicMediaResponse(orgId: string, segments: string[], accept?: 
   if (filePath === null) {
     return Response.json({ error: "invalid path" }, { status: 422 });
   }
+  if (isSocialVideo(segments.at(-1)!)) return videoResponse(filePath, range);
   let data: Buffer;
   try {
     data = readFileSync(filePath);
@@ -162,6 +164,23 @@ export function publicMediaResponse(orgId: string, segments: string[], accept?: 
     }
   }
   return new Response(new Uint8Array(data), { headers: mediaHeaders(mime) });
+}
+
+/** Por partes: Safari y Meta lo piden así, y un video completo no cabe en memoria muchas veces. */
+function videoResponse(filePath: string, rangeHeader: string | null): Response {
+  const size = statSync(filePath, { throwIfNoEntry: false })?.size;
+  if (size === undefined) return Response.json({ error: "not found" }, { status: 404 });
+  const range = parseByteRange(rangeHeader, size);
+  if (range === "invalid") return new Response(null, { status: 416, headers: { "content-range": `bytes */${size}` } });
+  const { start, end } = range ?? { start: 0, end: size - 1 };
+  return new Response(Readable.toWeb(createReadStream(filePath, { start, end })) as ReadableStream<Uint8Array>, {
+    status: range ? 206 : 200,
+    headers: {
+      ...mediaHeaders(filePath.endsWith(".mov") ? "video/quicktime" : "video/mp4"),
+      "accept-ranges": "bytes", "content-length": String(end - start + 1),
+      ...(range ? { "content-range": `bytes ${start}-${end}/${size}` } : {}),
+    },
+  });
 }
 
 /** Lo que se sirve sin sesión; lo desconocido sale como archivo opaco. */
