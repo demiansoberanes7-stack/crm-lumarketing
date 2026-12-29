@@ -114,6 +114,8 @@ await list.waitFor();
 await list.getByRole("button", { name: "Agregar cita este día" }).click();
 await page.getByRole("heading", { name: "Agregar cita" }).waitFor();
 check("agregar abre el alta con ese día", (await page.locator('input[type="date"]').first().inputValue()) === day);
+await page.keyboard.press("Escape");
+await page.getByRole("dialog", { name: "Agregar cita" }).waitFor({ state: "detached" });
 
 await page.getByRole("button", { name: "Semana", exact: true }).click();
 if ((await cellOf(page).count()) === 0) await page.getByRole("button", { name: "Periodo siguiente" }).click();

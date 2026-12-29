@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ChevronDown, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -233,6 +233,14 @@ export function AgendaForm({
   const daySlots = (assigneeSlots ?? slots).filter((s) => s.dayIso === day);
   const workingDay = fullWorkingDayRange(day, timezone, weeklyHours);
 
+  const cancel = useRef(onCancel);
+  useEffect(() => { cancel.current = onCancel; });
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape" && !event.defaultPrevented) cancel.current(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   async function submit() {
     setLocalError(null);
     const built = buildDraft({
@@ -267,11 +275,20 @@ export function AgendaForm({
   const extras = [location.trim(), notes.trim() && "con notas"].filter(Boolean).join(" · ");
 
   return (
-    <section data-guided className="mx-auto w-full max-w-2xl space-y-6 rounded-lg border bg-card p-4 sm:p-5">
-      <h3 className="text-base font-semibold">Agregar cita</h3>
+    <div className="sheet-overlay fixed inset-0 z-50 flex items-end justify-center bg-overlay p-4 sm:items-center">
+    <div role="dialog" aria-modal="true" aria-labelledby="cita-form-title" data-agenda-form className="form-dialog-shell my-auto !max-w-2xl max-md:!max-w-none">
+      <header className="form-dialog-header">
+        <div className="min-w-0">
+          <h3 id="cita-form-title" className="form-dialog-title">Agregar cita</h3>
+          <p className="mt-1 text-sm text-text-2">Hora de {timezone.split("/").pop()!.replace(/_/g, " ")}.</p>
+        </div>
+        <button type="button" onClick={onCancel} disabled={busy} aria-label="Cerrar" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-text-2 hover:bg-bg-hover hover:text-text"><X className="h-5 w-5" aria-hidden /></button>
+      </header>
+      <div className="form-dialog-scroll">
+      <section className="form-dialog-section space-y-6">
 
       <fieldset data-choice-field data-choice-next>
-        <legend className="mb-2 text-sm font-medium">¿Qué quieres agendar?</legend>
+        <legend className="form-dialog-label mb-2">¿Qué quieres agendar?</legend>
         <div className="flex flex-wrap gap-2">
           {ACTIVITY_TYPES.map((item) => (
             <Choice key={item.id} selected={activityType === item.id} onClick={() => {
@@ -336,7 +353,7 @@ export function AgendaForm({
       </div>
 
       <div data-choice-field data-choice-next className="space-y-2">
-        <span data-question id="cita-duracion" className="text-sm font-medium">¿Cuánto dura?</span>
+        <span data-question id="cita-duracion" className="form-dialog-label">¿Cuánto dura?</span>
         <div role="group" aria-labelledby="cita-duracion" className="flex flex-wrap gap-2">
           {DURATIONS.map((item) => (
             <Choice key={item.minutes} selected={presetDuration && duration === item.minutes} onClick={() => { setEndMode("duration"); setCustomDuration(false); setDuration(item.minutes); }}>{item.label}</Choice>
@@ -395,20 +412,20 @@ export function AgendaForm({
         </div>
       </details>
 
-      <div className="space-y-3 border-t pt-4">
-        <p aria-live="polite" className="text-sm font-medium">
+      </section>
+      </div>
+      <div className="form-dialog-footer flex-wrap items-center">
+        <p aria-live="polite" className="w-full text-sm font-medium sm:w-auto sm:flex-1">
           {!day ? "Elige el día." : !ready ? "Elige la hora para guardar." : `${label} · ${dayLabel(day)}, ${hhmm(startMinutes)}–${endHHMM(start, effectiveDuration)}`}
         </p>
-        {(localError || error) && <p role="alert" className="text-sm text-destructive">{localError ?? error}</p>}
-        <div className="flex flex-wrap gap-2">
-          <Button className="h-11 flex-1 sm:flex-none sm:px-8" onClick={() => void submit()} disabled={busy}>
-            {busy ? "Guardando…" : `Guardar ${label.toLowerCase()}`}
-          </Button>
-          <Button className="h-11" variant="ghost" onClick={onCancel} disabled={busy}>Cancelar</Button>
-        </div>
-        <p className="text-xs text-text-3">Hora de {timezone.split("/").pop()!.replace(/_/g, " ")}.</p>
+        {(localError || error) && <p role="alert" className="w-full text-sm text-danger-text">{localError ?? error}</p>}
+        <Button className="h-11" variant="outline" onClick={onCancel} disabled={busy}>Cancelar</Button>
+        <Button className="h-11 sm:px-8" onClick={() => void submit()} disabled={busy}>
+          {busy ? "Guardando…" : `Guardar ${label.toLowerCase()}`}
+        </Button>
       </div>
-    </section>
+    </div>
+    </div>
   );
 }
 

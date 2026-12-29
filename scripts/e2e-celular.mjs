@@ -90,8 +90,13 @@ try {
   await page.getByText(/^Sin citas/).waitFor();
   check("un día sin citas ofrece agendar", true);
   await page.getByRole("button", { name: "Agendar aquí" }).tap();
-  await page.getByRole("button", { name: "Cerrar formulario" }).waitFor();
-  await page.getByRole("button", { name: "Cerrar formulario" }).tap();
+  const sheet = page.getByRole("dialog", { name: "Agregar cita" });
+  await sheet.waitFor();
+  await page.waitForTimeout(500);
+  check("agendar se abre en su hoja, con Guardar siempre a la vista", await sheet.evaluate((node) => { const box = node.getBoundingClientRect(); const save = [...node.querySelectorAll("button")].find((b) => /^Guardar/.test(b.textContent)).getBoundingClientRect(); return Math.abs(box.bottom - innerHeight) < 2 && box.width === innerWidth && save.bottom <= innerHeight && node.scrollWidth <= node.clientWidth; }));
+  await shot("agendar-hoja");
+  await sheet.getByRole("button", { name: "Cancelar" }).tap();
+  await sheet.waitFor({ state: "detached" });
   await page.getByRole("button", { name: "Mes siguiente" }).tap();
   await page.waitForFunction((current) => !document.querySelector(`[data-day^="${current}"]`), month);
   await page.getByRole("button", { name: "Hoy", exact: true }).tap();
@@ -106,7 +111,7 @@ try {
   // ── Agendar: pregunta por pregunta, sin saltarse ninguna ni tener que subir a buscarla ──
   await page.goto("/bookings");
   await page.getByRole("button", { name: "Agendar aquí" }).tap();
-  const form = page.locator("[data-guided]");
+  const form = page.locator("[data-agenda-form]");
   const guide = page.locator("[data-form-guide]");
   await form.waitFor();
   await page.waitForTimeout(700);
@@ -126,16 +131,16 @@ try {
   check("la lista de contactos se guarda al avanzar", (await form.getByRole("listbox").count()) === 0);
   check("y el día queda a la vista", await seen(form.getByText("¿Qué día?")));
   await shot("cita-2-dia");
-  const before = await page.evaluate(() => document.querySelector("[data-guided]").getBoundingClientRect().top);
+  const before = await page.evaluate(() => document.querySelector("[data-agenda-form] .form-dialog-section").getBoundingClientRect().top);
   await form.getByRole("button", { name: "Mañana" }).tap();
   await page.waitForTimeout(900);
-  check("al elegir el día sube la hora", await seen(form.getByText("¿A qué hora empieza?")) && (await page.evaluate(() => document.querySelector("[data-guided]").getBoundingClientRect().top)) < before + 1);
+  check("al elegir el día sube la hora", await seen(form.getByText("¿A qué hora empieza?")) && (await page.evaluate(() => document.querySelector("[data-agenda-form] .form-dialog-section").getBoundingClientRect().top)) < before + 1);
   await shot("cita-3-hora");
   const duration = form.getByRole("group", { name: "¿Cuánto dura?" });
   await duration.getByRole("button", { name: "Otra", exact: true }).tap();
-  const place = await page.evaluate(() => document.querySelector("[data-guided]").getBoundingClientRect().top);
+  const place = await page.evaluate(() => document.querySelector("[data-agenda-form] .form-dialog-section").getBoundingClientRect().top);
   await page.waitForTimeout(700);
-  check("«Otra» espera a que se escriban los minutos", Math.abs((await page.evaluate(() => document.querySelector("[data-guided]").getBoundingClientRect().top)) - place) < 2 && await form.getByLabel("Minutos").isVisible());
+  check("«Otra» espera a que se escriban los minutos", Math.abs((await page.evaluate(() => document.querySelector("[data-agenda-form] .form-dialog-section").getBoundingClientRect().top)) - place) < 2 && await form.getByLabel("Minutos").isVisible());
   await duration.getByRole("button", { name: "1 h", exact: true }).tap();
   await page.waitForTimeout(900);
   check("al elegir la duración quedan a la vista el título y Guardar", await seen(form.getByLabel("Título (opcional)")) && await form.getByRole("button", { name: /^Guardar/ }).evaluate((node) => node.getBoundingClientRect().bottom <= window.innerHeight));

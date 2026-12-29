@@ -27,7 +27,7 @@ export async function patchRecord(url: string, body: Record<string, unknown>): P
   throw new Error(data?.error?.message ?? "No se guardó. Revisa tu conexión e intenta de nuevo.");
 }
 
-const VALUE = "block w-full min-w-0 rounded-md py-1 text-left text-sm max-md:text-base";
+const VALUE = "block w-full min-w-0 rounded-md py-1 text-left text-sm";
 const UNDERLINE = "underline decoration-border-strong decoration-dotted underline-offset-4";
 /** En el teléfono, todo el renglón se toca con el pulgar. */
 const EDITABLE = "cursor-pointer max-md:min-h-11 hover:bg-accent active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -112,7 +112,7 @@ export function InlineField({
     <div className={cn("min-w-0", writing && "max-md:col-span-full", className)} data-inline-field={label} data-readonly={onSave ? undefined : ""} data-editing={writing ? "" : undefined}>
       <FieldMarks label={label} icon={icon} go={!onSave ? undefined : kind === "select" ? "choose" : "edit"} />
       <div data-field-label className={cn("flex items-baseline justify-between gap-2", hideLabel && "sr-only")}>
-        <label htmlFor={id} className="text-xs !font-bold text-foreground max-md:!text-[13px] max-md:!text-text-2">{label}</label>
+        <label htmlFor={id} className="text-xs !font-bold text-foreground max-md:!text-text-2">{label}</label>
         {action}
       </div>
       {!onSave ? (

@@ -111,7 +111,7 @@ export function BookingDetail({
           )}
         </>}
       >
-        <p className="text-lg font-bold leading-snug tabular-nums">{booking.time} – {hhmm(booking.endMinutes)}</p>
+        <p className="text-lg font-bold leading-snug tabular-nums max-md:text-[15px]">{booking.time} – {hhmm(booking.endMinutes)}</p>
         <p className="text-sm text-text-2">{booking.weekday} {booking.date} · {durationLabel(booking.durationMinutes)}</p>
         {booking.status === "agendada" && (
           <button

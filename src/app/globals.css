@@ -2056,3 +2056,33 @@ select[aria-expanded="true"] {
     border-color: var(--text-2);
   }
 }
+
+/* En el teléfono la ficha se lee de un vistazo: letra más chica y menos cortes
+   de renglón. Los campos al escribir siguen en 16px para que iPhone no acerque
+   la pantalla. */
+@media (max-width: 767px) {
+  aside[role="dialog"] .form-dialog-title {
+    font-size: 17px;
+    letter-spacing: -0.02em;
+  }
+  .record-section {
+    padding: 10px;
+  }
+  .record-grid > :is([data-inline-field], [data-editable], [data-readonly]):not([data-editing]) > [data-field-icon] {
+    left: 10px;
+    width: 16px;
+    height: 16px;
+  }
+  .record-grid > :is([data-inline-field], [data-editable], [data-readonly]):not([data-editing]) > [data-field-value] {
+    padding: 8px 20px 25px 33px !important;
+    font-size: 13px !important;
+    line-height: 18px;
+  }
+  .record-grid > :is([data-inline-field], [data-editable], [data-readonly]):not([data-editing]) > select[data-field-value] {
+    height: 52px;
+  }
+  .record-grid > :is([data-inline-field], [data-editable], [data-readonly]):not([data-editing]) > [data-field-label] {
+    margin: -24px 8px 8px 33px;
+    font-size: 11.5px;
+  }
+}
