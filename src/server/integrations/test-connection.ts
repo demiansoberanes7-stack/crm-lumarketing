@@ -11,6 +11,8 @@
  */
 
 import { parseGa4Credentials, testGa4Connection } from "@/server/analytics/ga4";
+import type { ProviderId } from "@/lib/providers/catalog";
+import { providerFetch } from "@/server/providers/fetch";
 import { getEnv } from "@/lib/env";
 import { googleAdsErrorMessage, googleAdsHeaders, googleAdsSearchUrl } from "@/server/ads/google-ads-api";
 
@@ -20,10 +22,10 @@ export type ConnectionTest = { status: ConnectionStatus; message: string };
 /** Corte por petición: una prueba que no responde no puede dejar colgado el botón. */
 const TEST_TIMEOUT_MS = 20_000;
 
-async function fetchJson(url: string, init?: RequestInit): Promise<{ ok: boolean; status: number; body: Record<string, unknown> | null }> {
+async function fetchJson(provider: ProviderId, url: string, init?: RequestInit): Promise<{ ok: boolean; status: number; body: Record<string, unknown> | null }> {
   let res: Response;
   try {
-    res = await fetch(url, { ...init, signal: AbortSignal.timeout(TEST_TIMEOUT_MS) });
+    res = await providerFetch(provider, url, { ...init, signal: AbortSignal.timeout(TEST_TIMEOUT_MS) }, { probe: true });
   } catch (error) {
     const timedOut = error instanceof Error && error.name === "TimeoutError";
     return {
@@ -99,7 +101,7 @@ export async function testMetaAdsConnection(creds: {
   url.search = new URLSearchParams({ fields: "name,account_status,currency" }).toString();
 
   // En la cabecera: una dirección acaba escrita en los registros de quien esté en medio.
-  const { ok, status, body } = await fetchJson(url.toString(), { headers: { authorization: `Bearer ${accessToken}` } });
+  const { ok, status, body } = await fetchJson("meta", url.toString(), { headers: { authorization: `Bearer ${accessToken}` } });
   if (!ok) {
     const graph = (body ?? {}) as GraphError;
     const detail = graph.error?.message ?? `HTTP ${status}`;
@@ -150,7 +152,7 @@ async function exchangeGoogleAdsAccessToken(creds: {
   clientSecret: string;
   refreshToken: string;
 }): Promise<{ accessToken: string } | { error: string }> {
-  const response = await fetchJson("https://oauth2.googleapis.com/token", {
+  const response = await fetchJson("google_oauth", "https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
@@ -206,7 +208,7 @@ export async function testGoogleAdsConnection(creds: {
     }
 
     const account = normalizeCustomerId(customerId)!;
-    const read = await fetchJson(googleAdsSearchUrl(account), {
+    const read = await fetchJson("google_ads", googleAdsSearchUrl(account), {
       method: "POST",
       headers: googleAdsHeaders(token.accessToken, account),
       body: JSON.stringify({ query: "SELECT customer.descriptive_name, customer.currency_code, customer.test_account FROM customer LIMIT 1" }),
@@ -223,7 +225,7 @@ export async function testGoogleAdsConnection(creds: {
   }
 
   // ── Ruta legada: solo verificar el par Client ID/Client Secret ──
-  const response = await fetchJson("https://oauth2.googleapis.com/token", {
+  const response = await fetchJson("google_oauth", "https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({

@@ -1,5 +1,8 @@
 # Zorro Tech — Guía para Claude
 
+> Las reglas oficiales para cualquier agente (propiedad de módulos, ramas, migraciones, prohibiciones)
+> están en [AGENTS.md](AGENTS.md). Léelo primero: si algo de aquí lo contradice, vale aquel.
+
 Zorro Tech es un CRM de WhatsApp open source (MIT), self-hosted, con agente de IA y
 Laboratorio de auto-evaluación. Una instancia = un negocio. Este archivo guía a
 Claude Code (u otro asistente) para operar y **modificar** este repositorio —
@@ -28,7 +31,8 @@ externas: el trabajo en segundo plano (agente, Laboratorio) es in-process.
 
 | Quieres cambiar… | Toca… |
 |---|---|
-| El cerebro/proveedor LLM | `src/lib/ai/` (adaptador OpenRouter-compatible, `chatJson<T>`) |
+| El cerebro/proveedor LLM | `src/lib/ai/` (adaptador OpenRouter-compatible, `chatJson<T>`) · IA de respaldo: `src/server/ai/backup.ts` |
+| Cualquier llamada a un servicio externo | `src/server/providers/fetch.ts` (única puerta) · registro en `src/lib/providers/catalog.ts` · panel `src/server/providers/monitor.ts` · guía: [docs/integraciones.md](docs/integraciones.md) |
 | El comportamiento/prompt del agente | `src/server/ai/prompts.ts` |
 | El Copiloto (IA de consulta, solo lectura) | `src/lib/copilot-config.ts` · `src/server/copilot-context.ts` · guía: [docs/copiloto-agente.md](docs/copiloto-agente.md) |
 | Las acciones que puede tomar el agente | `src/server/ai/actions.ts` + ejecución en `src/server/ai/pipeline.ts` |
@@ -145,7 +149,7 @@ corrige y re-verifica tú mismo hasta verde (loop de auto-corrección).
 Gate técnico:
 
 ```bash
-pnpm typecheck && pnpm lint && pnpm build && pnpm test
+pnpm db:guard && pnpm typecheck && pnpm lint && pnpm test && pnpm build
 ```
 
 Guiones E2E por historia en `tests/e2e/*.md`. Parte de ellos ya están

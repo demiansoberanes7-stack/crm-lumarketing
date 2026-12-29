@@ -348,6 +348,8 @@ paso, cómo comprobarlo y cómo regresar están en
 [publicar-y-regresar.md](publicar-y-regresar.md).
 
 - **Salud:** `/api/health` dice si la base responde y si alguna tarea interna se detuvo.
+- **Servicios externos:** Ajustes → Servicios externos enseña cada proveedor, las filas de trabajo y
+  los incidentes. Solo para quien opera la instancia. Guía: [infraestructura.md](infraestructura.md).
 - **Vigilante:** revisa el CRM cada 30 minutos desde GitHub. Se enciende con la variable
   `HEALTH_URL` de Actions.
 - **Respaldos:** copia diaria y cifrada en Google Drive. Se conecta en Ajustes → Rendimiento →
@@ -431,6 +433,8 @@ revisiones y únela. Si traía una migración, lee antes
 | --- | --- | --- |
 | El sitio no abre después de publicar | Una migración o variable falló | Revisar el registro y regresar a la versión anterior |
 | La primera visita tarda | El hosting durmió la app | `KEEP_AWAKE=on`, si el plan lo permite |
+| Un servicio externo aparece desconectado | Falló cinco veces seguidas | Ajustes → Servicios externos dice qué afecta y qué hacer. Se corrige solo al volver |
+| La IA deja de contestar por límite o saldo | El proveedor de IA | Configurar la IA de respaldo en Ajustes → Agente IA |
 | No entran mensajes | El permiso del canal venció o cambió la dirección del aviso | Reconectar el canal en Ajustes |
 | Entran, pero el agente no contesta | Agente apagado, chat tomado por una persona o clave de IA inválida | Revisar en ese orden |
 | No se puede enviar: error 131047 | Pasaron 24 horas desde el último mensaje del cliente | Esperar a que escriba o usar una plantilla |
@@ -447,7 +451,10 @@ revisiones y únela. Si traía una migración, lee antes
 | Documento | Para qué | Estado |
 | --- | --- | --- |
 | [MANUAL](MANUAL.md), [REFERENCIA](REFERENCIA.md), [BUGS](BUGS.md) | Sistema completo | Vigentes |
-| [CLAUDE.md](../CLAUDE.md) | Reglas para modificar el código | Vigente |
+| [AGENTS.md](../AGENTS.md) | Reglas oficiales para agentes y personas que modifican el código | Vigente |
+| [CLAUDE.md](../CLAUDE.md) | Mapa detallado del código | Vigente |
+| [integraciones](integraciones.md) | Cada proveedor externo, sus contratos y cómo sustituirlo | Vigente |
+| [infraestructura](infraestructura.md) | Tareas de fondo, flujos, vigilancia y recuperación | Vigente |
 | [permisos](permisos.md) | Roles | Vigente |
 | [publicar-y-regresar](publicar-y-regresar.md) | Publicar y volver atrás | Vigente |
 | [respaldos](respaldos.md) | Copias y recuperación | Vigente |

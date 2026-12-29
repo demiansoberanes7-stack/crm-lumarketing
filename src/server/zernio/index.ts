@@ -1,3 +1,4 @@
+import { providerFetch } from "@/server/providers/fetch";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { MetaApiError } from "@/lib/meta/client";
 import { safeDiagnosticText } from "@/server/diagnostics/redact";
@@ -210,7 +211,7 @@ export async function zernioFetch(
 ): Promise<unknown> {
   let res: Response;
   try {
-    res = await fetch(`${ZERNIO_BASE}${path}`, {
+    res = await providerFetch("zernio", `${ZERNIO_BASE}${path}`, {
       method: opts.method ?? "GET",
       headers: {
         Authorization: `Bearer ${opts.token}`,
@@ -286,7 +287,7 @@ export async function zernioUploadMediaDirect(input: {
 
   let response: Response;
   try {
-    response = await fetch(`${ZERNIO_BASE}/media/upload-direct`, {
+    response = await providerFetch("zernio", `${ZERNIO_BASE}/media/upload-direct`, {
       method: "POST",
       headers: { Authorization: `Bearer ${input.token}` },
       body: form,

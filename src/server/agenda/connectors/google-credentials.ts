@@ -1,3 +1,4 @@
+import { providerFetch } from "@/server/providers/fetch";
 import { and, eq, isNull, ne } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
@@ -182,7 +183,7 @@ async function revokeInGoogle(creds: GoogleCreds): Promise<void> {
     client_secret: creds.clientSecret,
   });
   try {
-    const res = await fetch(`${getEnv().GOOGLE_OAUTH_BASE_URL}/revoke`, {
+    const res = await providerFetch("google_oauth", `${getEnv().GOOGLE_OAUTH_BASE_URL}/revoke`, {
       method: "POST",
       body,
       headers: { "content-type": "application/x-www-form-urlencoded" },

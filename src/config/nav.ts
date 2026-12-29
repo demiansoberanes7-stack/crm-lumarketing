@@ -367,6 +367,7 @@ export const SETTINGS_LABELS: Record<string, string> = {
   portales: "Vinculación de Web",
   reparto: "Reparto de prospectos",
   roles: "Roles y Permisos",
+  servicios: "Servicios externos",
   tiktok: "TikTok",
   waha: "WAHA",
   webchat: "Chat del sitio",

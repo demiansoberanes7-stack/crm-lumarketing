@@ -1,3 +1,5 @@
+import { providerFetch } from "@/server/providers/fetch";
+import { amendOutcome } from "@/server/providers/health";
 import { getEnv } from "@/lib/env";
 
 /**
@@ -36,6 +38,9 @@ export class MetaApiError extends Error {
   }
 }
 
+/** Límites de Meta: también llegan con HTTP 400. */
+const RATE_LIMIT_CODES = new Set([4, 17, 32, 613, 80007, 130429, 131048, 131056]);
+
 export async function graphRequest<T>(
   path: string,
   opts: {
@@ -51,7 +56,7 @@ export async function graphRequest<T>(
   const signal = AbortSignal.timeout(20_000);
   try {
     const formData = typeof FormData !== "undefined" && opts.body instanceof FormData;
-    res = await fetch(url, {
+    res = await providerFetch("meta", url, {
       signal,
       method: opts.method ?? "GET",
       headers: {
@@ -85,12 +90,15 @@ export async function graphRequest<T>(
   if (!res.ok) {
     const err = (json as { error?: { message?: string; code?: number; type?: string } })
       ?.error;
-    throw new MetaApiError(err?.message ?? `Meta respondió ${res.status}`, {
+    const failure = new MetaApiError(err?.message ?? `Meta respondió ${res.status}`, {
       status: res.status,
       code: err?.code ?? null,
       type: err?.type ?? null,
       details: json ?? text,
     });
+    if (failure.isAuthError) amendOutcome("meta", "auth");
+    else if (failure.code !== null && RATE_LIMIT_CODES.has(failure.code)) amendOutcome("meta", "limit");
+    throw failure;
   }
   return json as T;
 }

@@ -1,3 +1,4 @@
+import { providerFetch } from "@/server/providers/fetch";
 import { createHash } from "node:crypto";
 import { createWriteStream } from "node:fs";
 import { open } from "node:fs/promises";
@@ -44,7 +45,7 @@ export async function uploadEncryptedToDrive(input: {
   name: string;
 }): Promise<{ id: string; webViewLink: string | null }> {
   const authorization = await authHeader(input.credential);
-  const init = await fetch(
+  const init = await providerFetch("google_drive", 
     driveUrl("/upload/drive/v3/files?uploadType=resumable&fields=id,webViewLink"),
     {
       method: "POST",
@@ -72,7 +73,7 @@ export async function uploadEncryptedToDrive(input: {
   for (let start = 0; start < input.totalBytes; start += CHUNK_BYTES) {
     const end = Math.min(start + CHUNK_BYTES, input.totalBytes) - 1;
     const chunk = await readSlice(input.filePath, start, end);
-    const response = await fetch(sessionUri, {
+    const response = await providerFetch("google_drive", sessionUri, {
       method: "PUT",
       headers: {
         authorization,
@@ -99,7 +100,7 @@ export async function downloadDriveFile(
   fileId: string,
   destination: string
 ): Promise<void> {
-  const response = await fetch(driveUrl(`/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`), {
+  const response = await providerFetch("google_drive", driveUrl(`/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`), {
     headers: { authorization: await authHeader(credential) },
     signal: AbortSignal.timeout(300_000),
   });
@@ -114,7 +115,7 @@ export async function verifyDriveFile(input: {
   expectedSha256: string;
 }): Promise<boolean> {
   const authorization = await authHeader(input.credential);
-  const response = await fetch(
+  const response = await providerFetch("google_drive", 
     driveUrl(`/drive/v3/files/${encodeURIComponent(input.fileId)}?alt=media`),
     { headers: { authorization }, signal: AbortSignal.timeout(300_000) }
   );
@@ -143,7 +144,7 @@ export async function pruneOldDriveBackups(input: {
   do {
     const params = new URLSearchParams({ q: query, fields: "nextPageToken,files(id)", pageSize: "100" });
     if (pageToken) params.set("pageToken", pageToken);
-    const list = await fetch(driveUrl(`/drive/v3/files?${params}`), {
+    const list = await providerFetch("google_drive", driveUrl(`/drive/v3/files?${params}`), {
       headers: { authorization }, signal: AbortSignal.timeout(30_000),
     });
     if (!list.ok) throw new Error("No se pudo aplicar la retención en Google Drive.");
@@ -153,7 +154,7 @@ export async function pruneOldDriveBackups(input: {
   } while (pageToken);
   let deleted = 0;
   for (const file of oldFiles) {
-    const res = await fetch(driveUrl(`/drive/v3/files/${encodeURIComponent(file.id)}`), {
+    const res = await providerFetch("google_drive", driveUrl(`/drive/v3/files/${encodeURIComponent(file.id)}`), {
       method: "DELETE",
       headers: { authorization },
       signal: AbortSignal.timeout(30_000),
@@ -170,7 +171,7 @@ export async function appendBackupManifest(input: {
   row: Array<string | number>;
 }): Promise<number | null> {
   const authorization = await authHeader(input.credential);
-  const response = await fetch(
+  const response = await providerFetch("google_drive", 
     sheetsUrl(`/${encodeURIComponent(input.spreadsheetId)}/values/Backups!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`),
     {
       method: "POST",
@@ -197,7 +198,7 @@ export async function verifyDriveAccess(
   const authorization = await authHeader(credential);
   const usable = async (id: string, mimeType: string): Promise<boolean> => {
     if (!id) return false;
-    const response = await fetch(
+    const response = await providerFetch("google_drive", 
       driveUrl(`/drive/v3/files/${encodeURIComponent(id)}?fields=mimeType,trashed,capabilities(canEdit)`),
       { headers: { authorization }, signal: AbortSignal.timeout(20_000) }
     );
@@ -216,7 +217,7 @@ export async function verifyDriveAccess(
 }
 
 async function createDriveFile(authorization: string, metadata: Record<string, unknown>): Promise<string> {
-  const response = await fetch(driveUrl("/drive/v3/files?fields=id"), {
+  const response = await providerFetch("google_drive", driveUrl("/drive/v3/files?fields=id"), {
     method: "POST",
     headers: { authorization, "content-type": "application/json" },
     body: JSON.stringify(metadata),
@@ -250,7 +251,7 @@ export async function ensureBackupDestination(
     parents: [folderId],
   });
   const sheetsUnavailable = "No se pudo preparar la hoja de respaldos. Revisa que la API de Google Sheets esté habilitada.";
-  const added = await fetch(sheetsUrl(`/${encodeURIComponent(spreadsheetId)}:batchUpdate`), {
+  const added = await providerFetch("google_drive", sheetsUrl(`/${encodeURIComponent(spreadsheetId)}:batchUpdate`), {
     method: "POST",
     headers: { authorization, "content-type": "application/json" },
     body: JSON.stringify({ requests: [{ addSheet: { properties: { title: "Backups", index: 0 } } }] }),

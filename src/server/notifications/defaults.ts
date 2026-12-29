@@ -82,6 +82,7 @@ export const DEFAULT_RULES: DefaultRule[] = [
   // Un webhook se reintenta solo: un tropiezo aislado no amerita un aviso.
   { type: "webhook.failed", name: "Webhooks con fallos repetidos", recipients: ADMINS, minCount: 3, windowMinutes: 60, cooldownMinutes: 240 },
   { type: "system.error", name: "Errores internos repetidos", recipients: ADMINS, minCount: 3, windowMinutes: 10, cooldownMinutes: 60 },
+  { type: "provider.down", name: "Servicio externo sin respuesta", recipients: ADMINS, cooldownMinutes: 60 },
   { type: "system.worker_stopped", name: "Tarea interna detenida", recipients: ADMINS, cooldownMinutes: 240 },
 ];
 

@@ -130,6 +130,8 @@ export const EVENTS = {
   "connection.failed": { label: "Falló una conexión", module: "conexiones", category: "aplicacion", scope: "empresa", priority: "alta", fields: { source: { label: "Servicio", type: "text" } } },
   "webhook.failed": { label: "No se pudo procesar o entregar un webhook", module: "conexiones", category: "aplicacion", scope: "empresa", priority: "alta", fields: {} },
   "system.error": { label: "Error interno del CRM", module: "sistema", category: "aplicacion", scope: "plataforma", priority: "alta", fields: { operation: { label: "Ruta", type: "text" }, errorCode: { label: "Código", type: "text" } } },
+  "provider.down": { label: "Un servicio externo dejó de responder", module: "conexiones", category: "aplicacion", scope: "plataforma", priority: "alta", fields: { provider: { label: "Servicio", type: "text" }, reason: { label: "Motivo", type: "text" } } },
+  "provider.recovered": { label: "Un servicio externo se recuperó", module: "conexiones", category: "aplicacion", scope: "plataforma", priority: "informativa", fields: { provider: { label: "Servicio", type: "text" }, minutes: { label: "Minutos sin servicio", type: "number" } } },
   "system.worker_stopped": { label: "Una tarea interna se detuvo", module: "sistema", category: "aplicacion", scope: "plataforma", priority: "alta", fields: { worker: { label: "Tarea", type: "text" } } },
 } as const satisfies Record<string, EventDefinition>;
 

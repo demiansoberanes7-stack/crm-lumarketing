@@ -1,3 +1,4 @@
+import { providerFetch } from "@/server/providers/fetch";
 import { classifyGoogleError, isRetryable, type GoogleService } from "@/lib/google-services";
 import { accessToken, GoogleError } from "./connections";
 
@@ -13,7 +14,7 @@ export async function googleApi<T>(target: GoogleTarget, host: keyof typeof HOST
   let stale: string | undefined;
   for (let attempt = 0; ; attempt++) {
     const token = await accessToken(target.organizationId, target.connectionId, target.service, stale);
-    const response = await fetch(base(host) + path, {
+    const response = await providerFetch(host === "ads" || host === "manager" ? "google_ads" : "google_analytics", base(host) + path, {
       method: body ? "POST" : "GET", cache: "no-store", signal: AbortSignal.timeout(TIMEOUT_MS),
       headers: { ...headers, authorization: `Bearer ${token}`, ...(body ? { "content-type": "application/json" } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}),
     }).catch(() => null);

@@ -1,3 +1,4 @@
+import { providerFetch } from "@/server/providers/fetch";
 import { createHash } from "node:crypto";
 import { getEnv } from "@/lib/env";
 import {
@@ -67,7 +68,7 @@ async function getAccessToken(creds: ZoomCreds): Promise<string> {
 
   let res: Response;
   try {
-    res = await fetch(url, {
+    res = await providerFetch("zoom", url, {
       method: "POST",
       signal: AbortSignal.timeout(20_000),
       headers: { Authorization: `Basic ${basic}` },
@@ -108,7 +109,7 @@ async function zoomFetch(
 
   let res: Response;
   try {
-    res = await fetch(url, {
+    res = await providerFetch("zoom", url, {
       ...init,
       signal: init.signal ?? AbortSignal.timeout(20_000),
       headers: {

@@ -1,5 +1,6 @@
 import { publicMessage } from "@/lib/public-error";
 import { z } from "zod";
+import { providerFetch } from "@/server/providers/fetch";
 import { apiError, parseBody, withOwner } from "@/lib/api";
 import {
   deleteTikTokCredentials,
@@ -11,6 +12,7 @@ import {
   channelDisabledResponse,
   isChannelEnabled,
 } from "@/server/channels/enabled";
+import { ZERNIO_BASE } from "@/server/zernio";
 import { secretForZernioKey } from "@/server/zernio/signature";
 import { recordDiagnostic } from "@/server/diagnostics/logger";
 
@@ -119,19 +121,32 @@ type Check =
   | { ok: false; status: number; code: string; message: string };
 
 async function verify(data: Omit<z.infer<typeof putSchema>, "token"> & { token: string }): Promise<Check> {
-  const url = `${process.env.ZERNIO_BASE_URL ?? "https://zernio.com/api/v1"}/inbox/conversations?limit=1`;
+  const url = `${ZERNIO_BASE}/inbox/conversations?limit=1`;
 
   let res: Response;
   try {
-    res = await fetch(url, {
+    res = await providerFetch("zernio", url, {
       headers: { Authorization: `Bearer ${data.token}` },
-    });
+      signal: AbortSignal.timeout(20_000),
+    }, { probe: true });
   } catch {
     return {
       ok: false,
       status: 503,
       code: "platform_unavailable",
       message: "No se pudo contactar la plataforma; intenta de nuevo",
+    };
+  }
+
+  // Una plataforma saturada o caída no dice nada de la llave: pedir otra sería un consejo falso.
+  if (res.status >= 500 || res.status === 429 || res.status === 408) {
+    return {
+      ok: false,
+      status: 503,
+      code: res.status === 429 ? "platform_rate_limited" : "platform_unavailable",
+      message: res.status === 429
+        ? "La plataforma alcanzó su límite de peticiones; espera un minuto e intenta de nuevo"
+        : "La plataforma no está respondiendo bien; intenta de nuevo en unos minutos",
     };
   }
 

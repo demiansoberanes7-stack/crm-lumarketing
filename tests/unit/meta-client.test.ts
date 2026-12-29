@@ -15,7 +15,7 @@ describe("graphRequest deadline", () => {
     vi.stubGlobal("fetch", fetchMock);
     const request = graphRequest("messages", { method: "POST", token: "local-test-token", body: { text: "hola" } });
     const result = expect(request).rejects.toMatchObject({ name: "MetaApiError", status: 0, isAuthError: false, message: "La API de Meta tardó demasiado en responder" });
-    await Promise.resolve(); // Allow the body reader to attach its abort listener.
+    await new Promise((resolve) => setTimeout(resolve, 0)); // Allow the body reader to attach its abort listener.
     controller.abort(new DOMException("deadline", "TimeoutError"));
     await result;
     expect(deadline).toHaveBeenCalledWith(20_000);

@@ -1,3 +1,4 @@
+import { PROVIDERS, providerDefinition, type ProviderId } from "@/lib/providers/catalog";
 import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
 import { featureOn } from "@/server/features";
 import { eq, isNotNull, sql } from "drizzle-orm";
@@ -240,6 +241,8 @@ export async function loadSubject(db: Executor, organizationId: string, type: st
       const error = row?.facebookStatus === "failed" ? row.facebookError : row?.instagramStatus === "failed" ? row.instagramError : null;
       return row && error ? { label: row.body.split("\n")[0]!.slice(0, 80) || "sin texto", detail: error, href: "/publicaciones", contactId: null, owners: people(row.createdBy) } : null;
     }
+    case "provider":
+      return { label: id in PROVIDERS ? providerDefinition(id as ProviderId).label : id, href: "/settings/servicios", contactId: null, owners: [], adminOnly: true };
     case "backup":
       return { label: "", href: "/settings/performance", contactId: null, owners: [], adminOnly: true };
     case "connection":
@@ -330,6 +333,8 @@ const TITLES: Record<EventType, string> = {
   "connection.failed": "Falló la conexión",
   "webhook.failed": "Webhooks con fallos",
   "system.error": "Error interno",
+  "provider.down": "Servicio externo sin respuesta",
+  "provider.recovered": "Servicio externo recuperado",
   "system.worker_stopped": "Tarea interna detenida",
 };
 

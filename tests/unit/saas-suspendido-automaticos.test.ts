@@ -32,7 +32,7 @@ vi.mock("@/lib/db", async (original) => ({
 }));
 vi.mock("@/server/saas/access", () => ({ isSuspended: async (id: string) => suspended.has(id) }));
 vi.mock("@/server/integrations", () => ({ getIntegration, saveIntegration: vi.fn() }));
-vi.mock("@/server/temporal/activities/follow-up", () => ({ DEFAULT_FOLLOW_UP_RULE: "followup-3d", triggerAiFollowUp }));
+vi.mock("@/server/automation-follow-up", () => ({ DEFAULT_FOLLOW_UP_RULE: "followup-3d", triggerAiFollowUp }));
 vi.mock("@/server/organization-metadata", () => ({ readOrganizationMetadata: readMetadata, updateOrganizationMetadata: vi.fn() }));
 
 const { runAutomationWorkerOnce } = await import("@/server/automation-queue");

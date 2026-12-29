@@ -1,3 +1,4 @@
+import { providerFetch } from "@/server/providers/fetch";
 import { isTranscriptionEnabled, getEnv } from "@/lib/env";
 import { detectAudioFormat } from "@/server/voice/audio-format";
 
@@ -150,7 +151,7 @@ export async function transcribeAudio(input: TranscriptionInput): Promise<Transc
     if (env.TRANSCRIPTION_LANGUAGE) body.append("language", env.TRANSCRIPTION_LANGUAGE);
     // `verbose_json` trae las métricas con las que se decide si se entendió.
     if (detailed) body.append("response_format", "verbose_json");
-    return fetch(`${env.TRANSCRIPTION_BASE_URL.replace(/\/+$/, "")}/audio/transcriptions`, {
+    return providerFetch("transcription", `${env.TRANSCRIPTION_BASE_URL.replace(/\/+$/, "")}/audio/transcriptions`, {
       method: "POST",
       headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : undefined,
       body,

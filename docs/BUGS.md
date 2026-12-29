@@ -1,6 +1,6 @@
 # Bugs y estado
 
-Actualizado el 28 de diciembre de 2026 sobre la versión 1.8.0, con lo unido hasta la propuesta 166.
+Actualizado el 29 de diciembre de 2026 sobre la versión 1.8.0, con lo unido hasta la propuesta 182.
 
 «Corregido» quiere decir publicado en `main` y probado contra servicios simulados, salvo que
 se diga otra cosa. El repositorio es público: aquí no se describen fallos de seguridad
@@ -21,7 +21,6 @@ abiertos. Esos se siguen en el manual privado del proyecto.
 | Una propiedad oculta a mano vuelve a aparecer disponible si pasa de vendida a disponible | Solo ocurre por API, no desde la pantalla | Baja |
 | `e2e-selftest` marca que `/settings/ads` no existe, y `e2e-responsive-layout` que el menú móvil no abre | Dos recorridos fallan en `main` sin relación con cambios nuevos | Baja |
 | Quien abre la página de inventario desde un anuncio y solo pulsa WhatsApp llega sin campaña | Se sabe al llenar la solicitud, no con ese botón. Ver [trazabilidad](trazabilidad.md) | Baja |
-| Código sin uso: paquetes de Temporal y carpeta `postiz-audit` | Peso y mantenimiento de más | Baja |
 
 ### Esperan una cuenta o decisión del dueño
 

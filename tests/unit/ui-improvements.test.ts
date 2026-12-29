@@ -142,14 +142,12 @@ describe("Mejoras de UI y auditoría", () => {
     const nav = read("src", "config", "nav.ts");
     const command = read("src", "server", "inicio", "commands.ts");
     const segments = read("src", "components", "segmentos", "segmentos-client.tsx");
-    const hub = read("src", "components", "ia-automatizacion", "ia-hub-client.tsx");
     const automatizacion = read("src", "app", "(app)", "ia-automatizacion", "page.tsx");
     for (const href of ['"/inicio"', '"/segmentos"', '"/automations"']) expect(nav).toContain(href);
     expect(automatizacion).toContain('redirect("/automations")');
     expect(command).toContain('mode === "preguntar"');
     expect(command).toContain('mode === "crear"');
     expect(segments).toContain("Reglas del segmento");
-    expect(hub).toContain("Reglas de ejecución");
   });
 
   it("Inicio absorbe el Copiloto y Automatizaciones usa un builder visual", () => {

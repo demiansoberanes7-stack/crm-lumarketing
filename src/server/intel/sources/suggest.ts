@@ -9,6 +9,8 @@
  *
  * Ref: mismo endpoint que usa el buscador público de Google.
  */
+import { providerFetch } from "@/server/providers/fetch";
+
 
 const SUGGEST_URL = "https://suggestqueries.google.com/complete/search";
 
@@ -29,7 +31,7 @@ async function suggestOnce(q: string, yt: boolean): Promise<string[]> {
   if (yt) params.set("ds", "yt");
   let response: Response;
   try {
-    response = await fetch(`${SUGGEST_URL}?${params.toString()}`, {
+    response = await providerFetch("google_suggest", `${SUGGEST_URL}?${params.toString()}`, {
       signal: AbortSignal.timeout(4000),
       headers: { Accept: "application/json" },
     });

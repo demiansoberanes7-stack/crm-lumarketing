@@ -1,3 +1,4 @@
+import { providerFetch } from "@/server/providers/fetch";
 import { eq } from "drizzle-orm";
 import { sealSecret, unsealSecret } from "@/lib/crypto";
 import { getDb, schema } from "@/lib/db";
@@ -47,7 +48,7 @@ export async function checkGoogleApp(
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   let error: string | undefined;
   try {
-    const res = await fetch(`${getEnv().GOOGLE_OAUTH_BASE_URL}/token`, {
+    const res = await providerFetch("google_oauth", `${getEnv().GOOGLE_OAUTH_BASE_URL}/token`, {
       method: "POST",
       signal: AbortSignal.timeout(20_000),
       headers: { "content-type": "application/x-www-form-urlencoded" },

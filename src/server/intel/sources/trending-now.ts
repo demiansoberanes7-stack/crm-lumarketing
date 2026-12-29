@@ -14,6 +14,8 @@
  * Nunca lanza: ante cualquier fallo devuelve `[]` y la UI muestra el aviso de
  * fuente no disponible. No se inventa ningún campo que la fuente no traiga.
  */
+import { providerFetch } from "@/server/providers/fetch";
+
 
 const TIMEOUT_MS = 12_000;
 
@@ -130,7 +132,7 @@ export async function fetchTrendingSerpApi(
 
   let res: Response;
   try {
-    res = await fetch(url.toString(), { signal: AbortSignal.timeout(TIMEOUT_MS) });
+    res = await providerFetch("serpapi", url.toString(), { signal: AbortSignal.timeout(TIMEOUT_MS) });
   } catch {
     return [];
   }
@@ -169,7 +171,7 @@ function pick(block: string, tag: string): string | null {
 export async function fetchTrendingRss(geo = "MX"): Promise<TrendingItem[]> {
   let res: Response;
   try {
-    res = await fetch(`https://trends.google.com/trending/rss?geo=${encodeURIComponent(geo)}`, {
+    res = await providerFetch("google_trends", `https://trends.google.com/trending/rss?geo=${encodeURIComponent(geo)}`, {
       signal: AbortSignal.timeout(TIMEOUT_MS),
       headers: { Accept: "application/rss+xml, application/xml, text/xml" },
     });

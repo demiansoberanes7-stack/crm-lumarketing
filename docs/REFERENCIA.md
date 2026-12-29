@@ -5,12 +5,12 @@
 
 | Qué | Cuántas |
 | --- | --- |
-| Pantallas | 105 |
-| Direcciones de API | 414 |
+| Pantallas | 106 |
+| Direcciones de API | 416 |
 | Tablas declaradas en `schema.ts` | 194 |
 | Migraciones registradas | 192 (última: `0201_google_conversion`, `when` 1798700000058) |
 | Procesos de fondo | 27 |
-| Variables de entorno | 92 |
+| Variables de entorno | 93 |
 
 ## Pantallas
 
@@ -106,6 +106,7 @@
 | `/settings/roles` | `src/app/(app)/settings/roles/page.tsx` |
 | `/settings/saas` | `src/app/(app)/settings/saas/page.tsx` |
 | `/settings/security` | `src/app/(app)/settings/security/page.tsx` |
+| `/settings/servicios` | `src/app/(app)/settings/servicios/page.tsx` |
 | `/settings/sessions` | `src/app/(app)/settings/sessions/page.tsx` |
 | `/settings/suppliers` | `src/app/(app)/settings/suppliers/page.tsx` |
 | `/settings/team` | `src/app/(app)/settings/team/page.tsx` |
@@ -147,6 +148,7 @@
 | `/api/admin/data-leftovers` | GET, POST | Propietario |
 | `/api/admin/operations` | GET, POST | Propietario |
 | `/api/admin/performance` | GET | Propietario |
+| `/api/admin/providers` | GET | Propietario |
 | `/api/admin/security` | GET, POST | Propietario |
 | `/api/admin/storage` | GET, POST | Propietario |
 
@@ -748,6 +750,7 @@
 | `/api/settings/advisor-portals/media` | POST | `settings:access` |
 | `/api/settings/advisor-portals/web-link` | POST, DELETE | `settings:access` |
 | `/api/settings/ai` | GET, PUT, DELETE | Propietario |
+| `/api/settings/ai/backup` | GET, PUT, PATCH, DELETE | Propietario |
 | `/api/settings/ai/test` | POST | Propietario |
 | `/api/settings/ai/usage` | GET | Propietario |
 | `/api/settings/avatar` | PATCH | Sesión |
@@ -1133,6 +1136,7 @@ La guía de cada una está en `.env.example`. Los valores reales nunca se escrib
 | Variable | Obligatoria |
 | --- | --- |
 | `AGENDA` | No |
+| `AI_BACKUP_BASE_URL` | No |
 | `ALERT_5XX_PERCENT` | No |
 | `ALERT_EVENT_LOOP_MS` | No |
 | `ALERT_HEAP_GROWTH_MB_HOUR` | No |

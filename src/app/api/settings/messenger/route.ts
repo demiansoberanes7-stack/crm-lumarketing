@@ -174,7 +174,7 @@ async function verify(data: VerifyInput): Promise<Check> {
 
 function translate(err: unknown, invalidMessage: string): Check {
   if (err instanceof MetaApiError) {
-    if (err.status === 0 || err.status >= 500) {
+    if (err.status === 0 || err.status === 429 || err.status >= 500) {
       return {
         ok: false,
         status: 503,

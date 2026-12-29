@@ -1,3 +1,4 @@
+import { providerFetch } from "@/server/providers/fetch";
 import { createPrivateKey, createSign } from "node:crypto";
 import { getEnv } from "@/lib/env";
 import { classifyGoogleError, type GoogleFailure } from "@/lib/google-services";
@@ -38,7 +39,7 @@ export function signServiceJwt(key: ServiceAccountKey, scope: string): string {
 
 /** Cambia la clave del archivo por un permiso temporal. */
 export async function serviceAccountToken(key: ServiceAccountKey, scope: string): Promise<{ token: string; expiresIn: number } | { failure: GoogleFailure }> {
-  const response = await fetch(`${getEnv().GOOGLE_OAUTH_BASE_URL}/token`, {
+  const response = await providerFetch("google_oauth", `${getEnv().GOOGLE_OAUTH_BASE_URL}/token`, {
     method: "POST", signal: AbortSignal.timeout(TIMEOUT_MS), headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: signServiceJwt(key, scope) }).toString(),
   }).catch(() => null);

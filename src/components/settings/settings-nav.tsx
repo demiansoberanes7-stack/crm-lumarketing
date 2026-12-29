@@ -84,6 +84,7 @@ export function settingsSections({ role, agenda, notifications, audit, globalCha
     ] },
     { label: "Sistema", tabs: [
       ...when(operator, "/settings/performance", "Rendimiento y respaldos"),
+      ...when(operator, "/settings/servicios", "Servicios externos"),
       ...when(operator, "/settings/security", "Seguridad"),
       ...when(owner, "/settings/diagnostics", "Diagnóstico"),
       ...when(owner, "/settings/data-cleanup", "Limpieza"),
