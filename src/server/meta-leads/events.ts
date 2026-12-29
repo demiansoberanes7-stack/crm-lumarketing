@@ -3,7 +3,7 @@ import { isPermanent } from "@/server/meta-leads/permanent";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
-import { graphRequest, MetaApiError } from "@/lib/meta/client";
+import { graphRequest } from "@/lib/meta/client";
 
 /**
  * 026 — Avance de los prospectos de formulario, para que Meta optimice hacia
