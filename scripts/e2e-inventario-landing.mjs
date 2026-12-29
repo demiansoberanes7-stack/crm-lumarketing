@@ -141,14 +141,17 @@ await shot(web, "ficha-escritorio");
 // ── WhatsApp: sin número no hay botón; con número, cada propiedad lleva el suyo ──
 const whats = web.getByRole("link", { name: /Preguntar por WhatsApp/ });
 check("sin número no hay botón de WhatsApp", (await whats.count()) === 0);
-await dialog.getByLabel("WhatsApp general").fill("12345");
+check("la ventana solo pide tu WhatsApp", (await dialog.getByLabel("Tu WhatsApp").count()) === 1 && (await dialog.getByText("WhatsApp general").count()) === 0);
+await dialog.getByLabel("Tu WhatsApp").fill("12345");
 await dialog.getByRole("button", { name: "Guardar", exact: true }).click();
 await dialog.getByText("Escribe el número con 10 dígitos").waitFor();
 check("un número incompleto no se guarda", (await web.reload()) && (await whats.count()) === 0);
-await dialog.getByLabel("WhatsApp general").fill("664 555 0140");
-await dialog.getByRole("button", { name: "Guardar", exact: true }).click();
-await dialog.getByRole("link", { name: "Probar el número" }).waitFor();
-check("el número queda con lada de país", (await dialog.getByLabel("WhatsApp general").inputValue()) === "+526645550140");
+// Sin número del asesor, manda el teléfono que está junto al logo en Ajustes.
+must("teléfono de la marca", await norte.api("/api/settings/business", "PUT", { phone: "664 555 0140" }));
+await crm.reload();
+await crm.getByRole("button", { name: "Compartir inventario" }).click();
+await dialog.getByText("(+526645550140)").waitFor();
+check("sin guardar el tuyo, usa el de la marca", true);
 await shot(crm, "compartir-whatsapp");
 await web.reload();
 const chat = new URL(await whats.getAttribute("href"));
@@ -196,8 +199,8 @@ check("la asesora tiene su propio enlace", /^\/inventario\/maria[\w-]*$/.test(ne
 await web.goto(mariaUrl);
 check("sin número propio, escriben al general", (await phoneOf(web)) === "526645550140", await phoneOf(web));
 await mariaDialog.getByLabel("Tu WhatsApp").fill("664 555 0199");
-await mariaDialog.getByRole("button", { name: "Guardar mío" }).click();
-await mariaDialog.getByRole("button", { name: "Usar el número general" }).waitFor();
+await mariaDialog.getByRole("button", { name: "Guardar", exact: true }).click();
+await mariaDialog.getByRole("button", { name: "Usar el de la marca" }).waitFor();
 await shot(mariaPage, "compartir-asesora");
 await web.goto(mariaUrl);
 check("su enlace abre su número", (await phoneOf(web)) === "526645550199", await phoneOf(web));

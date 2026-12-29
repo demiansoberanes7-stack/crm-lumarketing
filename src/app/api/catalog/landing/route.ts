@@ -9,6 +9,7 @@ export const dynamic = "force-dynamic";
 const schema = z.object({
   enabled: z.boolean().optional(),
   submissions: z.boolean().optional(),
+  recruits: z.boolean().optional(),
   /** Vacío quita el botón de WhatsApp. */
   whatsapp: z.string().trim().max(32)
     .refine((value) => !value || landingWhatsapp(value), "Escribe el número con 10 dígitos, o con + y la lada del país.")

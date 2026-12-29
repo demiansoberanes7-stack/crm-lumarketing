@@ -18,7 +18,6 @@ export function ShareInventory({ landing: initial, mine: initialMine = null, can
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
-  const [number, setNumber] = useState(initial.whatsapp ? `+${initial.whatsapp}` : "");
   const [mine, setMine] = useState(initialMine);
   const [own, setOwn] = useState(initialMine?.whatsapp ? `+${initialMine.whatsapp}` : "");
   const [analytics, setAnalytics] = useState(initial.analyticsId);
@@ -37,7 +36,7 @@ export function ShareInventory({ landing: initial, mine: initialMine = null, can
   if (!canManage && !landing.enabled) return null;
   const url = open ? new URL(mine?.short ?? landing.short, window.location.origin).href : "";
 
-  async function save(change: { enabled?: boolean; submissions?: boolean; whatsapp?: string; analyticsId?: string }, problem: string) {
+  async function save(change: { enabled?: boolean; submissions?: boolean; recruits?: boolean; whatsapp?: string; analyticsId?: string }, problem: string) {
     setSaving(true);
     setError("");
     setCopied(false);
@@ -51,7 +50,6 @@ export function ShareInventory({ landing: initial, mine: initialMine = null, can
     if (response?.ok && body) {
       setLanding(body);
       if (body.mine) { setMine(body.mine); setOwn(body.mine.whatsapp ? `+${body.mine.whatsapp}` : ""); }
-      if (change.whatsapp !== undefined) setNumber(body.whatsapp ? `+${body.whatsapp}` : "");
       if (change.analyticsId !== undefined) setAnalytics(body.analyticsId);
     } else setError(response?.status === 422 && change.analyticsId !== undefined ? "Copia el ID de medición tal como sale en Google Analytics. Empieza con G-." : response?.status === 422 && change.whatsapp !== undefined ? "Escribe el número con 10 dígitos, o con + y la lada del país." : problem);
   }
@@ -108,31 +106,13 @@ export function ShareInventory({ landing: initial, mine: initialMine = null, can
               <form className="mt-4 border-t pt-4 text-sm" onSubmit={(event) => { event.preventDefault(); void saveOwn(own); }}>
                 <label htmlFor="landing-own-whatsapp" className="block font-semibold">Tu WhatsApp</label>
                 <p className="mb-2 text-muted-foreground">
-                  {mine.whatsapp ? "Este enlace es tuyo: quien lo abra te escribe a ti y sus visitas cuentan en tus métricas." : landing.whatsapp ? "Este enlace es tuyo y cuenta en tus métricas, pero los mensajes llegan al número general. Guarda el tuyo para recibirlos tú." : "Este enlace es tuyo y cuenta en tus métricas. Guarda tu número para que te escriban a ti."}
+                  {mine.whatsapp ? "Este enlace es tuyo: quien lo abra te escribe a ti y sus visitas cuentan en tus métricas." : landing.whatsapp ? `Mientras no guardes el tuyo, los mensajes llegan al de la marca (+${landing.whatsapp}).` : "Guarda tu número para que te escriban a ti. La marca no tiene teléfono: agrégalo en Ajustes, junto al logo."}
                 </p>
                 <div className="flex gap-2">
                   <Input id="landing-own-whatsapp" type="tel" autoComplete="tel" maxLength={32} placeholder="664 000 0000" value={own} disabled={saving} onChange={(event) => { setOwn(event.target.value); setError(""); }} />
-                  <Button type="submit" className="shrink-0" disabled={saving || own.replace(/\D/g, "") === mine.whatsapp}>Guardar mío</Button>
+                  <Button type="submit" className="shrink-0" disabled={saving || own.replace(/\D/g, "") === mine.whatsapp}>Guardar</Button>
                 </div>
-                {mine.whatsapp && <button type="button" className="min-h-11 font-medium text-text-2 underline" disabled={saving} onClick={() => void saveOwn("")}>Usar el número general</button>}
-              </form>
-            )}
-            {landing.enabled && canManage && (
-              <form className="mt-4 border-t pt-4 text-sm" onSubmit={(event) => { event.preventDefault(); void save({ whatsapp: number }, "No se pudo guardar el número. Inténtalo de nuevo."); }}>
-                <label htmlFor="landing-whatsapp" className="block font-semibold">WhatsApp general</label>
-                <p className="mb-2 text-muted-foreground">
-                  {landing.whatsapp ? "Es el que se usa cuando alguien del equipo no ha guardado el suyo." : "Se usa cuando alguien del equipo no ha guardado el suyo. El número se verá en la página."}
-                </p>
-                <div className="flex gap-2">
-                  <Input id="landing-whatsapp" type="tel" autoComplete="tel" maxLength={32} placeholder="664 000 0000" value={number} disabled={saving} onChange={(event) => { setNumber(event.target.value); setError(""); }} />
-                  <Button type="submit" className="shrink-0" disabled={saving || number.replace(/\D/g, "") === landing.whatsapp}>Guardar</Button>
-                </div>
-                {landing.whatsapp && (
-                  <div className="mt-1 flex flex-wrap gap-x-4">
-                    <a href={`https://wa.me/${landing.whatsapp}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-medium underline">Probar el número</a>
-                    <button type="button" className="min-h-11 font-medium text-text-2 underline" disabled={saving} onClick={() => void save({ whatsapp: "" }, "No se pudo quitar. Inténtalo de nuevo.")}>Quitar el botón</button>
-                  </div>
-                )}
+                {mine.whatsapp && <button type="button" className="min-h-11 font-medium text-text-2 underline" disabled={saving} onClick={() => void saveOwn("")}>Usar el de la marca</button>}
               </form>
             )}
             {landing.enabled && canManage && properties && (
@@ -147,6 +127,21 @@ export function ShareInventory({ landing: initial, mine: initialMine = null, can
                 <span>
                   <span className="block font-semibold">Recibir propiedades de otras personas</span>
                   <span className="text-muted-foreground">Agrega a tu página el botón «Publicar mi propiedad». Lo que manden queda en borrador hasta que administración lo apruebe.</span>
+                </span>
+              </label>
+            )}
+            {landing.enabled && canManage && (
+              <label className="mt-4 flex min-h-11 cursor-pointer items-start gap-3 border-t pt-4 text-sm">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 h-5 w-5 shrink-0 accent-primary"
+                  checked={landing.recruits}
+                  disabled={saving}
+                  onChange={(event) => void save({ recruits: event.target.checked }, "No se pudo guardar. Inténtalo de nuevo.")}
+                />
+                <span>
+                  <span className="block font-semibold">Recibir a quien quiera ser asesor</span>
+                  <span className="text-muted-foreground">Agrega a tu página el botón «Quiero ser asesor». Sus datos llegan a Ajustes, en Roles y permisos; tú decides si le abres una cuenta.</span>
                 </span>
               </label>
             )}

@@ -5,10 +5,10 @@
 
 | Qué | Cuántas |
 | --- | --- |
-| Pantallas | 104 |
-| Direcciones de API | 411 |
-| Tablas declaradas en `schema.ts` | 192 |
-| Migraciones registradas | 190 (última: `0199_closing`, `when` 1798700000056) |
+| Pantallas | 105 |
+| Direcciones de API | 414 |
+| Tablas declaradas en `schema.ts` | 193 |
+| Migraciones registradas | 191 (última: `0200_advisor_application`, `when` 1798700000057) |
 | Procesos de fondo | 27 |
 | Variables de entorno | 92 |
 
@@ -52,6 +52,7 @@
 | `/inventario/[slug]/[id]` | `src/app/inventario/[slug]/[id]/page.tsx` |
 | `/inventario/[slug]/asesor` | `src/app/inventario/[slug]/asesor/page.tsx` |
 | `/inventario/[slug]/publicar` | `src/app/inventario/[slug]/publicar/page.tsx` |
+| `/inventario/[slug]/ser-asesor` | `src/app/inventario/[slug]/ser-asesor/page.tsx` |
 | `/l/[slug]` | `src/app/l/[slug]/page.tsx` |
 | `/l/[slug]/[advisorSlug]` | `src/app/l/[slug]/[advisorSlug]/page.tsx` |
 | `/lab` | `src/app/(app)/lab/page.tsx` |
@@ -654,6 +655,7 @@
 | `/api/public/inventario/[slug]/foto/[id]` | GET | Propio de la ruta |
 | `/api/public/inventario/[slug]/logo` | GET | Propio de la ruta |
 | `/api/public/inventario/[slug]/propiedades` | POST | Propio de la ruta |
+| `/api/public/inventario/[slug]/ser-asesor` | POST | Propio de la ruta |
 | `/api/public/inventario/[slug]/visita` | POST | Propio de la ruta |
 
 ### /api/publicaciones
@@ -814,6 +816,8 @@
 | `/api/settings/sessions` | GET, DELETE | Administración |
 | `/api/settings/social` | GET, PUT, DELETE | Propietario |
 | `/api/settings/team` | GET, POST, PATCH, DELETE | Administración |
+| `/api/settings/team/solicitudes` | GET | Administración |
+| `/api/settings/team/solicitudes/[id]` | DELETE | Administración |
 | `/api/settings/tiktok` | GET, PUT, DELETE | Propietario |
 | `/api/settings/webchat` | GET, PUT | Propietario |
 | `/api/settings/webhook` | GET | Propietario |
@@ -901,6 +905,7 @@
 | `ad_attribution` | `adAttribution` |  |
 | `ad_creative` | `adCreative` | Creatividades (anuncios) asociadas a un conjunto o campaña. |
 | `ad_set` | `adSet` | Conjuntos de anuncios dentro de una campaña. |
+| `advisor_application` | `advisorApplication` | Personas que piden ser asesores desde la página pública. |
 | `advisor_catalog_config` | `advisorCatalogConfig` | Configuración publicable/versionable del catálogo de cada asesor. |
 | `advisor_catalog_publication_event` | `advisorCatalogPublicationEvent` | Auditoría append-only de publicaciones del catálogo. |
 | `advisor_landing_assignment` | `advisorLandingAssignment` | Tema activo y overrides de un catálogo, con slug público propio. |

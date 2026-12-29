@@ -5453,6 +5453,32 @@ export const propertySubmission = pgTable(
   ]
 );
 
+/** Personas que piden ser asesores desde la página pública. No crea cuentas: las abre administración. */
+export const advisorApplication = pgTable(
+  "advisor_application",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
+    /** Lo genera el formulario: reenviar lo mismo no la duplica. */
+    requestId: varchar("request_id", { length: 64 }).notNull(),
+    status: varchar("status", { length: 16 }).$type<"pendiente" | "aceptada" | "descartada">().notNull().default("pendiente"),
+    name: varchar("name", { length: 120 }).notNull(),
+    phone: varchar("phone", { length: 32 }).notNull(),
+    email: varchar("email", { length: 160 }).notNull(),
+    zone: varchar("zone", { length: 120 }),
+    experience: varchar("experience", { length: 40 }),
+    message: varchar("message", { length: 1000 }),
+    reviewedBy: varchar("reviewed_by", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
+    reviewedAt: timestamp("reviewed_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("advisor_application_request_uq").on(t.organizationId, t.requestId),
+    index("advisor_application_org_status_idx").on(t.organizationId, t.status, t.createdAt),
+    check("advisor_application_status_check", sql`${t.status} in ('pendiente', 'aceptada', 'descartada')`),
+  ]
+);
+
 /**
  * Panel SaaS (migración 0178). Son datos de quien opera la instancia, no de un
  * negocio: `saas_plan` no lleva `organization_id` y solo se lee desde

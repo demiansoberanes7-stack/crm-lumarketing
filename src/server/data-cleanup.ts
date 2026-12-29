@@ -53,6 +53,7 @@ export const TABLE_MAP: Record<string, TableEntry> = {
   serviceOrderEvents: { table: schema.serviceOrderEvent, orgColumn: schema.serviceOrderEvent.organizationId, dateColumn: schema.serviceOrderEvent.createdAt },
   rentalContracts: { table: schema.rentalContract, orgColumn: schema.rentalContract.organizationId, dateColumn: schema.rentalContract.createdAt },
   closings: { table: schema.closing, orgColumn: schema.closing.organizationId, dateColumn: schema.closing.createdAt },
+  advisorApplications: { table: schema.advisorApplication, orgColumn: schema.advisorApplication.organizationId, dateColumn: schema.advisorApplication.createdAt },
   propertyOffers: { table: schema.propertyOffer, orgColumn: schema.propertyOffer.organizationId, dateColumn: schema.propertyOffer.createdAt },
   propertyOfferEvents: { table: schema.propertyOfferEvent, orgColumn: schema.propertyOfferEvent.organizationId, dateColumn: schema.propertyOfferEvent.createdAt },
   contractDocuments: { table: schema.contractDocument, orgColumn: schema.contractDocument.organizationId, dateColumn: schema.contractDocument.createdAt },

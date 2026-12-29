@@ -1,6 +1,7 @@
 /* Siempre en claro: la visita no tiene cuenta ni preferencia de tema. */
 .page { min-height: 100dvh; background: #f6f7f8; color: #16181d; color-scheme: light; }
 .header { background: #fff; border-bottom: 1px solid #e5e7eb; padding: max(16px, env(safe-area-inset-top)) 20px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px 32px; }
+.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .publish { display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; font-weight: 600; border: 1px solid var(--landing-accent); border-radius: 12px; color: #16181d; background: #fff; }
 .publish:hover { background: var(--landing-accent); color: var(--landing-on-accent); }
 .brand { font-size: 22px; font-weight: 700; text-align: center; overflow-wrap: anywhere; }

@@ -41,6 +41,7 @@ const prefixes = {
   projectStep: "prjs",
   catalogProduct: "cat",
   propertySubmission: "psub",
+  advisorApplication: "asol",
   saasPlan: "splan",
   saasPayment: "spay",
   productImage: "pimg",

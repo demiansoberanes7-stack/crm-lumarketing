@@ -138,6 +138,11 @@ export async function loadSubject(db: Executor, organizationId: string, type: st
       const [row] = await db.select({ name: c.name }).from(c).where(scoped(c.organizationId, organizationId, eq(c.id, id))).limit(1);
       return row ? { label: row.name, href: "/broadcasts", contactId: null, owners: [], adminOnly: true } : null;
     }
+    case "advisor_application": {
+      const A = schema.advisorApplication;
+      const [row] = await db.select({ name: A.name, status: A.status }).from(A).where(scoped(A.organizationId, organizationId, eq(A.id, id))).limit(1);
+      return row?.status === "pendiente" ? { label: row.name, href: "/settings/roles", contactId: null, owners: [], adminOnly: true } : null;
+    }
     case "member": {
       const [row] = await db.select({ name: schema.user.name }).from(schema.member).innerJoin(schema.user, eq(schema.user.id, schema.member.userId))
         .where(scoped(schema.member.organizationId, organizationId, eq(schema.member.id, id))).limit(1);
@@ -286,6 +291,7 @@ const TITLES: Record<EventType, string> = {
   "lead.won": "Prospecto ganado",
   "lead.lost": "Prospecto perdido",
   "lead.stale": "Sin seguimiento",
+  "advisor.applied": "Quiere ser asesor",
   "property.submitted": "Propiedad por aprobar",
   "conversation.message": "Mensaje nuevo de",
   "quote.created": "Cotización nueva",

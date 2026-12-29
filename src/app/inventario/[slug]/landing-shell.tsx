@@ -7,7 +7,7 @@ import { LandingAnalytics } from "./landing-analytics";
 import styles from "./inventory.module.css";
 
 /** Marco de la landing: el logo del negocio y nada más. */
-export function LandingShell({ business, children, publishing = false, code = null, product }: { business: LandingBusiness; children: ReactNode; /** Ya está en el formulario para mandar una propiedad. */ publishing?: boolean; /** Enlace de un asesor: se conserva al navegar. */ code?: string | null; /** Propiedad que se está viendo. */ product?: string }) {
+export function LandingShell({ business, children, publishing = false, applying = false, code = null, product }: { business: LandingBusiness; children: ReactNode; /** Ya está en el formulario para mandar una propiedad. */ publishing?: boolean; /** Ya está en el formulario para ser asesor. */ applying?: boolean; /** Enlace de un asesor: se conserva al navegar. */ code?: string | null; /** Propiedad que se está viendo. */ product?: string }) {
   const accent = resolveAccentSet(business.branding.accent, "light");
   return (
     <div className={styles.page} style={{ "--landing-accent": accent.accent, "--landing-on-accent": accent.fg } as CSSProperties}>
@@ -18,7 +18,12 @@ export function LandingShell({ business, children, publishing = false, code = nu
             ? <img src={`/api/public${business.path}/logo?v=${encodeURIComponent(business.logoUrl.split("/").pop() ?? "")}`} alt={business.name} className={styles.logo} />
             : <span>{business.name}</span>}
         </Link>
-        {business.submissions && !publishing && <Link href={withAdvisor(`${business.path}/publicar`, code)} className={styles.publish}>Publicar mi propiedad</Link>}
+        {(business.submissions || business.recruits) && (
+          <nav className={styles.actions} aria-label="Participar">
+            {business.submissions && !publishing && <Link href={withAdvisor(`${business.path}/publicar`, code)} className={styles.publish}>Publicar mi propiedad</Link>}
+            {business.recruits && !applying && <Link href={withAdvisor(`${business.path}/ser-asesor`, code)} className={styles.publish}>Quiero ser asesor</Link>}
+          </nav>
+        )}
       </header>
       <main className={styles.main}>{children}</main>
       {business.analyticsId && <LandingAnalytics key={product ?? ""} id={business.analyticsId} slug={business.organizationId} product={product} />}

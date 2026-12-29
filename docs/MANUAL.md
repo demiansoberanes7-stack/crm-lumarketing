@@ -108,7 +108,9 @@ notificación se borra deslizándola a la izquierda, y tocar un espacio vacío q
 ### Catálogo web por asesor
 
 En Inventario → Compartir inventario cada persona tiene su propio enlace. Quien lo abre le escribe
-al WhatsApp que esa persona guardó; si no guardó ninguno, al número general. Las visitas, fichas
+al WhatsApp que esa persona guardó; si no guardó ninguno, al teléfono de la marca (Ajustes, junto al
+logo). Ahí mismo se encienden «Publicar mi propiedad» y «Quiero ser asesor»; estas solicitudes llegan a
+Ajustes, en Roles y Permisos, y nadie recibe una cuenta hasta que administración la crea. Las visitas, fichas
 abiertas, tiempo de lectura y clics salen en el Dashboard, en «Catálogo web», con el filtro por
 asesor de siempre. Se guardan sumadas por día, sin datos de quien visita, y no cuentan las del equipo.
 
