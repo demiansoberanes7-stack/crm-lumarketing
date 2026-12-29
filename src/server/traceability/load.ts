@@ -89,12 +89,12 @@ export async function loadTrace(organizationId: string, range: { from: number; t
       from quote q where q.organization_id = ${org} and q.archived_at is null
         and (q.contact_id in ${ids} ${advisorId ? sql`` : sql`or (q.contact_id is null and ((${inside("q.accepted_at")}) or (q.status = 'sent' and ${inside("q.created_at")})))`})`);
     const closings = await db.execute<TraceMoney>(sql`
-      select e.id, e.contact_id as "contactId", ${ms("e.closed_at")} as at, ${money ? sql`(select sum(p.monto)::float8 from payment p where p.organization_id = ${org} and p.expediente_id = e.id)` : sql`null::float8`} as cents, 'Negociación ' || e.title as label
-      from expediente e where e.organization_id = ${org} and e.status = 'cerrado' and e.closed_at is not null
+      select e.id, e.contact_id as "contactId", ${ms("e.closed_at")} as at, ${money ? sql`g.cents` : sql`null::float8`} as cents, ${money ? sql`coalesce(g.currency, 'MXN')` : sql`'MXN'`} as currency, 'Negociación ' || e.title as label
+      from expediente e ${money ? sql`left join lateral (select p.currency, sum(p.monto)::float8 as cents from payment p where p.organization_id = ${org} and p.expediente_id = e.id group by 1 order by p.currency = 'MXN' desc, 1 limit 1) g on true` : sql``} where e.organization_id = ${org} and e.status = 'cerrado' and e.closed_at is not null
         and (e.contact_id in ${ids} ${advisorId ? sql`` : sql`or (e.contact_id is null and ${inside("e.closed_at")})`})`);
     const payments = money ? await db.execute<TraceMoney>(sql`
       select * from (
-        select p.id, ${paymentContact} as "contactId", ${ms("p.fecha")} as at, p.monto::float8 as cents, coalesce(nullif(trim(p.referencia), ''), ch.concept, 'Pago') as label
+        select p.id, ${paymentContact} as "contactId", ${ms("p.fecha")} as at, p.monto::float8 as cents, p.currency, coalesce(nullif(trim(p.referencia), ''), ch.concept, 'Pago') as label
         from ${paymentFrom} where p.organization_id = ${org}
       ) paid where paid."contactId" in ${ids} ${advisorId ? sql`` : sql`or (paid."contactId" is null and paid.at >= ${range.from} and paid.at <= ${range.to})`}`) : [];
     const campaigns = await db.execute<TraceCampaign>(sql`select id, platform, external_id as "externalId", name from campaign where organization_id = ${org}`);
@@ -104,9 +104,9 @@ export async function loadTrace(organizationId: string, range: { from: number; t
         (select count(*)::int from project_task t where t.organization_id = ${org} and t.project_id = p.id and t.archived_at is null) as tasks,
         (select count(*)::int from project_task t where t.organization_id = ${org} and t.project_id = p.id and t.archived_at is null and t.estado = 'terminado') as "tasksDone",
         coalesce((select jsonb_agg(jsonb_build_object('id', q.id, 'cents', q.total)) from project_quote pq join quote q on q.id = pq.quote_id and q.organization_id = ${org} where pq.organization_id = ${org} and pq.project_id = p.id and q.status = 'accepted' and q.currency = 'MXN'), '[]') as quotes,
-        coalesce((select jsonb_agg(jsonb_build_object('id', y.id, 'cents', y.monto)) from payment y where y.organization_id = ${org} and (y.project_id = p.id or y.charge_id in (
-          select ch.id from charge ch join project_quote pq on pq.quote_id = ch.quote_id and pq.organization_id = ${org} and pq.project_id = p.id join quote q on q.id = pq.quote_id and q.currency = 'MXN' where ch.organization_id = ${org}))), '[]') as payments,
-        coalesce((select sum(g.monto) from expense g where g.organization_id = ${org} and g.project_id = p.id), 0)::float8 as "expenseCents",
+        coalesce((select jsonb_agg(jsonb_build_object('id', y.id, 'cents', y.monto)) from payment y where y.organization_id = ${org} and y.currency = 'MXN' and (y.project_id = p.id or y.charge_id in (
+          select ch.id from charge ch left join project_quote pq on pq.quote_id = ch.quote_id and pq.organization_id = ${org} and pq.project_id = p.id where ch.organization_id = ${org} and ch.currency = 'MXN' and (ch.project_id = p.id or pq.id is not null)))), '[]') as payments,
+        coalesce((select sum(g.monto) from expense g where g.organization_id = ${org} and g.currency = 'MXN' and g.project_id = p.id), 0)::float8 as "expenseCents",
         coalesce((select sum(h.minutes) from project_time_entry h where h.organization_id = ${org} and h.project_id = p.id), 0)::float8 as minutes,
         b.amount_cents::float8 as "budgetCents", b.minutes as "budgetMinutes", b.hourly_cost_cents::float8 as "hourlyCostCents"
       from project p left join contact c on c.id = p.contact_id and c.organization_id = ${org} left join "user" u on u.id = p.assigned_user_id

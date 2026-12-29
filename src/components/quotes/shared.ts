@@ -1,3 +1,4 @@
+import { formatMoneyCents } from "@/lib/money";
 /**
  * Quote types compartidos entre list, detail y dialog.
  */
@@ -33,20 +34,14 @@ export const STATUS_VARIANT: Record<string, "secondary" | "outline" | "success" 
   rejected: "destructive",
 };
 
-/** Formatea centavos (integer de la DB) a MXN display. */
-export function formatMXNCents(amount: number): string {
-  return new Intl.NumberFormat("es-MX", {
-    style: "currency",
-    currency: "MXN",
-  }).format(amount / 100);
+/** Centavos, como los guarda la base, en la moneda de la cotización. */
+export function formatQuoteCents(amount: number, currency: string): string {
+  return formatMoneyCents(amount, currency) ?? "";
 }
 
-/** Formatea pesos (display) a MXN. Para uso en dialogs que ya dividieron /100. */
-export function formatMXNDisplay(amount: number): string {
-  return new Intl.NumberFormat("es-MX", {
-    style: "currency",
-    currency: "MXN",
-  }).format(amount);
+/** Para los formularios, que ya trabajan en unidades y no en centavos. */
+export function formatQuoteAmount(amount: number, currency: string): string {
+  return formatQuoteCents(Math.round(amount * 100), currency);
 }
 
 export function formatDate(iso: string): string {

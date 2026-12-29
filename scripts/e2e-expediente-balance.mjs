@@ -104,7 +104,7 @@ const dialog = page.getByRole("dialog", { name: "Agregar gasto" });
 check("el gasto nuevo queda fijado a este expediente", await dialog.getByLabel("Expediente").inputValue() === id && await dialog.getByLabel("Expediente").isDisabled());
 await dialog.getByLabel("Descripción").fill("Publicidad del inmueble");
 await dialog.getByRole("button", { name: "Siguiente" }).click();
-await dialog.getByLabel("Monto (MXN)").fill("1500.25");
+await dialog.getByLabel("Monto").fill("1500.25");
 await dialog.getByRole("button", { name: "Guardar" }).click();
 await utilidad.getByText("$79,000.25").waitFor();
 check("la utilidad resta el gasto nuevo", true);

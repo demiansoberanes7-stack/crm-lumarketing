@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, type FormEvent, type ReactNode } from "react"
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { NumberInput } from "@/components/ui/number-input";
+import { CAPTURE_CURRENCIES, CURRENCY_LABELS } from "@/lib/money-totals";
 import { cn } from "@/lib/utils";
 
 /** 16px en celular: con menos, Safari hace zoom al tocar el campo. */
@@ -89,6 +90,18 @@ export function MoneyInput({ label, value, onChange }: { label: string; value: s
       <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-2" aria-hidden>$</span>
       <NumberInput aria-label={label} placeholder="0.00" className={cn(FIELD_CLASS, "pl-7 tabular-nums")} value={value} onValueChange={onChange} />
     </span>
+  );
+}
+
+/** Pesos o dólares. Una moneda distinta que ya venga guardada se conserva en la lista. */
+export function CurrencyField({ value, onChange, disabled }: { value: string; onChange: (value: string) => void; disabled?: boolean }) {
+  const options = [...new Set<string>([...CAPTURE_CURRENCIES, value])];
+  return (
+    <Field label="Moneda">
+      <select aria-label="Moneda" className={SELECT_CLASS} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
+        {options.map((currency) => <option key={currency} value={currency}>{CURRENCY_LABELS[currency] ?? currency}</option>)}
+      </select>
+    </Field>
   );
 }
 

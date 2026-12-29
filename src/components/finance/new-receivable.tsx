@@ -7,11 +7,12 @@ import { LimitedInput } from "@/components/ui/limited-field";
 import { StepDialog } from "@/components/ui/step-dialog";
 import { partyFields } from "@/lib/party";
 import { PDF_TEXT_LIMITS } from "@/lib/pdf-text-limits";
-import { Field, FIELD_CLASS, MoneyInput, sendJson } from "./form-dialog";
+import { CurrencyField, Field, FIELD_CLASS, MoneyInput, sendJson } from "./form-dialog";
 
 export function NewReceivable({ onSaved, onClose, onBack }: { onSaved: () => void; onClose: () => void; onBack?: () => void }) {
   const [concept, setConcept] = useState("");
   const [amount, setAmount] = useState("");
+  const [currency, setCurrency] = useState("MXN");
   const [contactId, setContactId] = useState<string | null>(null);
   const [date, setDate] = useState("");
   const [busy, setBusy] = useState(false);
@@ -23,6 +24,7 @@ export function NewReceivable({ onSaved, onClose, onBack }: { onSaved: () => voi
     const failure = await sendJson("/api/finances/receivables", "POST", {
       concept: concept.trim(),
       totalAmount: Math.round(Number(amount) * 100),
+      currency,
       ...partyFields(contactId),
       dueDate: date ? new Date(`${date}T12:00:00Z`).toISOString() : undefined,
     });
@@ -54,7 +56,8 @@ export function NewReceivable({ onSaved, onClose, onBack }: { onSaved: () => voi
           hint: concept.trim(),
           check: () => Number(amount) > 0 ? null : "Escribe cuánto te deben.",
           content: <>
-            <Field label="Importe (MXN)"><MoneyInput label="Importe (MXN)" value={amount} onChange={setAmount} /></Field>
+            <Field label="Importe"><MoneyInput label="Importe" value={amount} onChange={setAmount} /></Field>
+            <CurrencyField value={currency} onChange={setCurrency} />
             <Field label="Vencimiento (opcional)"><Input className={FIELD_CLASS} type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
           </>,
         },

@@ -291,7 +291,7 @@ export async function buildCopilotContext(
 
   await collect("finances", async () => {
     const charges = await db
-      .select({ concept: schema.charge.concept, total: schema.charge.totalAmount, paid: schema.charge.paidAmount, dueDate: schema.charge.dueDate, status: schema.charge.status, contactName: schema.contact.name })
+      .select({ concept: schema.charge.concept, total: schema.charge.totalAmount, paid: schema.charge.paidAmount, currency: schema.charge.currency, dueDate: schema.charge.dueDate, status: schema.charge.status, contactName: schema.contact.name })
       .from(schema.charge)
       .leftJoin(schema.contact, and(
         eq(schema.contact.id, schema.charge.contactId),
@@ -300,7 +300,7 @@ export async function buildCopilotContext(
       .where(scoped(schema.charge.organizationId, organizationId, ne(schema.charge.status, "cancelado")))
       .orderBy(asc(schema.charge.dueDate))
       .limit(10);
-    return charges.map((row) => `- ${row.concept} · ${row.contactName ?? "sin contacto"} · pendiente $${((row.total - row.paid) / 100).toLocaleString("es-MX")} MXN · ${row.status} · vence ${row.dueDate?.toISOString().slice(0, 10) ?? "sin fecha"}`).join("\n");
+    return charges.map((row) => `- ${row.concept} · ${row.contactName ?? "sin contacto"} · pendiente $${((row.total - row.paid) / 100).toLocaleString("es-MX")} ${row.currency} · ${row.status} · vence ${row.dueDate?.toISOString().slice(0, 10) ?? "sin fecha"}`).join("\n");
   });
 
   await collect("inventory", async () => {

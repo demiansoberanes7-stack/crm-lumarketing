@@ -1,6 +1,6 @@
 # Modelo de datos
 
-Actualizado el 28 de diciembre de 2026 con la migración `0196`.
+Actualizado el 29 de diciembre de 2026 con la migración `0198`.
 La lista completa de tablas está en la [referencia técnica](REFERENCIA.md#tablas). Aquí se
 explica cómo se conectan las del ciclo comercial y qué límites tienen.
 
@@ -53,8 +53,10 @@ erDiagram
 ## Dinero
 
 - Se guarda en centavos, en `bigint`.
-- `quote`, `rental_contract`, `property_offer` y `company_debt` guardan moneda. `charge`,
-  `payment` y `expense` **no**: sus sumas se leen como pesos.
+- Todo monto guarda su moneda. Los totales se dan **por moneda, sin convertir ni sumar**
+  (`src/lib/money-totals.ts`). Dashboard, Comercial y Proyectos son en pesos y dicen aparte lo demás.
+- Un abono va siempre en la moneda de su cobro, y hereda de él cliente y proyecto.
+- Una cotización lleva una sola moneda, la de sus productos.
 - `charge.paid_amount` se recalcula al registrar o borrar un pago.
 
 | Tabla de costos | Para qué | Cuándo se usa |
@@ -63,7 +65,21 @@ erDiagram
 | `service_cost` | Un costo fijo con vigencia | Margen en Comercial |
 | `supplier_service` | Lo que cobra cada proveedor | Precio de compra |
 
+## Cómo se evita mezclar negocios
+
+- Toda consulta filtra con `scoped()`.
+- Desde la `0197`, 36 relaciones comprueban además que el registro al que apuntan sea **del mismo
+  negocio**: `(organization_id, contact_id)` hacia `contact (organization_id, id)`. Se revisan al
+  cerrar la transacción. Viven solo en la migración, porque Drizzle no sabe escribir reglas
+  aplazadas. Una tabla nueva del ciclo comercial o de dinero debe agregar la suya.
+- Un contacto tiene una sola oportunidad principal activa (`lead_contact_primary_uq`).
+
 ## Relaciones que faltan a propósito
+
+- `supplier_service.material_id` y `project_time_entry.user_id`: borrar el insumo o a la persona no
+  debe tocar el servicio ni las horas.
+- La etapa se une a su pipeline por clave: los del sistema se crean al abrir el tablero, después
+  que sus etapas.
 
 - `audit_event`, `instance_admin_audit` y `connect_audit` sobreviven a lo que describen.
 - `landing_stat` y `ai_usage` son contadores.

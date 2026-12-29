@@ -153,7 +153,7 @@ try {
   const next = () => panel.getByRole("button", { name: "Siguiente", exact: true }).click();
   await page.getByRole("button", { name: "Registrar", exact: true }).click();
   await panel.locator("[data-register-option=pago]").click();
-  field = picker(panel, "¿Quién paga? (opcional)");
+  field = picker(panel, "¿Quién paga?");
   await quickAdd(panel, field, { typed: "Clara Cliente", kind: "Cliente", phone: "52 1 664 111 0020" });
   await next();
   await panel.locator("#payment-monto").fill("900");

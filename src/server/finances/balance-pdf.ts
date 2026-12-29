@@ -141,27 +141,33 @@ export async function balancePdf(organizationId: string, period: { from: Date; t
   const cardW = CONTENT_W / 3;
   const cardH = 50;
 
+  // Una fila de tarjetas por moneda: los dólares no se suman con los pesos.
+  for (const total of report.balance.porMoneda) {
+  checkPage(cardH + 30);
+  const named = report.balance.porMoneda.length > 1 ? ` (${total.currency})` : "";
   // Card: Ingresos
   page.drawRectangle({ x: MARGIN, y: y - cardH + 10, width: cardW - 8, height: cardH, color: rgb(0.94, 0.98, 0.94) });
-  page.drawText("INGRESOS", { x: MARGIN + 12, y, size: 9, font: bold, color: GREEN });
-  const incomeLabel = fitText(bold, clean(money(report.balance.ingresos)), 14, cardW - 24, 7);
+  page.drawText(`INGRESOS${named}`, { x: MARGIN + 12, y, size: 9, font: bold, color: GREEN });
+  const incomeLabel = fitText(bold, clean(money(total.ingresos, total.currency)), 14, cardW - 24, 7);
   page.drawText(incomeLabel.text, { x: MARGIN + 12, y: y - 20, size: incomeLabel.size, font: bold, color: GREEN });
 
   // Card: Egresos
   page.drawRectangle({ x: MARGIN + cardW, y: y - cardH + 10, width: cardW - 8, height: cardH, color: rgb(1, 0.94, 0.94) });
-  page.drawText("EGRESOS", { x: MARGIN + cardW + 12, y, size: 9, font: bold, color: RED });
-  const expenseLabel = fitText(bold, clean(money(report.balance.egresos)), 14, cardW - 24, 7);
+  page.drawText(`EGRESOS${named}`, { x: MARGIN + cardW + 12, y, size: 9, font: bold, color: RED });
+  const expenseLabel = fitText(bold, clean(money(total.egresos, total.currency)), 14, cardW - 24, 7);
   page.drawText(expenseLabel.text, { x: MARGIN + cardW + 12, y: y - 20, size: expenseLabel.size, font: bold, color: RED });
 
   // Card: Balance
-  const balanceColor = report.balance.balance >= 0 ? GREEN : RED;
-  const balanceBg = report.balance.balance >= 0 ? rgb(0.94, 0.98, 0.94) : rgb(1, 0.94, 0.94);
+  const balanceColor = total.balance >= 0 ? GREEN : RED;
+  const balanceBg = total.balance >= 0 ? rgb(0.94, 0.98, 0.94) : rgb(1, 0.94, 0.94);
   page.drawRectangle({ x: MARGIN + cardW * 2, y: y - cardH + 10, width: cardW - 8, height: cardH, color: balanceBg });
-  page.drawText("BALANCE", { x: MARGIN + cardW * 2 + 12, y, size: 9, font: bold, color: balanceColor });
-  const balanceLabel = fitText(bold, clean(money(report.balance.balance)), 14, cardW - 24, 7);
+  page.drawText(`BALANCE${named}`, { x: MARGIN + cardW * 2 + 12, y, size: 9, font: bold, color: balanceColor });
+  const balanceLabel = fitText(bold, clean(money(total.balance, total.currency)), 14, cardW - 24, 7);
   page.drawText(balanceLabel.text, { x: MARGIN + cardW * 2 + 12, y: y - 20, size: balanceLabel.size, font: bold, color: balanceColor });
 
-  y -= cardH + 30;
+  y -= cardH + 14;
+  }
+  y -= 16;
 
   // ─── TABLE HELPER ───
   // Cada celda se envuelve según el ancho real de su columna; el PDF anterior
@@ -235,7 +241,7 @@ export async function balancePdf(organizationId: string, period: { from: Date; t
   // ─── INGRESOS TABLE ───
   const ingresoRows = report.pagosRecientes.map((p) => [
     p.fecha.toISOString().slice(0, 10),
-    money(p.monto),
+    money(p.monto, p.currency),
     p.metodo,
     p.referencia ?? "-",
     p.notas ?? "-",
@@ -251,7 +257,7 @@ export async function balancePdf(organizationId: string, period: { from: Date; t
   // ─── EGRESOS TABLE ───
   const egresoRows = report.gastosRecientes.map((g) => [
     g.fecha.toISOString().slice(0, 10),
-    money(g.monto),
+    money(g.monto, g.currency),
     g.descripcion,
     g.categoria,
     g.metodo,
@@ -267,9 +273,9 @@ export async function balancePdf(organizationId: string, period: { from: Date; t
   // ─── CUENTAS POR COBRAR TABLE ───
   const cxcRows = report.cuentasPorCobrar.map((c) => [
     c.concept,
-    money(c.totalAmount),
-    money(c.paidAmount),
-    money(c.totalAmount - c.paidAmount),
+    money(c.totalAmount, c.currency),
+    money(c.paidAmount, c.currency),
+    money(c.totalAmount - c.paidAmount, c.currency),
     c.status === "pagado" ? "Pagado" : "Pendiente",
   ]);
   drawTable(

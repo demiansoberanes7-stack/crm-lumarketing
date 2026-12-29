@@ -51,7 +51,7 @@ try {
   check("dice qué falta en lugar de avanzar", (await steps.getByRole("alert").innerText()).includes("Escribe de qué es la cuenta"));
   await steps.getByRole("textbox", { name: "Concepto" }).fill("Enganche");
   await press("Siguiente");
-  await steps.getByRole("textbox", { name: "Importe (MXN)" }).fill("1200.50");
+  await steps.getByRole("textbox", { name: "Importe" }).fill("1200.50");
   await press("Guardar cuenta");
   await steps.waitFor({ state: "detached" });
   const [charge] = (await call("/api/charges")).charges;

@@ -185,6 +185,7 @@ export async function payDebt(input: {
       categoria: "Deudas",
       proveedor: debt.creditor,
       monto: input.amount,
+      currency: debt.currency,
       metodo: input.method,
       referencia: `debt:${debt.id}`,
       notas: input.notes ?? `Abono a deuda ${debt.concept}`,

@@ -79,7 +79,7 @@ lista que se abre al tocarlo salen de la misma función.
 | Prospectos | contactos creados en el período, sin archivados ni pruebas del Laboratorio |
 | Venta | cotización aceptada o expediente cerrado, en su fecha. Si solo existe la marca de cierre, venta sin monto |
 | Contratado | total de esas ventas en pesos. Las de otra moneda se cuentan aparte y no se suman |
-| Cobrado | pagos con fecha del período, cada uno una vez |
+| Cobrado | pagos en pesos con fecha del período, cada uno una vez. Los de otra moneda se cuentan aparte y no se suman |
 | Inversión | lo que reportan Meta Ads y Google Ads. Con dos monedas no se suma |
 | Costo por prospecto y por cliente | inversión entre los prospectos o clientes de las campañas que reportan inversión |
 | Retorno | cobrado de esas campañas entre su inversión en pesos |

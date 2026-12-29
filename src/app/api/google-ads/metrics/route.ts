@@ -2,7 +2,7 @@ import { withManager } from "@/server/auth/advisor-scope";
 import { apiError } from "@/lib/api";
 import { getDb } from "@/lib/db";
 import { schema } from "@/lib/db";
-import { eq, gte, lte, isNull } from "drizzle-orm";
+import { eq, gte, lte, isNull, sql } from "drizzle-orm";
 import { scoped } from "@/lib/db/tenant";
 import { newId } from "@/lib/db/ids";
 import { z } from "zod";
@@ -67,10 +67,10 @@ export const POST = withManager(async (session, req: Request) => {
   const { campaignId, adGroupId, date, impressions, clicks, costCents, conversions, currency } = parsed.data;
   const orgId = session.organizationId;
 
-  // Upsert atómico dentro de una transacción: sin ella, dos POST concurrentes
-  // pasan ambos el SELECT y quedan duplicados (no hay índice único sobre
-  // (org, campaign, ad_group, date) que los rescate).
+  // Dos capturas a la vez del mismo día esperan turno: la segunda ya ve la fila
+  // de la primera y la actualiza. `google_ads_metric_day_uq` es la última defensa.
   const metric = await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`${orgId}:${campaignId}:${adGroupId ?? ""}:${date}`}))`);
     const [existing] = await tx
       .select({ id: schema.googleAdsMetric.id })
       .from(schema.googleAdsMetric)

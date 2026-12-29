@@ -26,6 +26,7 @@ const gastoColumns = {
   categoria: schema.expense.categoria,
   proveedor: schema.expense.proveedor,
   monto: schema.expense.monto,
+  currency: schema.expense.currency,
   fecha: schema.expense.fecha,
 };
 

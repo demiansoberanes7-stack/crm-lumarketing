@@ -17,6 +17,7 @@ import { removeTaskEvent, taskEventRefFor } from "@/server/agenda/tasks-sync";
 import { removeProductImageFilesByPath } from "@/server/catalog/images";
 import {
   expandCleanupSelection,
+  recalculateCharges,
   insertCleanupBackup,
   TABLE_MAP,
   type CleanupPlan,
@@ -464,6 +465,7 @@ export async function deleteLeftovers(actor: LeftoversActor, target: LeftoverTar
       const { table, orgColumn } = TABLE_MAP[key]!;
       await tx.delete(table).where(scoped(orgColumn, organizationId, inArray(table.id, ids)));
     }
+    if (plan.records.payments?.length) await recalculateCharges(tx, organizationId);
     const quoted = await quotedCatalogPaths(tx, organizationId);
     await audit(tx, impactOf(plan), backupId);
     return { plan, archive, backupId, quoted: new Set(quoted), taskEvents };

@@ -65,12 +65,12 @@ export async function loadSubject(db: Executor, organizationId: string, type: st
       } : null;
     }
     case "charge": {
-      const [row] = await db.select({ ...contactJoin, contactId: charge.contactId, concept: charge.concept, total: charge.totalAmount, paid: charge.paidAmount }).from(charge)
+      const [row] = await db.select({ ...contactJoin, contactId: charge.contactId, concept: charge.concept, total: charge.totalAmount, paid: charge.paidAmount, currency: charge.currency }).from(charge)
         .leftJoin(contact, eq(contact.id, charge.contactId))
         .where(scoped(charge.organizationId, organizationId, eq(charge.id, id))).limit(1);
       return row ? {
         label: row.name ?? row.concept,
-        detail: `Saldo pendiente: ${await amount(row.total - row.paid)}`,
+        detail: `Saldo pendiente: ${formatMoneyCents(row.total - row.paid, row.currency)}`,
         href: "/balance", contactId: row.contactId, owners: people(row.assigned), adminOnly: true,
         facts: { pendiente: row.total - row.paid },
       } : null;

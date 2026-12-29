@@ -256,6 +256,14 @@ try {
   const closed = await report();
   check("cerrar la negociación suma la venta a su campaña", campaign(closed, SUR)?.sales === 1 && campaign(closed, SUR).contractedCents === 900_000 && campaign(closed, SUR).collectedCents === 900_000, campaign(closed, SUR));
 
+  // Los dólares se enseñan, pero no se suman a los pesos.
+  await owner.must("/api/charges", "POST", { monto: 50_000, currency: "USD", metodo: "Transferencia", contactId: marcos.id, referencia: `Dólares ${run}` });
+  const dollars = await report();
+  check("un cobro en dólares no entra al total en pesos", campaign(dollars, SUR).collectedCents === 900_000 && dollars.totals.collectedCents === closed.totals.collectedCents && dollars.totals.foreignPayments === 1, dollars.totals);
+  const paidList = await records("indicador=cobros");
+  const story = await owner.must(`/api/contacts/${marcos.id}/trayecto`);
+  check("la lista y el recorrido lo dicen en dólares", paidList.records.some((row) => row.cents === 50_000 && row.currency === "USD") && story.steps.some((step) => step.kind === "cobro" && step.cents === 50_000 && step.currency === "USD") && story.totals.collectedCents === 900_000, [paidList.records, story]);
+
   // ── 5. Permisos y negocios separados ──
   const advisor = await person();
   await owner.must("/api/settings/team", "POST", { name: `Aldo ${run}`, email: `aldo-${run}@e2e.test`, password: PASSWORD, role: "member" });
