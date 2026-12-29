@@ -5,10 +5,10 @@
 
 | Qué | Cuántas |
 | --- | --- |
-| Pantallas | 103 |
-| Direcciones de API | 404 |
-| Tablas declaradas en `schema.ts` | 190 |
-| Migraciones registradas | 186 (última: `0195_stored_files`, `when` 1798700000052) |
+| Pantallas | 104 |
+| Direcciones de API | 408 |
+| Tablas declaradas en `schema.ts` | 191 |
+| Migraciones registradas | 187 (última: `0196_traceability`, `when` 1798700000053) |
 | Procesos de fondo | 27 |
 | Variables de entorno | 92 |
 
@@ -36,6 +36,7 @@
 | `/cuenta` | `src/app/(app)/cuenta/page.tsx` |
 | `/dashboard` | `src/app/(app)/dashboard/page.tsx` |
 | `/dashboard/reporte` | `src/app/(app)/dashboard/reporte/page.tsx` |
+| `/dashboard/trazabilidad` | `src/app/(app)/dashboard/trazabilidad/page.tsx` |
 | `/email` | `src/app/(app)/email/page.tsx` |
 | `/embed/webchat` | `src/app/embed/webchat/page.tsx` |
 | `/entrega/[token]` | `src/app/entrega/[token]/page.tsx` |
@@ -321,6 +322,7 @@
 | `/api/contacts/[id]` | GET, PATCH, DELETE | `contacts:access` |
 | `/api/contacts/[id]/notes` | GET, POST | `contacts:access` |
 | `/api/contacts/[id]/notes/[noteId]/attachments/[attachmentId]` | GET | `contacts:access` |
+| `/api/contacts/[id]/trayecto` | GET | `contacts:access` |
 | `/api/contacts/export` | GET | Sesión |
 | `/api/contacts/import` | POST | Sesión |
 
@@ -837,6 +839,14 @@
 | `/api/tareas` | GET, POST | Sesión |
 | `/api/tareas/[id]` | PATCH, DELETE | Sesión; el asesor, solo lo suyo |
 
+### /api/trazabilidad
+
+| Dirección | Métodos | Acceso |
+| --- | --- | --- |
+| `/api/trazabilidad` | GET | Sesión |
+| `/api/trazabilidad/calidad` | GET, POST | Administración |
+| `/api/trazabilidad/registros` | GET | Sesión |
+
 ### /api/volantes
 
 | Dirección | Métodos | Acceso |
@@ -879,7 +889,7 @@
 | --- | --- | --- |
 | `account` | `account` |  |
 | `acquisition_channel` | `acquisitionChannel` | Catálogo de canales de adquisición (orgánico, pagado, directo, marketplace…). |
-| `activity_event` | `activityEvent` | Actividades comerciales de prospección (llamadas, correos, visitas…). |
+| `activity_event` | `activityEvent` |  |
 | `ad_attribution` | `adAttribution` |  |
 | `ad_creative` | `adCreative` | Creatividades (anuncios) asociadas a un conjunto o campaña. |
 | `ad_set` | `adSet` | Conjuntos de anuncios dentro de una campaña. |
@@ -924,6 +934,7 @@
 | `contact_assignment_history` | `contactAssignmentHistory` | Historial de altas y reasignaciones del responsable comercial. |
 | `contact_consent_event` | `contactConsentEvent` |  |
 | `contact_health` | `contactHealth` | Calificación diaria de cada cliente (migración 0173). |
+| `contact_match` | `contactMatch` | Lo que una persona decidió sobre dos contactos que parecen el mismo. |
 | `contact_note` | `contactNote` | Historial append-only de notas manuales y capturadas por la IA. |
 | `contact_note_attachment` | `contactNoteAttachment` | Evidencia privada e inmutable adjunta a una nota de cliente. |
 | `contract_document` | `contractDocument` |  |

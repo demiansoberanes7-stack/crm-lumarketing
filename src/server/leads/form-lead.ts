@@ -4,7 +4,7 @@ import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
 import type { MediumValue } from "@/lib/contact-medium";
 import type { ParsedFormLead } from "@/lib/meta-form-lead";
-import { recordFormTouch } from "@/server/attribution/touch";
+import { recordFormTouch, type PlatformFacts } from "@/server/attribution/touch";
 import { upsertFicha } from "@/server/bot/ficha";
 import { createContact } from "@/server/contacts";
 import { applyRulePriority, distributeContact } from "@/server/distribution/assign";
@@ -17,6 +17,8 @@ export type FormLeadInput = {
   source: string;
   channel: "meta_ads" | "google_ads";
   campaignName: string | null;
+  /** Números de campaña, anuncio y formulario que entregó la plataforma. */
+  facts?: Omit<PlatformFacts, "platform"> & { adSetName?: string | null; clickId?: string | null };
   submittedAt: Date;
   distribute: boolean;
   /** Fijo por envío cuando el proveedor puede repetirlo; sin él, uno nuevo. */
@@ -68,6 +70,6 @@ export async function admitFormLead(organizationId: string, input: FormLeadInput
     if (!known) await applyRulePriority(organizationId, contactId, lead.ficha);
     await distributeContact(organizationId, contactId, "formularios");
   }
-  await recordFormTouch({ organizationId, contactId, source: input.source, channel: input.channel, campaignName: input.campaignName, occurredAt: input.submittedAt });
+  await recordFormTouch({ organizationId, contactId, source: input.source, channel: input.channel, campaignName: input.campaignName, facts: input.facts, isNew: !known, occurredAt: input.submittedAt });
   return contactId;
 }

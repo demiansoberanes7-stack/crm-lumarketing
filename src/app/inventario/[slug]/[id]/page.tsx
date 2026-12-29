@@ -67,7 +67,7 @@ export default async function InventoryItemPage(props: Props) {
   const attention = (await getDistribution(business.organizationId)).page.enabled ? await attentionPath(props, business.path, item.id, code) : null;
   const short = await shortPath(business.organizationId, item, code);
   return (
-    <LandingShell business={business} code={code}>
+    <LandingShell business={business} code={code} product={item.id}>
       <LandingTracker slug={(await props.params).slug} advisor={code} product={item.id} />
       <Link href={withAdvisor(business.path, code)} className={styles.back}>← Ver todo el inventario</Link>
       <article className={styles.detail}>

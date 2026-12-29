@@ -4,6 +4,7 @@
  * Avance por etapas completadas; 100% solo al terminar la última etapa,
  * reporte integral por proyecto, relación con contactos/conversaciones/cotizaciones.
  */
+import { projectFinished } from "@/server/projects/finished";
 import { recordEvent } from "@/server/notifications/events";
 import { eq, and, desc, sql, isNull } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
@@ -327,6 +328,7 @@ export async function transitionProject(
       toStageName: result.toStageName,
       complete,
     });
+    if (complete) projectFinished(organizationId, projectId);
   }
 
   return { changed: result.changed };

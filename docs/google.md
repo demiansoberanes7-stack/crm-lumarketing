@@ -83,6 +83,12 @@ Marketing sigue funcionando mientras no se conecte nada aquí. Código: `src/ser
 
 Las migraciones 0175 solo agregan. Al volver a una versión anterior, Calendar y el JSON siguen igual.
 
+## Qué se lee de Analytics
+
+Visitas, usuarios, canales, páginas de entrada, campañas, eventos y ciudades del período.
+Si Google no entrega una parte, el Dashboard dice cuál. Sin los totales se muestra el error,
+no un cero. La medición de la página de inventario está en [trazabilidad.md](trazabilidad.md).
+
 ## Pendiente
 
 - Probarlo con una cuenta real de Google.

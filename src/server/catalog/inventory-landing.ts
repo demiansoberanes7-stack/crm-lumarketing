@@ -7,6 +7,7 @@ import {
   inventoryLandingPath,
   LANDING_HIDDEN_STATES,
   LANDING_PAGE_SIZE,
+  measurementId,
   landingLogo,
   landingPage,
   landingTypes,
@@ -42,6 +43,8 @@ function whatsappOf(metadata: Record<string, unknown> | null): string {
   return landingWhatsapp((metadata?.[KEY] as { whatsapp?: unknown } | undefined)?.whatsapp);
 }
 
+const analyticsOf = (metadata: Record<string, unknown> | null) => measurementId((metadata?.[KEY] as { analyticsId?: unknown } | undefined)?.analyticsId);
+
 /** Solo si está encendida: el cascarón lo pregunta en cada pantalla y no necesita el enlace. */
 export async function inventoryLandingEnabled(organizationId: string): Promise<boolean> {
   return isEnabled(await readOrganizationMetadata(organizationId));
@@ -56,10 +59,10 @@ export async function getInventoryLanding(organizationId: string): Promise<Inven
   const enabled = isEnabled(metadata);
   const path = inventoryLandingPath(rows[0]?.slug || organizationId);
   const name = enabled ? (await getBusinessSettings(organizationId)).companyName || (metadata?.branding as { name?: string } | undefined)?.name?.trim() || rows[0]?.name || "catalogo" : "";
-  return { enabled, short: enabled ? await catalogShortPath(organizationId, name) : path, submissions: acceptsSubmissions(metadata), whatsapp: whatsappOf(metadata), path };
+  return { enabled, short: enabled ? await catalogShortPath(organizationId, name) : path, submissions: acceptsSubmissions(metadata), whatsapp: whatsappOf(metadata), analyticsId: analyticsOf(metadata), path };
 }
 
-export async function saveInventoryLanding(organizationId: string, change: { enabled?: boolean; submissions?: boolean; whatsapp?: string }): Promise<void> {
+export async function saveInventoryLanding(organizationId: string, change: { enabled?: boolean; submissions?: boolean; whatsapp?: string; analyticsId?: string }): Promise<void> {
   await updateOrganizationMetadata(organizationId, (metadata) => {
     metadata[KEY] = { ...(metadata[KEY] as object | undefined), ...change };
   });
@@ -90,6 +93,7 @@ export const resolveLandingBusiness = cache(async (slug: string) => {
     logoUrl: landingLogo(business.logoUrl),
     mode,
     whatsapp: whatsappOf(metadata),
+    analyticsId: analyticsOf(metadata),
     submissions: mode !== "productos" && acceptsSubmissions(metadata),
   };
 });

@@ -26,12 +26,14 @@ abiertos. Esos se siguen en el manual privado del proyecto.
 | `pnpm db:generate` falla | Las migraciones se escriben a mano. Ver el [manual](MANUAL.md#crear-una-migración) | Media |
 | Una propiedad oculta a mano vuelve a aparecer disponible si pasa de vendida a disponible | Solo ocurre por API, no desde la pantalla | Baja |
 | `e2e-selftest` marca que `/settings/ads` no existe, y `e2e-responsive-layout` que el menú móvil no abre | Dos recorridos fallan en `main` sin relación con cambios nuevos | Baja |
+| Quien abre la página de inventario desde un anuncio y solo pulsa WhatsApp llega sin campaña | Se sabe al llenar la solicitud, no con ese botón. Ver [trazabilidad](trazabilidad.md) | Baja |
 | Código sin uso: paquetes de Temporal y carpeta `postiz-audit` | Peso y mantenimiento de más | Baja |
 
 ### Esperan una cuenta o decisión del dueño
 
 | Pendiente | Qué provoca mientras tanto |
 | --- | --- |
+| Conectar Meta Ads y Google Ads | No hay inversión, costo por cliente ni retorno; las ventas y su origen sí se ven |
 | Conectar Google para los respaldos | La copia automática está lista, pero apagada |
 | Crear la conexión de la web de propiedades y publicar su propuesta | Sus formularios no llegan al CRM |
 | Encender `HEALTH_URL` en GitHub | Nadie recibe aviso si el CRM se cae |

@@ -1,3 +1,4 @@
+import { registerSale } from "@/server/leads/sale";
 import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
@@ -76,7 +77,7 @@ export async function updateExpedienteBalance(
   const { expediente, payment } = schema;
   const result = await getDb().transaction(async (tx) => {
     const own = scoped(expediente.organizationId, organizationId, eq(expediente.id, id));
-    const [current] = await tx.select({ title: expediente.title, status: expediente.status, gain: expediente.expectedGainCents }).from(expediente).where(own).limit(1).for("update");
+    const [current] = await tx.select({ title: expediente.title, status: expediente.status, gain: expediente.expectedGainCents, contactId: expediente.contactId }).from(expediente).where(own).limit(1).for("update");
     if (!current) return { code: "not_found" as const };
     const status = input.status ?? current.status;
     const income = scoped(payment.organizationId, organizationId, eq(payment.expedienteId, id));
@@ -92,26 +93,39 @@ export async function updateExpedienteBalance(
       linked = true;
     }
     if (status === "cerrado" && !gain) return { code: "sin_ganancia" as const };
-    await tx.update(expediente).set({ expectedGainCents: gain, status }).where(own);
+    const closedAt = closing ? new Date() : null;
+    await tx.update(expediente).set({ expectedGainCents: gain, status, ...(closing ? { closedAt } : status !== "cerrado" ? { closedAt: null } : {}) }).where(own);
+    const sale = closing ? { contactId: current.contactId, at: closedAt! } : null;
 
     if (status !== "cerrado") {
       await tx.delete(payment).where(and(income, nacioAlCerrar()));
       await tx.update(payment).set({ expedienteId: null }).where(income);
       return { code: "ok" as const };
     }
-    if (linked) return { code: "ok" as const };
+    if (linked) return { code: "ok" as const, sale };
     const corrected = await tx.update(payment).set({ monto: gain! }).where(and(income, nacioAlCerrar())).returning({ id: payment.id });
     // Solo al cerrar nace el ingreso: si alguien lo borró después en Contabilidad, no reaparece al editar.
-    if (corrected.length > 0 || !closing) return { code: "ok" as const };
+    if (corrected.length > 0 || !closing) return { code: "ok" as const, sale };
     const paymentId = newId("payment");
     await tx.insert(payment).values({
-      id: paymentId, organizationId, expedienteId: id, monto: gain!, metodo: METODO_CIERRE, referencia: current.title,
+      id: paymentId, organizationId, expedienteId: id, contactId: current.contactId, monto: gain!, metodo: METODO_CIERRE, referencia: current.title,
       notas: NOTAS_CIERRE, createdBy: userId ?? null,
     });
-    return { code: "ok" as const, paymentId, monto: gain! };
+    return { code: "ok" as const, paymentId, monto: gain!, sale, contactId: current.contactId };
   });
-  if ("paymentId" in result && result.paymentId) publishWebhook(organizationId, "payment.created", { paymentId: result.paymentId, monto: result.monto, metodo: METODO_CIERRE, contactId: null, chargeId: null });
+  if ("paymentId" in result && result.paymentId) publishWebhook(organizationId, "payment.created", { paymentId: result.paymentId, monto: result.monto, metodo: METODO_CIERRE, contactId: result.contactId ?? null, chargeId: null });
+  // Negociación cerrada con cliente: es una venta, igual que una cotización aceptada.
+  if ("sale" in result && result.sale?.contactId) await registerSale({ organizationId, contactId: result.sale.contactId, actorUserId: userId ?? null, occurredAt: result.sale.at });
   return result.code;
+}
+
+/** Cambia de qué cliente es la negociación. Si ya estaba cerrada, su ingreso y su venta se unen a esa persona. */
+export async function setExpedienteContact(organizationId: string, id: string, contactId: string | null, userId?: string): Promise<void> {
+  const { expediente, payment } = schema;
+  const [row] = await getDb().update(expediente).set({ contactId }).where(scoped(expediente.organizationId, organizationId, eq(expediente.id, id))).returning({ status: expediente.status, closedAt: expediente.closedAt });
+  if (row?.status !== "cerrado") return;
+  await getDb().update(payment).set({ contactId }).where(scoped(payment.organizationId, organizationId, and(eq(payment.expedienteId, id), nacioAlCerrar())));
+  if (contactId) await registerSale({ organizationId, contactId, actorUserId: userId ?? null, occurredAt: row.closedAt ?? undefined });
 }
 
 /** Pagos ya capturados que podrían ser el ingreso de una negociación por cerrar. */

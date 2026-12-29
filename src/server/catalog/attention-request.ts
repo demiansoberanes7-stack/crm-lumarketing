@@ -91,7 +91,17 @@ export async function requestAttention(business: LandingBusiness, config: Distri
   // Ya tenía asesor: no cambia de manos, pero esa persona debe enterarse.
   if (known?.assigned) void recordEvent({ organizationId, type: "contact.request", subject: { type: "contact", id: contactId }, actorUserId: null });
 
-  await recordDeclaredTouch({ organizationId, contactId, source: input.origin || "landing", medium: "sitio_web", campaignName: input.campaign || null });
+  const seen = input.tracking;
+  await recordDeclaredTouch({
+    organizationId, contactId, medium: "sitio_web", isNew: !known, dedupeKey: `web:${input.requestId}`,
+    source: input.origin || seen?.utm_source || "landing", campaignName: input.campaign || seen?.utm_campaign || null,
+    utms: {
+      utmSource: seen?.utm_source || input.origin || null, utmMedium: seen?.utm_medium || null, utmCampaign: seen?.utm_campaign || input.campaign || null,
+      utmContent: seen?.utm_content || null, utmTerm: seen?.utm_term || null,
+    },
+    ...(seen?.click_id && seen.click_id_type ? { clickId: seen.click_id, clickIdType: seen.click_id_type } : {}),
+    landingPath: seen?.path || null,
+  });
   await ensureConsentSchema();
   const consents = ["contacto_solicitud", ...(input.adsConsent && config.page.adsConsent ? [ADS_CONSENT] : [])];
   await db.insert(schema.contactConsentEvent).values(consents.map((consent) => ({

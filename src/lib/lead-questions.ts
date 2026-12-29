@@ -2,6 +2,7 @@ import { z } from "zod";
 import { SUBMISSION_KINDS } from "@/lib/property-submission";
 import { normalizeLeadPhone } from "@/lib/global-channel/lead";
 import { formatMoneyCents } from "@/lib/money";
+import { CLICK_KEYS } from "@/lib/attribution";
 import { normalizeText } from "@/lib/search";
 
 /**
@@ -48,6 +49,12 @@ export function visibleQuestions(settings: QuestionSettings, answers: Answers): 
 }
 
 const text = (max: number) => z.string().trim().max(max).nullish().transform((value) => value || "");
+/** Datos de la dirección, puestos por quien hizo el enlace. Uno raro se ignora: nunca impide pedir atención. */
+const trackingSchema = z.object({
+  utm_source: z.string().max(255), utm_medium: z.string().max(255), utm_campaign: z.string().max(255), utm_content: z.string().max(255), utm_term: z.string().max(255),
+  click_id: z.string().max(255), click_id_type: z.enum(CLICK_KEYS), path: z.string().max(512),
+}).partial().nullish().catch(null);
+
 export const requestSchema = z.object({
   requestId: z.string().uuid(),
   name: z.string().trim().min(2, "Escribe tu nombre").max(120),
@@ -62,6 +69,8 @@ export const requestSchema = z.object({
   code: text(16),
   campaign: text(120),
   origin: text(80),
+  /** Con qué dirección llegó a la página: UTM e identificador de clic. */
+  tracking: trackingSchema,
   website: text(200),
 });
 export type AttentionRequest = z.output<typeof requestSchema>;

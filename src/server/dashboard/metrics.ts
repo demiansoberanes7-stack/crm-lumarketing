@@ -38,6 +38,13 @@ export type LeadAttentionSalesMetrics = {
 const DAY = 86400000;
 /** Días completos del calendario del negocio (`timezone`), hoy incluido. */
 export function dashboardRange(period: string, now = new Date(), timezone = "UTC") {
+  // Fechas elegidas: «2026-01-01_2026-01-31», con los dos días completos.
+  const custom = /^(\d{4}-\d{2}-\d{2})_(\d{4}-\d{2}-\d{2})$/.exec(period);
+  if (custom) {
+    const start = zonedWallClockToUtc(custom[1]!, "00:00", timezone) ?? new Date(`${custom[1]}T00:00:00Z`);
+    const end = zonedWallClockToUtc(addDaysISO(custom[2]!, 1), "00:00", timezone) ?? new Date(`${addDaysISO(custom[2]!, 1)}T00:00:00Z`);
+    return { from: start, to: new Date(Math.min(end.getTime() - 1, now.getTime())), label: `Del ${custom[1]} al ${custom[2]}` };
+  }
   const days = ({ "7d": 7, "30d": 30, "90d": 90, "1y": 365 } as Record<string, number>)[period] ?? 30;
   const firstDay = addDaysISO(dayIsoInTz(now, timezone), 1 - days);
   const from = zonedWallClockToUtc(firstDay, "00:00", timezone) ?? new Date(`${firstDay}T00:00:00Z`);

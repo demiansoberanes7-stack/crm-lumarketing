@@ -19,12 +19,13 @@ respuestas, su prioridad y su asesor, igual que los de Meta.
 - Un `lead_id` repetido no se registra dos veces. Un teléfono conocido suma la nota y no
   cambia de datos ni de asesor.
 - La clave se guarda cifrada. Crear otra invalida la anterior.
-- No usa tablas ni variables nuevas.
+- Guarda los números de campaña, grupo y anuncio, y el `gclid`, para seguirlo hasta la
+  venta ([trazabilidad.md](trazabilidad.md)).
 
 ## Límites
 
-- Google manda el número de la campaña, no su nombre: se ve como «Google Ads 987654» y por
-  eso no hay costo por prospecto de Google.
+- Google manda el número de la campaña, no su nombre. El nombre y la inversión aparecen
+  al leer la cuenta de Google Ads; sin ella no hay costo por prospecto.
 - Probado con la forma que documenta Google, no con una cuenta real.
 
 Recorrido: `pnpm test:e2e:google-formularios`.

@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { isChannelEnabled } from "@/server/channels/enabled";
 import { ingestZernioCommentWebhook } from "@/server/comments/sync";
+import { readReferral } from "@/server/attribution/referral";
 import { FB_PREFIX } from "@/server/inbox/identity";
 import { ingestInboundMessage } from "@/server/inbox/ingest";
 import { zernioAudioMedia } from "@/server/voice/zernio-media";
@@ -9,6 +10,7 @@ import {
   getMessengerCredentialsByAccountRef,
   getMessengerCredentialsByPageId,
 } from "@/server/messenger/credentials";
+import type { WebhookReferral } from "@/server/inbox/webhook";
 import { fetchMessengerProfileName } from "@/server/messenger/send";
 import { zernioSentAtSeconds, type ZernioEvent } from "@/server/zernio";
 import { safeDiagnosticText } from "@/server/diagnostics/redact";
@@ -47,6 +49,8 @@ export type MessengerInbound = {
   threadRef: string | null;
   /** Nota de voz descargable; solo por Zernio. */
   media?: ReturnType<typeof zernioAudioMedia>;
+  /** El anuncio que lo trajo, si la plataforma lo dijo. */
+  referral?: WebhookReferral;
 };
 
 type MetaPagePayload = {
@@ -58,7 +62,9 @@ type MetaPagePayload = {
       sender?: { id?: string };
       recipient?: { id?: string };
       timestamp?: number;
+      referral?: unknown;
       message?: {
+        referral?: unknown;
         mid?: string;
         text?: string;
         is_echo?: boolean;
@@ -117,6 +123,7 @@ export function normalizeMetaPagePayload(payload: unknown): MessengerInbound[] {
         typeof msg.text === "string" && msg.text.length > 0 ? msg.text : null;
       const type = resolveType(text, msg.attachments?.[0]);
       if (!type) continue; // ni texto ni adjunto: no hay nada que ingerir
+      const referral = readReferral(msg.referral, m.referral);
 
       out.push({
         routeKey: pageId,
@@ -130,6 +137,7 @@ export function normalizeMetaPagePayload(payload: unknown): MessengerInbound[] {
         // Meta no manda nombre ni usuario en el webhook: se consulta aparte.
         profileName: null,
         threadRef: null,
+        ...(referral ? { referral } : {}),
       });
     }
   }
@@ -163,6 +171,7 @@ export function normalizeZernioEvent(payload: unknown): MessengerInbound[] {
   if (!type) return [];
 
   const sender = evt.message?.sender;
+  const referral = readReferral(evt.metadata?.referral, evt.metadata?.ad);
   return [
     {
       routeKey: accountRef,
@@ -177,6 +186,7 @@ export function normalizeZernioEvent(payload: unknown): MessengerInbound[] {
       // Opaco por contrato: se guarda tal cual y no se parsea. Es lo que hace
       // falta para responder por Zernio.
       threadRef: evt.message?.conversationId ?? null,
+      ...(referral ? { referral } : {}),
       ...(type === "audio" ? { media: zernioAudioMedia("messenger", accountRef, evt.message) } : {}),
     },
   ];
@@ -326,6 +336,7 @@ async function ingestAll(
         media: evt.media ?? null,
         timestamp: evt.timestamp,
         threadRef: evt.threadRef,
+        referral: evt.referral,
       });
     } catch (err) {
       console.error(

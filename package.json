@@ -57,6 +57,7 @@
     "test:e2e:correcciones": "node --env-file=.env scripts/e2e-correcciones.mjs",
     "test:e2e:expediente-balance": "node --env-file=.env scripts/e2e-expediente-balance.mjs",
     "test:e2e:hojas": "node --env-file=.env scripts/e2e-hojas.mjs",
+    "test:e2e:trazabilidad": "node scripts/e2e-trazabilidad.mjs",
     "test:e2e:captacion": "node scripts/e2e-captacion.mjs",
     "test:e2e:publicos-meta": "node scripts/e2e-publicos-meta.mjs",
     "test:e2e:google-formularios": "node scripts/e2e-google-formularios.mjs",

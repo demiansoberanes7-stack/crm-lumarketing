@@ -1,4 +1,8 @@
 import { listOrganizationsWithMetaAds, syncMetaAdsInsights } from "@/server/ads/sync";
+import { eq } from "drizzle-orm";
+import { getDb, schema } from "@/lib/db";
+import { retryConversions } from "@/server/attribution/conversions";
+import { reconcileSales } from "@/server/leads/sale";
 import { beat } from "@/server/worker-health";
 
 /**
@@ -7,6 +11,9 @@ import { beat } from "@/server/worker-health";
  * métricas de campañas en `campaign_insight`. Singleton en globalThis — una
  * instancia = un proceso. Su fallo jamás bloquea nada: cada org se intenta por
  * su cuenta y los errores van a stdout (diagnóstico best-effort).
+ *
+ * En la misma vuelta se reintentan las conversiones que Meta no recibió y se
+ * terminan las ventas que quedaron a medias.
  *
  * No necesita bandera: Meta Ads no es un módulo opcional (ADR-001); si la org
  * no tiene credenciales, simplemente no se sincroniza.
@@ -47,6 +54,8 @@ export async function runMetaAdsWorkerOnce(): Promise<void> {
         console.error("[ads] sync falló para", organizationId, err);
       }
     }
+    await retryConversions();
+    for (const { id } of await getDb().selectDistinct({ id: schema.quote.organizationId }).from(schema.quote).where(eq(schema.quote.status, "accepted"))) await reconcileSales(id);
   } catch (err) {
     // La BD puede no estar lista al arrancar.
     console.error("[ads] barrido falló:", err);
