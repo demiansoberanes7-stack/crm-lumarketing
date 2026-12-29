@@ -1,3 +1,4 @@
+import { providerFetch } from "@/server/providers/fetch";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
 import { resolve } from "node:path";
@@ -35,7 +36,7 @@ const detailSchema = z.object({
 }).loose();
 
 async function osv<T>(path: string, schema: z.ZodType<T>, body?: unknown): Promise<T> {
-  const response = await fetch(`${getEnv().OSV_BASE_URL}${path}`, {
+  const response = await providerFetch("osv", `${getEnv().OSV_BASE_URL}${path}`, {
     method: body ? "POST" : "GET",
     headers: body ? { "content-type": "application/json" } : undefined,
     body: body ? JSON.stringify(body) : undefined,

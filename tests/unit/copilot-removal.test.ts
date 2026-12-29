@@ -16,13 +16,13 @@ describe("Copiloto fusionado en Inicio", () => {
 
   it("la pantalla de chat y sus rutas existen", () => {
     expect(existsSync(path.join(RAIZ, "src", "app", "(app)", "copiloto"))).toBe(true);
-    expect(existsSync(path.join(RAIZ, "src", "components", "copilot"))).toBe(true);
+    expect(existsSync(path.join(RAIZ, "src", "components", "inicio"))).toBe(true);
     expect(existsSync(path.join(RAIZ, "src", "app", "api", "copilot", "chat"))).toBe(true);
     expect(existsSync(path.join(RAIZ, "src", "app", "api", "copilot", "conversations"))).toBe(true);
   });
 
   it("se conserva la configuración dentro de Ajustes", () => {
     expect(existsSync(path.join(RAIZ, "src", "app", "api", "copilot", "settings"))).toBe(true);
-    expect(existsSync(path.join(RAIZ, "src", "components", "settings", "copilot-client.tsx"))).toBe(true);
+    expect(existsSync(path.join(RAIZ, "src", "components", "settings", "ai-provider-card.tsx"))).toBe(true);
   });
 });

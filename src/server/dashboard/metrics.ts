@@ -13,7 +13,6 @@ export type DashboardInput = {
   expenses: (typeof schema.expense.$inferSelect)[];
   conversations: (typeof schema.conversation.$inferSelect)[];
   contacts: (typeof schema.contact.$inferSelect)[];
-  propertyOffers?: (typeof schema.propertyOffer.$inferSelect)[];
   members: { id: string; name: string }[];
   timezone?: string;
 };
@@ -183,16 +182,6 @@ export function buildDashboard(input: DashboardInput, period: string, now = new 
   ).length;
   const contactIds = new Set(contacts.map((c) => c.id));
   const activeContactIds = new Set(activeProjects.filter((p) => p.contactId && contactIds.has(p.contactId)).map((p) => p.contactId));
-  const offerRows = (input.propertyOffers ?? []).filter((offer) => offer.createdAt <= to);
-  const negotiatingOffers = offerRows.filter((offer) => offer.status === "negociacion");
-  const offers = {
-    total: offerRows.length,
-    negotiating: negotiatingOffers.length,
-    accepted: offerRows.filter((offer) => offer.status === "aceptada").length,
-    rejected: offerRows.filter((offer) => offer.status === "rechazada").length,
-    currentValue: sum(negotiatingOffers.filter((offer) => offer.currency === "MXN"), (offer) => offer.currentAmountCents),
-    excludedCurrency: negotiatingOffers.filter((offer) => offer.currency !== "MXN").length,
-  };
   return {
     period: label, range: { from: from.toISOString(), to: to.toISOString(), timezone: "UTC" }, currency: "MXN",
     projects, tasks, quotes, receivables, payments: paymentsData, expenses: expensesData, profitability,
@@ -225,7 +214,6 @@ export function buildDashboard(input: DashboardInput, period: string, now = new 
     email: { accounts: 0, unread: 0, received: 0, sent: 0 },
     intel: { activeTerms: 0 },
       contacts: { total: contacts.length, active: activeContactIds.size, newThisPeriod: contacts.filter((c) => c.customerSince && within(c.customerSince)).length, prospectsNewThisPeriod, activityRate: percent(activeContactIds.size, contacts.length), bySource: counts(contacts, (c) => c.source ?? "directo") },
-    offers,
     gantt: { projects: [] as { id: string; name: string; progress: number; startDate: string; endDate: string | null; status: string; risk: string | null }[], tasks: [] as { id: string; title: string; status: string; priority: string | null; startDate: string; endDate: string | null }[] },
     ads: {
       attributedLeads: 0, attributedConversations: 0, convertedFromAds: 0,

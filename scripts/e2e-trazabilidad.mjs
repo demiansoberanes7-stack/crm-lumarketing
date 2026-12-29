@@ -129,7 +129,8 @@ try {
   await owner.must("/api/settings/whatsapp", "PUT", { wabaId: `WABA-${run}`, phoneNumberId: PHONE_ID, token: `tok-${run}` });
   await whatsapp(`wamid.${run}.1`, `521${phone(2)}`, `Marcos ${run}`, { source_type: "ad", source_id: ads[1].id, source_url: "https://fb.me/x", headline: "Tu nuevo hogar", ctwa_clid: `clid-${run}` });
   const marcos = await until(() => contactOf(`Marcos ${run}`), Boolean);
-  const [click] = await until(() => sql`select * from attribution_event where organization_id = ${owner.org} and contact_id = ${marcos?.id ?? ""} and touch_type = 'last'`, (rows) => rows.length > 0);
+  // El toque se anota y enseguida se completa con su campaña: se espera ese segundo paso.
+  const [click] = await until(() => sql`select * from attribution_event where organization_id = ${owner.org} and contact_id = ${marcos?.id ?? ""} and touch_type = 'last'`, (rows) => Boolean(rows[0]?.campaign_external_id), 10_000);
   check("el clic a WhatsApp solo trae el anuncio y el CRM encuentra su campaña", click?.ad_external_id === ads[1].id && click.campaign_external_id === SUR.id && click.campaign_name === SUR.name, click);
 
   await whatsapp(`wamid.${run}.2`, `521${phone(1)}`, `Laura ${run}`);

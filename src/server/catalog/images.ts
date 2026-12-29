@@ -566,7 +566,7 @@ async function removeFiles(organizationId: string, storagePaths: string[]): Prom
 /** Adjunto listo para mandar por chat: bytes de la portada, tipo y nombre. */
 export type ProductPhotoFile = { data: Buffer; mimeType: string; fileName: string; publicUrl?: string };
 
-/** Galería de la propiedad leída del disco para incrustarla en un PDF de oferta. */
+/** Galería de la propiedad leída del disco para usarla en un documento o en la ficha pública. */
 export async function productImageFilesForPdf(
   organizationId: string,
   productId: string
@@ -586,7 +586,7 @@ export async function productImageFilesForPdf(
     );
   const files: ProductPhotoFile[] = [];
   for (const row of rows) {
-    // Una foto ausente no debe impedir descargar el resto del seguimiento.
+    // Una foto ausente no debe impedir entregar las demás.
     const photo = await documentPhoto(organizationId, row.storagePath, row.mimeType);
     if (photo) files.push({ data: photo.data, mimeType: photo.mimeType, fileName: photoName(row.storagePath, photo.mimeType) });
   }

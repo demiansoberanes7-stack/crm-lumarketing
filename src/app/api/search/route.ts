@@ -8,7 +8,6 @@ import { likeContains, escapeLike } from "@/lib/db/like";
 import { ensureCatalogFichaSchema } from "@/server/catalog/ficha-schema";
 import { ensureRentasSchema } from "@/server/rentas/schema";
 import { ensureExpedientesSchema } from "@/server/expedientes/schema";
-import { ensurePropertyOffersSchema } from "@/server/offers/schema";
 import { ensurePipelineSchema } from "@/server/leads/pipeline-schema";
 
 export const dynamic = "force-dynamic";
@@ -44,11 +43,10 @@ export const GET = withAuth(async (session, req: Request) => {
     ensureCatalogFichaSchema(),
     ensureRentasSchema(),
     ensureExpedientesSchema(),
-    ensurePropertyOffersSchema(),
     ensurePipelineSchema(),
   ]);
 
-  const [contacts, leads, inventory, projects, tasks, quotes, folders, suppliers, rentals, offers] = await Promise.all([
+  const [contacts, leads, inventory, projects, tasks, quotes, folders, suppliers, rentals] = await Promise.all([
     db.select({ id: schema.contact.id, name: schema.contact.name, phone: schema.contact.phone, estado: schema.contact.customerSince })
       .from(schema.contact)
       .where(scoped(schema.contact.organizationId, session.organizationId, own ? mine.contact(own) : undefined, isNull(schema.contact.archivedAt), match([schema.contact.name, schema.contact.phone, schema.contact.notes], query)))
@@ -90,12 +88,6 @@ export const GET = withAuth(async (session, req: Request) => {
       .leftJoin(schema.catalogProduct, and(eq(schema.catalogProduct.id, schema.rentalContract.inventoryId), eq(schema.catalogProduct.organizationId, session.organizationId)))
       .where(scoped(schema.rentalContract.organizationId, session.organizationId, own ? mine.rental(own) : undefined, match([schema.rentalContract.tenantName, schema.rentalContract.status, schema.catalogProduct.name], query)))
       .orderBy(desc(schema.rentalContract.createdAt)).limit(5),
-    db.select({ id: schema.propertyOffer.id, code: schema.propertyOffer.code, status: schema.propertyOffer.status, contactName: schema.contact.name, propertyName: schema.catalogProduct.name })
-      .from(schema.propertyOffer)
-      .innerJoin(schema.contact, and(eq(schema.contact.id, schema.propertyOffer.contactId), eq(schema.contact.organizationId, session.organizationId)))
-      .innerJoin(schema.catalogProduct, and(eq(schema.catalogProduct.id, schema.propertyOffer.propertyId), eq(schema.catalogProduct.organizationId, session.organizationId)))
-      .where(scoped(schema.propertyOffer.organizationId, session.organizationId, own ? mine.offer(own) : undefined, match([schema.propertyOffer.code, schema.contact.name, schema.catalogProduct.name, schema.propertyOffer.status], query)))
-      .orderBy(desc(schema.propertyOffer.updatedAt)).limit(5),
   ]);
 
   const results: SearchResult[] = [
@@ -108,7 +100,6 @@ export const GET = withAuth(async (session, req: Request) => {
     ...folders.map((row) => ({ id: row.id, kind: "Expediente", module: "Expedientes", title: row.title, detail: row.status, href: href("/expedientes", row.title) })),
     ...suppliers.map((row) => ({ id: row.id, kind: "Proveedor", module: "Proveedores", title: row.tradeName || row.name, detail: row.category ?? "Sin categoría", href: `/suppliers?q=${encodeURIComponent(row.tradeName || row.name)}` })),
     ...rentals.map((row) => ({ id: row.id, kind: "Crédito", module: "Finanzas", title: row.tenantName, detail: `${row.propertyName ?? "Sin propiedad"} · ${row.status}`, href: "/balance" })),
-    ...offers.map((row) => ({ id: row.id, kind: "Oferta", module: "Ofertas", title: `${row.code} · ${row.propertyName}`, detail: `${row.contactName} · ${row.status}`, href: `/ofertas?q=${encodeURIComponent(row.code)}` })),
   ];
   return Response.json({ results: results.slice(0, 50) });
 });

@@ -1,6 +1,6 @@
 # Bugs y estado
 
-Actualizado el 28 de diciembre de 2026 sobre la versión 1.8.0, con lo unido hasta la propuesta 166.
+Actualizado el 29 de diciembre de 2026 sobre la versión 1.8.0, con lo unido hasta la propuesta 182.
 
 «Corregido» quiere decir publicado en `main` y probado contra servicios simulados, salvo que
 se diga otra cosa. El repositorio es público: aquí no se describen fallos de seguridad
@@ -13,7 +13,6 @@ abiertos. Esos se siguen en el manual privado del proyecto.
 | Bug o límite | Qué provoca | Gravedad |
 | --- | --- | --- |
 | En producción sobran tablas y columnas de una versión anterior | Confunde y complica una mudanza | Media |
-| Aceptar una oferta no registra el cierre ni cambia la propiedad | Se puede seguir ofreciendo | Media |
 | El aviso en vivo solo existe dentro de cada proceso | Con dos procesos a la vez, un mensaje puede no aparecer en un chat abierto hasta recargar. Deducido del código; no se ha visto en pantalla | Media |
 | El seguimiento por inactividad revisa 50 contactos por vuelta | Con muchos pendientes, algunos salen tarde o no salen | Media |
 | Crear un contacto se hace en varios pasos sueltos | Si uno falla, queda incompleto | Media |
@@ -21,7 +20,6 @@ abiertos. Esos se siguen en el manual privado del proyecto.
 | Una propiedad oculta a mano vuelve a aparecer disponible si pasa de vendida a disponible | Solo ocurre por API, no desde la pantalla | Baja |
 | `e2e-selftest` marca que `/settings/ads` no existe, y `e2e-responsive-layout` que el menú móvil no abre | Dos recorridos fallan en `main` sin relación con cambios nuevos | Baja |
 | Quien abre la página de inventario desde un anuncio y solo pulsa WhatsApp llega sin campaña | Se sabe al llenar la solicitud, no con ese botón. Ver [trazabilidad](trazabilidad.md) | Baja |
-| Código sin uso: paquetes de Temporal y carpeta `postiz-audit` | Peso y mantenimiento de más | Baja |
 
 ### Esperan una cuenta o decisión del dueño
 
@@ -59,7 +57,6 @@ Funcionan con simuladores. Falta usarlos con la cuenta o el aparato de verdad.
 | El menú, la campana y el Dashboard contaban mensajes de canales ocultos en Ajustes | 172 |
 | Importar comentarios viejos retrocedía la fecha de la conversación | 172 |
 | El aviso «Correo nuevo en el buzón» nunca se disparaba | 175 |
-| El Dashboard y Reportes sumaban ofertas cuyo cliente o propiedad ya se había borrado | 166 |
 | El costo vigente de un producto tomaba uno vencido | 166 |
 | Comercial y Dashboard sumaban costos fuera de su vigencia | 166 |
 | Pagar una deuda en dólares se sumaba como pesos | 169 |

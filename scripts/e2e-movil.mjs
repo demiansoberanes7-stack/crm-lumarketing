@@ -411,7 +411,6 @@ for (const [name, path, open] of [
   ["Agregar proveedor", "/suppliers", /^Agregar proveedor/],
   ["Agregar sucursal", "/branches", /^Agregar sucursal/],
   ["Agregar proyecto", "/projects", /^Agregar proyecto/],
-  ["Agregar oferta", "/ofertas", /^Agregar oferta/],
 ]) {
   await visit(path);
   await options();
@@ -486,9 +485,9 @@ await visit("/bookings");
 await page.locator("[data-month-mini]").waitFor();
 ok("/bookings: solo el buscador, sin «Opciones»", (await page.locator("main [data-phone-toggle]").count()) === 0 && await page.getByLabel(/Buscar cita/).isVisible());
 await shot("limpio-bookings");
-const LONE = new Set(["/hojas", "/tareas", "/recordatorios", "/ofertas", "/expedientes", "/modulo-insumos", "/volantes", "/branches", "/publicaciones"]);
+const LONE = new Set(["/hojas", "/tareas", "/recordatorios", "/expedientes", "/modulo-insumos", "/volantes", "/branches", "/publicaciones"]);
 for (const [path, search] of [
-  ["/catalog", true], ["/contacts", true], ["/prospectos", true], ["/projects", true], ["/tareas", true], ["/quotes", true], ["/ofertas", true],
+  ["/catalog", true], ["/contacts", true], ["/prospectos", true], ["/projects", true], ["/tareas", true], ["/quotes", true],
   ["/suppliers", true], ["/expedientes", true], ["/pipeline", true], ["/inbox", true], ["/modulo-insumos", true],
   ["/volantes", false], ["/hojas", false], ["/recordatorios", false], ["/publicaciones", false], ["/dashboard", false], ["/balance", true], ["/branches", false], ["/broadcasts", true],
 ]) {

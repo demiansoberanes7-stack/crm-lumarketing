@@ -1,3 +1,4 @@
+import { providerFetch } from "@/server/providers/fetch";
 import { getEnv } from "@/lib/env";
 
 /**
@@ -147,7 +148,7 @@ function buildGraphRoot(): string {
 }
 
 async function graphFetch(url: URL, accessToken: string): Promise<{ ok: true; data: unknown } | { ok: false; status: number; detail: string }> {
-  const response = await fetch(url, {
+  const response = await providerFetch("meta", url, {
     cache: "no-store",
     headers: { Authorization: `Bearer ${accessToken}` },
     signal: AbortSignal.timeout(20_000),

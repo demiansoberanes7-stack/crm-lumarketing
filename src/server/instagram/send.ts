@@ -1,3 +1,4 @@
+import { providerFetch } from "@/server/providers/fetch";
 import { MetaApiError } from "@/lib/meta/client";
 import type { InstagramCredentials } from "@/server/instagram/credentials";
 import { sendZernioMessage, zernioUploadMediaDirect } from "@/server/zernio";
@@ -197,7 +198,7 @@ async function fetchJson(
 ): Promise<unknown> {
   let res: Response;
   try {
-    res = await fetch(url, { ...init, signal: init.signal ?? AbortSignal.timeout(30_000) });
+    res = await providerFetch("instagram", url, { ...init, signal: init.signal ?? AbortSignal.timeout(30_000) });
   } catch (cause) {
     throw new MetaApiError("No se pudo contactar la API de Instagram", {
       status: 0,

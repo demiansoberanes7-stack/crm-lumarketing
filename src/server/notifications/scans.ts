@@ -20,11 +20,6 @@ type Found = { id: string; anchor: string; data: Record<string, unknown> };
 type Range = { organizationId: string; from: string; to: string; timezone: string };
 const at = (value: string) => sql`${value}::timestamp`;
 
-/** Lo que se dio de alta en una tabla. */
-const created = (table: "property_offer" | "contract_document", { organizationId, from, to }: Range) => sql`
-  select c.id, c.created_at::text as anchor, '{}'::jsonb as data from ${sql.identifier(table)} c
-  where c.organization_id = ${organizationId} and c.created_at between ${at(from)} and ${at(to)} order by c.created_at limit ${LIMIT}`;
-
 /** Negocios cuyo último día pagado o de prueba termina en el rango. Es de toda la instancia. */
 const subscriptions = ({ from, to, timezone }: Range) => {
   const ends = endOfDay(sql`(case when s.status = 'prueba' then s.trial_ends_on else s.paid_until end)`, timezone);
@@ -68,8 +63,12 @@ const SCANS: Partial<Record<EventType, { subject: string; ahead?: true; fromNow?
       select i.id, i.updated_at::text as anchor, '{}'::jsonb as data from branch_inventory i join branch b on b.id = i.branch_id and b.active = true
       where i.organization_id = ${organizationId} and i.quantity <= 0 and i.updated_at > i.created_at + interval '1 second' and i.updated_at between ${at(from)} and ${at(to)} limit ${LIMIT}`,
   },
-  "offer.created": { subject: "offer", fromNow: true, query: (range) => created("property_offer", range) },
-  "contract.created": { subject: "contract", fromNow: true, query: (range) => created("contract_document", range) },
+  "contract.created": {
+    subject: "contract", fromNow: true,
+    query: ({ organizationId, from, to }) => sql`
+      select c.id, c.created_at::text as anchor, '{}'::jsonb as data from contract_document c
+      where c.organization_id = ${organizationId} and c.created_at between ${at(from)} and ${at(to)} order by c.created_at limit ${LIMIT}`,
+  },
   "review.created": {
     subject: "review", fromNow: true,
     query: ({ organizationId, from, to }) => sql`

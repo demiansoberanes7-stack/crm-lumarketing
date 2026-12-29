@@ -26,7 +26,9 @@ nunca sale del CRM.
 > [el canal de Zorro Tech](https://www.youtube.com/@KevinBelier)
 
 > 📘 **Documentación**: [manual del sistema](docs/MANUAL.md) ·
-> [referencia técnica](docs/REFERENCIA.md) · [bugs y estado](docs/BUGS.md)
+> [referencia técnica](docs/REFERENCIA.md) · [bugs y estado](docs/BUGS.md) ·
+> [integraciones](docs/integraciones.md) · [infraestructura](docs/infraestructura.md) ·
+> [reglas para agentes](AGENTS.md)
 
 ## ¿Para quién es?
 

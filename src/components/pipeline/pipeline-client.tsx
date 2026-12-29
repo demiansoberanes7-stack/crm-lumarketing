@@ -684,7 +684,7 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
               <CardContent><p className="text-xl font-bold tabular-nums">{visitas}</p><p className="text-[11px] text-muted-foreground">En etapa de visita</p></CardContent>
             </Card>
             <Card>
-              <CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Ofertas activas</CardTitle></CardHeader>
+              <CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">En negociación</CardTitle></CardHeader>
               <CardContent><p className="text-xl font-bold tabular-nums">{ofertas}</p><p className="text-[11px] text-muted-foreground">En negociación u oferta</p></CardContent>
             </Card>
             <Card>

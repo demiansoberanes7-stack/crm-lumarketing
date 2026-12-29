@@ -3,7 +3,7 @@ if (!defined('ABSPATH')) exit;
 
 final class Wppc_Shortcodes {
     /** Alta => vista donde aparece el registro nuevo. */
-    private const CREATED = ['lead' => 'prospectos', 'task' => 'tareas', 'offer' => 'comercial', 'form' => 'formularios'];
+    private const CREATED = ['lead' => 'prospectos', 'task' => 'tareas', 'form' => 'formularios'];
 
     public static function instance(): self {
         static $instance = null;
@@ -51,14 +51,13 @@ final class Wppc_Shortcodes {
         return $userId;
     }
 
-    /** Botones del panel: crea el prospecto, la tarea o la oferta en el CRM. */
+    /** Botones del panel: crea el prospecto o la tarea en el CRM. */
     public function create(): void {
         $userId = self::verify();
         $kind = sanitize_key(wp_unslash($_POST['kind'] ?? ''));
         $fields = [
             'lead' => ['name', 'phone', 'email', 'propertyId', 'assignedUserId', 'notes'],
             'task' => ['title', 'description', 'assigneeId', 'priority', 'dueDate'],
-            'offer' => ['contactId', 'propertyId', 'message'],
         ][$kind] ?? null;
         if (!$fields) wp_send_json_error(['message' => __('Acción no válida.', 'wordpress-panel-crm')]);
         $payload = ['action' => $kind];
@@ -87,7 +86,6 @@ final class Wppc_Shortcodes {
         $message = [
             'lead' => __('El prospecto quedó registrado en el CRM.', 'wordpress-panel-crm'),
             'task' => __('La tarea quedó registrada en el CRM.', 'wordpress-panel-crm'),
-            'offer' => __('La oferta quedó registrada en el CRM.', 'wordpress-panel-crm'),
             'form' => __('El formulario quedó guardado.', 'wordpress-panel-crm'),
         ][$done] ?? '';
         return $message === '' ? ['', 'inicio'] : [self::notice($message), self::CREATED[$done]];

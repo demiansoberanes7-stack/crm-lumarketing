@@ -1,3 +1,4 @@
+import { providerFetch } from "@/server/providers/fetch";
 import { getDb, schema } from "@/lib/db";
 import { decryptSecret, encryptSecret } from "@/lib/crypto";
 import { scoped } from "@/lib/db/tenant";
@@ -118,10 +119,10 @@ export async function verifyAiToken(
 ): Promise<{ ok: boolean; reason?: string }> {
   const baseUrl = getEnv().OPENROUTER_BASE_URL.replace(/\/+$/, "");
   try {
-    const res = await fetch(`${baseUrl}/v1/models`, {
+    const res = await providerFetch("ai", `${baseUrl}/v1/models`, {
       headers: { Authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(15_000),
-    });
+    }, { probe: true });
     if (res.ok) return { ok: true };
     if (res.status === 401 || res.status === 403) {
       return {

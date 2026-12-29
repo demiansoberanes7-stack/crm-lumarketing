@@ -5,12 +5,12 @@
 
 | Qué | Cuántas |
 | --- | --- |
-| Pantallas | 105 |
-| Direcciones de API | 414 |
-| Tablas declaradas en `schema.ts` | 194 |
+| Pantallas | 106 |
+| Direcciones de API | 413 |
+| Tablas declaradas en `schema.ts` | 192 |
 | Migraciones registradas | 192 (última: `0201_google_conversion`, `when` 1798700000058) |
 | Procesos de fondo | 27 |
-| Variables de entorno | 92 |
+| Variables de entorno | 93 |
 
 ## Pantallas
 
@@ -35,6 +35,7 @@
 | `/crear-negocio` | `src/app/(auth)/crear-negocio/page.tsx` |
 | `/cuenta` | `src/app/(app)/cuenta/page.tsx` |
 | `/dashboard` | `src/app/(app)/dashboard/page.tsx` |
+| `/dashboard/inmobiliario` | `src/app/(app)/dashboard/inmobiliario/page.tsx` |
 | `/dashboard/reporte` | `src/app/(app)/dashboard/reporte/page.tsx` |
 | `/dashboard/trazabilidad` | `src/app/(app)/dashboard/trazabilidad/page.tsx` |
 | `/email` | `src/app/(app)/email/page.tsx` |
@@ -60,7 +61,6 @@
 | `/login` | `src/app/(auth)/login/page.tsx` |
 | `/modulo-insumos` | `src/app/(app)/modulo-insumos/page.tsx` |
 | `/notificaciones` | `src/app/(app)/notificaciones/page.tsx` |
-| `/ofertas` | `src/app/(app)/ofertas/page.tsx` |
 | `/pipeline` | `src/app/(app)/pipeline/page.tsx` |
 | `/projects` | `src/app/(app)/projects/page.tsx` |
 | `/prospectos` | `src/app/(app)/prospectos/page.tsx` |
@@ -106,6 +106,7 @@
 | `/settings/roles` | `src/app/(app)/settings/roles/page.tsx` |
 | `/settings/saas` | `src/app/(app)/settings/saas/page.tsx` |
 | `/settings/security` | `src/app/(app)/settings/security/page.tsx` |
+| `/settings/servicios` | `src/app/(app)/settings/servicios/page.tsx` |
 | `/settings/sessions` | `src/app/(app)/settings/sessions/page.tsx` |
 | `/settings/suppliers` | `src/app/(app)/settings/suppliers/page.tsx` |
 | `/settings/team` | `src/app/(app)/settings/team/page.tsx` |
@@ -147,6 +148,7 @@
 | `/api/admin/data-leftovers` | GET, POST | Propietario |
 | `/api/admin/operations` | GET, POST | Propietario |
 | `/api/admin/performance` | GET | Propietario |
+| `/api/admin/providers` | GET | Propietario |
 | `/api/admin/security` | GET, POST | Propietario |
 | `/api/admin/storage` | GET, POST | Propietario |
 
@@ -373,6 +375,7 @@
 | `/api/dashboard/captacion` | GET | Sesión |
 | `/api/dashboard/catalogo` | GET | Sesión |
 | `/api/dashboard/errors` | GET | Administración |
+| `/api/dashboard/inmobiliario` | GET, PUT | Administración, Sesión |
 | `/api/dashboard/ops` | GET | Sesión |
 
 ### /api/debts
@@ -581,15 +584,6 @@
 | `/api/notifications/push/test` | POST | Sesión |
 | `/api/notifications/read` | POST | Sesión |
 
-### /api/ofertas
-
-| Dirección | Métodos | Acceso |
-| --- | --- | --- |
-| `/api/ofertas` | GET, POST | Sesión |
-| `/api/ofertas/[id]` | GET | Sesión; el asesor, solo lo suyo |
-| `/api/ofertas/[id]/events` | POST | Sesión; el asesor, solo lo suyo |
-| `/api/ofertas/[id]/pdf` | GET | Sesión; el asesor, solo lo suyo |
-
 ### /api/pipeline
 
 | Dirección | Métodos | Acceso |
@@ -748,6 +742,7 @@
 | `/api/settings/advisor-portals/media` | POST | `settings:access` |
 | `/api/settings/advisor-portals/web-link` | POST, DELETE | `settings:access` |
 | `/api/settings/ai` | GET, PUT, DELETE | Propietario |
+| `/api/settings/ai/backup` | GET, PUT, PATCH, DELETE | Propietario |
 | `/api/settings/ai/test` | POST | Propietario |
 | `/api/settings/ai/usage` | GET | Propietario |
 | `/api/settings/avatar` | PATCH | Sesión |
@@ -1053,8 +1048,6 @@
 | `project_task_dependency` | `projectTaskDependency` |  |
 | `project_template` | `projectTemplate` | Proceso de proyecto configurable por negocio. |
 | `project_time_entry` | `projectTimeEntry` |  |
-| `property_offer` | `propertyOffer` | Negociación de una oferta inmobiliaria vinculada a un cliente y propiedad. |
-| `property_offer_event` | `propertyOfferEvent` | Cada propuesta/contraoferta es una entrada inmutable del seguimiento. |
 | `property_submission` | `propertySubmission` | Propiedad que alguien de fuera mandó desde la landing. |
 | `prospect_dismissal` | `prospectDismissal` | Un prospecto descartado. |
 | `push_device` | `pushDevice` | Navegador donde una persona recibe avisos. |
@@ -1133,6 +1126,7 @@ La guía de cada una está en `.env.example`. Los valores reales nunca se escrib
 | Variable | Obligatoria |
 | --- | --- |
 | `AGENDA` | No |
+| `AI_BACKUP_BASE_URL` | No |
 | `ALERT_5XX_PERCENT` | No |
 | `ALERT_EVENT_LOOP_MS` | No |
 | `ALERT_HEAP_GROWTH_MB_HOUR` | No |

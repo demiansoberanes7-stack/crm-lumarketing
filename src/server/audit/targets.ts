@@ -21,7 +21,6 @@ const RECORDS: Array<[RegExp, PgTable]> = [
   [/^publicaciones\/([^/]+)(?:\/(?:cancelar|reintentar))?$/, schema.socialPost],
   [/^bookings\/([^/]+)$/, schema.booking],
   [/^catalog\/([^/]+)$/, schema.catalogProduct],
-  [/^ofertas\/([^/]+)$/, schema.propertyOffer],
   [/^cierres\/([^/]+)$/, schema.closing],
   [/^expedientes\/([^/]+)$/, schema.expediente],
   [/^contratos\/([^/]+)$/, schema.contractDocument],

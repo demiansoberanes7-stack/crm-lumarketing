@@ -1,3 +1,4 @@
+import { providerFetch } from "@/server/providers/fetch";
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -191,7 +192,7 @@ export async function downloadGraphMedia(
 
   let res: Response;
   try {
-    res = await fetch(meta.url, {
+    res = await providerFetch("meta", meta.url, {
       headers: { Authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(30_000),
     });
@@ -247,7 +248,7 @@ export async function ensureAssetAvailable(
         const [, accountId, mediaId] = asset.waMediaId!.split(":");
         const creds = await getWhatsappZernio(organizationId);
         if (!creds || creds.accountId !== accountId || !mediaId) throw new MediaFetchError("Reconecta la cuenta Zernio de este adjunto");
-        const res = await fetch(`${ZERNIO_BASE}/whatsapp/media/${encodeURIComponent(mediaId)}?accountId=${encodeURIComponent(accountId)}`, { headers: { Authorization: `Bearer ${creds.token}` }, redirect: "error", signal: AbortSignal.timeout(30000) });
+        const res = await providerFetch("zernio", `${ZERNIO_BASE}/whatsapp/media/${encodeURIComponent(mediaId)}?accountId=${encodeURIComponent(accountId)}`, { headers: { Authorization: `Bearer ${creds.token}` }, redirect: "error", signal: AbortSignal.timeout(30000) });
         if (!res.ok || !res.body) throw new MediaFetchError(`No se pudo descargar el adjunto Zernio (HTTP ${res.status})`);
         const reader = res.body.getReader();
         const chunks: Uint8Array[] = [];
@@ -322,7 +323,7 @@ export async function uploadGraphMedia(
 
   let res: Response;
   try {
-    res = await fetch(url, {
+    res = await providerFetch("meta", url, {
       method: "POST",
       signal: AbortSignal.timeout(60_000),
       headers: { Authorization: `Bearer ${credentials.token}` },

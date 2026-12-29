@@ -134,7 +134,7 @@ try {
   await page.getByRole("tab", { name: "Elaboración" }).tap();
   check("Insumos va por pestañas", (await page.getByText("Elaboración por unidad").isVisible()) && !(await page.getByText("Catálogo de insumos").isVisible()));
 
-  for (const path of ["/catalog", "/quotes", "/bookings", "/projects", "/hojas", "/balance", "/pipeline", "/suppliers", "/expedientes", "/branches", "/volantes", "/ofertas", "/contratos", "/segmentos", "/inbox", "/dashboard", "/broadcasts", "/automations", "/notificaciones"]) {
+  for (const path of ["/catalog", "/quotes", "/bookings", "/projects", "/hojas", "/balance", "/pipeline", "/suppliers", "/expedientes", "/branches", "/volantes", "/contratos", "/segmentos", "/inbox", "/dashboard", "/broadcasts", "/automations", "/notificaciones"]) {
     await page.goto(path, { waitUntil: "domcontentloaded" });
     await page.locator("main h1, main h2").first().waitFor().catch(() => null);
     await page.waitForTimeout(900);

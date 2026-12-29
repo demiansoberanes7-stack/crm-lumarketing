@@ -11,6 +11,8 @@
  * - reviews:  mybusiness v4/accounts/{a}/locations/{l}/reviews
  * - reply:    mybusiness v4/{reviewName} PATCH updateMask=reviewReply.comment
  */
+import { providerFetch } from "@/server/providers/fetch";
+
 
 const OAUTH_TOKEN_URL = "https://oauth2.googleapis.com/token";
 const ACCOUNTS_BASE = "https://mybusinessaccountmanagement.googleapis.com/v1";
@@ -41,7 +43,7 @@ async function fetchJson(
 ): Promise<{ ok: boolean; status: number; body: Record<string, unknown> | null }> {
   let res: Response;
   try {
-    res = await fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    res = await providerFetch("google_business", url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
   } catch (error) {
     const timedOut = error instanceof Error && error.name === "TimeoutError";
     return {

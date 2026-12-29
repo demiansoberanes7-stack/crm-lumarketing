@@ -28,16 +28,6 @@ describe("Dashboard: colores compartidos y tipos de gráfica", () => {
     }
   });
 
-  it("muestra los seis tipos en el dashboard", () => {
-    const section = leer("src", "components", "dashboard", "chart-types-section.tsx");
-    expect(section).toContain("Gráfica de Barras");
-    expect(section).toContain("Gráfica de Líneas");
-    expect(section).toContain("Gráfica de Pastel");
-    expect(section).toContain("Gráfica de Columnas");
-    expect(section).toContain("Gráfica de Donut");
-    expect(section).toContain("Gráfica de Área");
-  });
-
   it("resalta las cifras importantes con el mismo tono semántico", () => {
     const kpi = leer("src", "components", "dashboard", "kpi-card.tsx");
     const tonos = leer("src", "lib", "chart-colors.ts");

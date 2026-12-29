@@ -1,3 +1,4 @@
+import { providerFetch } from "@/server/providers/fetch";
 import { and, eq, notInArray, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
@@ -170,7 +171,7 @@ export async function accessToken(organizationId: string, connectionId: string, 
 }
 
 async function refreshOnce(app: { clientId: string; clientSecret: string }, refresh: string): Promise<{ token: string; expiresIn: number; refreshToken?: string } | { failure: GoogleFailure }> {
-  const response = await fetch(`${getEnv().GOOGLE_OAUTH_BASE_URL}/token`, {
+  const response = await providerFetch("google_oauth", `${getEnv().GOOGLE_OAUTH_BASE_URL}/token`, {
     method: "POST", signal: AbortSignal.timeout(TIMEOUT_MS), headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ client_id: app.clientId, client_secret: app.clientSecret, refresh_token: refresh, grant_type: "refresh_token" }).toString(),
   }).catch(() => null);
@@ -205,7 +206,7 @@ export async function disconnect(organizationId: string, service: GoogleService)
     db.select({ id: schema.googleCredentials.id }).from(schema.googleCredentials).where(eq(schema.googleCredentials.clientId, row.clientId)).limit(1),
   ]);
   if (refresh && !other && !calendar) {
-    await fetch(`${getEnv().GOOGLE_OAUTH_BASE_URL}/revoke`, { method: "POST", signal: AbortSignal.timeout(5_000), headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ token: refresh }).toString() }).catch(() => undefined);
+    await providerFetch("google_oauth", `${getEnv().GOOGLE_OAUTH_BASE_URL}/revoke`, { method: "POST", signal: AbortSignal.timeout(5_000), headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ token: refresh }).toString() }).catch(() => undefined);
   }
   return true;
 }

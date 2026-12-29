@@ -180,16 +180,16 @@ await shot("ruta");
 must("anterior", await maria.api("/api/catalog", "POST", { name: "Anterior", tipo: "inmueble", price: 1, caracteristicas: { Baños: "2", "Medios baños": "1" } }));
 check("las fichas anteriores se leen con el total", (await listed(maria, "Anterior")).caracteristicas.Baños === "2.5");
 
-// ── La ficha no enseña al cliente de una oferta ──
-const cliente = must("cliente", await owner.api("/api/contacts", "POST", { name: "Olivia Oferta", phone: "6641239999" })).contact.id;
-must("oferta", await owner.api("/api/ofertas", "POST", { contactId: cliente, propertyId: casa.id }));
+// ── La ficha no enseña al cliente que la compró ──
+const cliente = must("cliente", await owner.api("/api/contacts", "POST", { name: "Olivia Compradora", phone: "6641239999" })).contact.id;
+must("cierre", await owner.api(`/api/contacts/${cliente}/cierres`, "POST", { productId: casa.id }));
 const admin = await owner.context.newPage();
 await admin.goto(`${BASE}/catalog`, { waitUntil: "networkidle" });
 await admin.getByRole("button", { name: `Ver ficha de ${titulo}` }).click();
 const fichaAdmin = admin.getByRole("dialog", { name: "Ficha de propiedad" });
 await fichaAdmin.getByText("Propietario", { exact: true }).waitFor();
 const textoAdmin = await fichaAdmin.textContent();
-check("la ficha no trae «Contacto relacionado» y conserva «Propietario»", !/Contacto relacionado|Olivia Oferta/.test(textoAdmin), textoAdmin);
+check("la ficha no trae «Contacto relacionado» y conserva «Propietario»", !/Contacto relacionado|Olivia Compradora/.test(textoAdmin), textoAdmin);
 if (SHOTS) {
   await fichaAdmin.getByText("Propietario", { exact: true }).scrollIntoViewIfNeeded();
   await admin.screenshot({ path: `${SHOTS}/sin-contacto-relacionado.png` });

@@ -1,5 +1,5 @@
 /**
- * Avisos que salen de la revisión de cada minuto: insumos, sucursales, ofertas,
+ * Avisos que salen de la revisión de cada minuto: insumos, sucursales,
  * cobros, deudas, rentas, proyectos, cumpleaños, correo, accesos y respaldos.
  * Requiere una base de pruebas VACÍA (la primera empresa es la principal).
  */
@@ -40,7 +40,7 @@ try {
   await advisor("/api/auth/sign-in/email", "POST", { email: `asesor-${run}@e2e.test`, password: PASSWORD });
 
   const { rules } = await owner.call("/api/settings/notifications/rules");
-  const NEW = ["supply.low", "supply.out", "production.created", "branch.product_out", "offer.created", "contact.customer", "contact.birthday", "email.received", "comment.created", "review.created", "contract.created", "charge.due_soon", "debt.due_soon", "rent.ending", "task.completed", "project.due_soon", "survey.answered", "project.client_note", "team.login", "backup.failed"];
+  const NEW = ["supply.low", "supply.out", "production.created", "branch.product_out", "contact.customer", "contact.birthday", "email.received", "comment.created", "review.created", "contract.created", "charge.due_soon", "debt.due_soon", "rent.ending", "task.completed", "project.due_soon", "survey.answered", "project.client_note", "team.login", "backup.failed"];
   check("cada aviso nuevo trae su regla", NEW.every((type) => rules.some((rule) => rule.eventType === type)), NEW.filter((type) => !rules.some((rule) => rule.eventType === type)));
   for (const rule of rules.filter((item) => !item.active)) await owner.call(`/api/settings/notifications/rules/${rule.id}`, "PATCH", { active: true });
   // Las reglas no avisan de lo anterior a ellas: se fechan antes para no esperar.
@@ -67,7 +67,6 @@ try {
   const { instructivo } = await owner.call("/api/modulo-insumos/instructivos", "POST", { productId: product.id });
   const [version] = await db`select id from modulo_insumos_instruction_version where instruction_id = ${instructivo.id} limit 1`;
   await db`insert into modulo_insumos_production (id, organization_id, instruction_id, instruction_version_id, pieces, cost_cents, waste_cost_cents, idempotency_key, created_at) values (${`mp_${run}`}, ${org}, ${instructivo.id}, ${version.id}, 12, 0, 0, ${run}, ${ago})`;
-  await db`insert into property_offer (id, organization_id, code, contact_id, property_id, status, asking_price_cents, current_amount_cents, created_at) values (${`of_${run}`}, ${org}, 'OF-1', ${ana.id}, ${product.id}, 'enviada', 100, 100, ${ago})`;
   await db`update contact set customer_since = ${ago}, birth_date = to_char((now() at time zone 'America/Tijuana')::date + 1, '"1990"-MM-DD') where id = ${ana.id}`;
   await db`insert into email_account (id, organization_id, label, email_address, enabled, smtp_host, smtp_user, smtp_pass_cipher, smtp_pass_iv, smtp_pass_tag, imap_host, imap_user, imap_pass_cipher, imap_pass_iv, imap_pass_tag) values (${`ea_${run}`}, ${org}, 'Ventas', 'ventas@ejemplo.test', false, 'x', 'x', 'x', 'x', 'x', 'x', 'x', 'x', 'x', 'x')`;
   await db`insert into email_message (id, organization_id, account_id, message_id, from_email, "to", subject, direction, seen, created_at) values (${`em_${run}`}, ${org}, ${`ea_${run}`}, ${run}, 'cliente@ejemplo.test', '[]'::jsonb, 'ASUNTO SECRETO', 'inbound', false, ${ago})`;
@@ -90,7 +89,7 @@ try {
 
   const EXPECTED = {
     "supply.low": "Se está terminando: Cera", "supply.out": "Se terminó: Aroma", "production.created": "Elaboración registrada: 12 de Vela", "branch.product_out": "Agotado en sucursal: Vela",
-    "offer.created": "Oferta nueva: Vela", "contact.customer": "Cliente nuevo: Ana Prueba", "contact.birthday": "Cumpleaños de: Ana Prueba", "email.received": "Correo nuevo: Ventas",
+    "contact.customer": "Cliente nuevo: Ana Prueba", "contact.birthday": "Cumpleaños de: Ana Prueba", "email.received": "Correo nuevo: Ventas",
     "comment.created": "Comentario nuevo: Instagram", "review.created": "Reseña nueva: 2 de 5 estrellas", "contract.created": "Contrato guardado: Contrato de Ana", "charge.due_soon": "Cobro por vencer: Ana Prueba",
     "debt.due_soon": "Pago próximo: Camioneta", "rent.ending": "Renta por terminar: Ana Prueba", "task.completed": "Tarea terminada: Pintar", "project.due_soon": "Entrega próxima: Remodelación",
     "survey.answered": "Encuesta contestada: Remodelación", "project.client_note": "Nota del cliente: Remodelación", "team.login": "Entró al CRM: Asesor", "backup.failed": "Falló un respaldo",

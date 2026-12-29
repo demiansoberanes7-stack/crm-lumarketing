@@ -330,7 +330,6 @@ export function navItemForPath(pathname: string): NavItem | null {
 const PAGES_OUTSIDE_NAV: Record<string, string> = {
   "/cuenta": "Mi cuenta",
   "/commercial": "Registros comerciales",
-  "/ofertas": "Ofertas",
 };
 
 /** Nombre visible de cada pantalla de Ajustes: el mismo que usa su menú. */
@@ -367,6 +366,7 @@ export const SETTINGS_LABELS: Record<string, string> = {
   portales: "Vinculación de Web",
   reparto: "Reparto de prospectos",
   roles: "Roles y Permisos",
+  servicios: "Servicios externos",
   tiktok: "TikTok",
   waha: "WAHA",
   webchat: "Chat del sitio",

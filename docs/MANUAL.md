@@ -45,7 +45,7 @@ o renombrar módulos en Ajustes.
 | --- | --- | --- |
 | Inicio | `/inicio` | Pendientes del día y asistente que entiende frases como «agrega nota a Juan: pidió informes». Si el nombre no existe o está repetido, pregunta antes de cambiar algo. Con «Conocimiento», administración carga hasta 10 archivos .md que la IA de consultas usa para contestar a todo el equipo |
 | Notificaciones | `/notificaciones` | Avisos del CRM con sus preferencias por persona. Se abre desde la campana. Un asesor solo recibe lo de sus clientes. Guía: [notificaciones.md](notificaciones.md) |
-| Dashboard | `/dashboard` | Cifras del negocio con filtro por asesor y gráfica de evolución. «Captación de prospectos» dice por canal, campaña y asesor cuántos entraron, con seguimiento, calificados, con cita y cerrados, y filtra por inmueble y segmento. El asesor ve solo lo suyo. Con `reportes`, administración tiene «Reporte»: comparación con el periodo anterior, costo y ganancia por campaña, descarga para Excel y envío por correo diario, semanal o mensual. «Del anuncio a la venta» sigue cada campaña hasta el cobro, con embudo, vendedores, rentabilidad de proyectos y calidad de datos; cada número abre sus registros. Reglas en [trazabilidad.md](trazabilidad.md) |
+| Dashboard | `/dashboard` | Cifras del negocio con filtro por asesor y gráfica de evolución. «Captación de prospectos» dice por canal, campaña y asesor cuántos entraron, con seguimiento, calificados, con cita y cerrados, y filtra por inmueble y segmento. El asesor ve solo lo suyo. Con `reportes`, administración tiene «Reporte»: comparación con el periodo anterior, costo y ganancia por campaña, descarga para Excel y envío por correo diario, semanal o mensual. «Del anuncio a la venta» sigue cada campaña hasta el cobro, con embudo, vendedores, rentabilidad de proyectos y calidad de datos; cada número abre sus registros. Reglas en [trazabilidad.md](trazabilidad.md). «Inmobiliario» reúne cierres, precio de lista contra cierre, precio por m², propiedades sin movimiento, rentas por vencer, metas del mes y opciones para prospectos. Reglas en [inmobiliario.md](inmobiliario.md) |
 
 ### Operación
 
@@ -57,7 +57,7 @@ o renombrar módulos en Ajustes.
 | Pipeline | `/pipeline` | Embudo en tablero. Cada tipo de contacto (Exclusiva, Venta, Renta) tiene el suyo |
 | Agente IA | `/agent` | Personalidad, conocimientos y límites del agente. En «Capacidades» se enciende o apaga la IA por canal. Solo el propietario |
 | Prospectos | `/prospectos` | Personas que todavía no compran. Pasan a Clientes con «Convertir a cliente» y pueden regresar |
-| Clientes | `/contacts` | Cartera, ficha, notas, consentimientos y datos para contratos. Con `salud`, «Salud de clientes» ordena por quién necesita atención, de 0 a 100 y con su porqué: tiempo de respuesta, actividad, constancia, seguimientos cumplidos e interés, todo con lo que el CRM ya registra. En cada ficha, «Registrar cierre» guarda cada operación con su propiedad, monto, asesor, fecha y lo que se va a cobrar; un cliente puede tener varias. Una oferta o cotización aceptada ofrece el mismo botón con sus datos puestos. Es lo que cuentan el Dashboard, el reparto y los reportes |
+| Clientes | `/contacts` | Cartera, ficha, notas, consentimientos y datos para contratos. Con `salud`, «Salud de clientes» ordena por quién necesita atención, de 0 a 100 y con su porqué: tiempo de respuesta, actividad, constancia, seguimientos cumplidos e interés, todo con lo que el CRM ya registra. En cada ficha, «Registrar cierre» guarda cada operación con su propiedad, monto, asesor, fecha y lo que se va a cobrar; un cliente puede tener varias. Una cotización aceptada ofrece el mismo botón con sus datos puestos. Es lo que cuentan el Dashboard, el reparto y los reportes |
 | Calendario | `/bookings` | Citas. Al tocar un día se ven todas y se pueden borrar. Desde una cita se abre el WhatsApp del cliente. En el celular es una lista de citas por día, sin «Opciones» ni filtros. Al agendar, cada respuesta sube la pregunta que sigue; el ✓ del teclado no se salta día, hora ni duración |
 
 Exclusiva, Venta y Renta son etiquetas con nombre editable. No deciden si alguien es
@@ -161,7 +161,7 @@ es `src/lib/auth/permissions.ts`.
 | --- | --- |
 | Propietario (`owner`) | Todo, incluidas credenciales, IA, webhooks y diagnóstico |
 | Administrador (`admin`) | Todo el trabajo del negocio, equipo y marca. No ve credenciales ni diagnóstico |
-| Asesor (`member`) | Solo sus clientes, chats, citas, ofertas, tareas y los contratos de sus clientes. No ve finanzas |
+| Asesor (`member`) | Solo sus clientes, chats, citas, tareas y los contratos de sus clientes. No ve finanzas |
 
 El dueño del negocio más antiguo **opera la instancia**: puede entrar a los demás negocios desde
 Ajustes → Roles y Permisos, corregir sus datos y volver con un toque. Cada entrada queda
@@ -348,6 +348,8 @@ paso, cómo comprobarlo y cómo regresar están en
 [publicar-y-regresar.md](publicar-y-regresar.md).
 
 - **Salud:** `/api/health` dice si la base responde y si alguna tarea interna se detuvo.
+- **Servicios externos:** Ajustes → Servicios externos enseña cada proveedor, las filas de trabajo y
+  los incidentes. Solo para quien opera la instancia. Guía: [infraestructura.md](infraestructura.md).
 - **Vigilante:** revisa el CRM cada 30 minutos desde GitHub. Se enciende con la variable
   `HEALTH_URL` de Actions.
 - **Respaldos:** copia diaria y cifrada en Google Drive. Se conecta en Ajustes → Rendimiento →
@@ -431,6 +433,8 @@ revisiones y únela. Si traía una migración, lee antes
 | --- | --- | --- |
 | El sitio no abre después de publicar | Una migración o variable falló | Revisar el registro y regresar a la versión anterior |
 | La primera visita tarda | El hosting durmió la app | `KEEP_AWAKE=on`, si el plan lo permite |
+| Un servicio externo aparece desconectado | Falló cinco veces seguidas | Ajustes → Servicios externos dice qué afecta y qué hacer. Se corrige solo al volver |
+| La IA deja de contestar por límite o saldo | El proveedor de IA | Configurar la IA de respaldo en Ajustes → Agente IA |
 | No entran mensajes | El permiso del canal venció o cambió la dirección del aviso | Reconectar el canal en Ajustes |
 | Entran, pero el agente no contesta | Agente apagado, chat tomado por una persona o clave de IA inválida | Revisar en ese orden |
 | No se puede enviar: error 131047 | Pasaron 24 horas desde el último mensaje del cliente | Esperar a que escriba o usar una plantilla |
@@ -447,7 +451,10 @@ revisiones y únela. Si traía una migración, lee antes
 | Documento | Para qué | Estado |
 | --- | --- | --- |
 | [MANUAL](MANUAL.md), [REFERENCIA](REFERENCIA.md), [BUGS](BUGS.md) | Sistema completo | Vigentes |
-| [CLAUDE.md](../CLAUDE.md) | Reglas para modificar el código | Vigente |
+| [AGENTS.md](../AGENTS.md) | Reglas oficiales para agentes y personas que modifican el código | Vigente |
+| [CLAUDE.md](../CLAUDE.md) | Mapa detallado del código | Vigente |
+| [integraciones](integraciones.md) | Cada proveedor externo, sus contratos y cómo sustituirlo | Vigente |
+| [infraestructura](infraestructura.md) | Tareas de fondo, flujos, vigilancia y recuperación | Vigente |
 | [permisos](permisos.md) | Roles | Vigente |
 | [publicar-y-regresar](publicar-y-regresar.md) | Publicar y volver atrás | Vigente |
 | [respaldos](respaldos.md) | Copias y recuperación | Vigente |
@@ -463,6 +470,8 @@ revisiones y únela. Si traía una migración, lee antes
 | [agenda-conectores](agenda-conectores.md), [atribucion-capi](atribucion-capi.md), [mercado-libre](mercado-libre.md), [copiloto-agente](copiloto-agente.md) | Módulos opcionales | Guías por módulo |
 | [ADR 001](adr-001-canales-opcionales.md), [002](adr-002-conectores-de-agenda.md), [003](adr-003-canal-web-multi-instancia.md) | Decisiones de arquitectura | Vigentes |
 | [capacitacion-arveo-crm](capacitacion-arveo-crm/README.md) | Curso y manual de usuario con capturas | Vigente |
+| [GUIA-VINCULACION](GUIA-VINCULACION-WEB-PORTAFOLIO-PROPIEDADES.md) | Publicar el catálogo de un asesor: link, página e iframe | Vigente |
+| [optimizacion](optimizacion/) | Archivos, memoria y latencia: qué se midió y cómo se opera | Vigente |
 | [deuda-tecnica](deuda-tecnica.md) | Historial de auditorías hasta diciembre | Histórico; mezcla resueltos y abiertos |
 | [modelo-datos](modelo-datos.md) | Cómo se conectan las tablas del ciclo comercial y sus límites | Vigente |
 | [DOCUMENTACION-COMPLETA-SISTEMA](DOCUMENTACION-COMPLETA-SISTEMA.md), [SISTEMA-COMPLETO](SISTEMA-COMPLETO.md) | Descripciones de octubre | Históricos |

@@ -20,7 +20,7 @@ describe("teclado de los campos numéricos", () => {
 
 describe("ventanas con formulario", () => {
   it.each([
-    "ui/step-dialog", "ui/register-options", "tasks/new-task-dialog", "offers/offers-client",
+    "ui/step-dialog", "ui/register-options", "tasks/new-task-dialog",
     "pipeline/new-lead-dialog", "pipeline/amount-dialog", "pipeline/loss-reason-dialog", "pipeline/new-pipeline-dialog",
     "contacts/schedule-message-dialog", "contacts/import-contacts-dialog", "email/new-account-dialog", "settings/webhooks-client",
   ])("%s deja fijos el título y los botones en teléfono", (name) => {

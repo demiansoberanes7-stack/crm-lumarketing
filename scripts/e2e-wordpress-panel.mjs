@@ -72,11 +72,10 @@ async function seed() {
   };
   const anais = await contact("Anaís Castellón", "526641230001", team.maria);
   const angie = await contact("Angie Betancourt", "526641230002", team.efrain);
+  await owner(`/api/contacts/${anais}`, "PATCH", { ficha: { propiedad_interes: "Casa en Valle de Guadalupe" } });
   for (let i = 10; i < 40; i++) await contact(`Prospecto de prueba ${i}`, `5266412300${i}`, team.efrain);
   await contact("=1+1", "526641230099", null);
 
-  await owner("/api/ofertas", "POST", { contactId: anais, propertyId: house, advisorUserId: team.maria });
-  await owner("/api/ofertas", "POST", { contactId: angie, propertyId: flat, advisorUserId: team.efrain });
   const day = (offset) => new Date(Date.now() + offset * DAY).toISOString();
   await owner("/api/tareas", "POST", { title: "Confirmar visita de María", assigneeId: team.maria, dueDate: day(3), prioridad: "alta" });
   await owner("/api/tareas", "POST", { title: "Tarea vencida de Efraín", assigneeId: team.efrain, dueDate: day(-4) });
@@ -133,8 +132,7 @@ async function writes({ ownerKey, advisorKey, owner, allowWrites, ids }) {
   check("la asesora crea una tarea para sí misma", task.status === 201 && savedTask?.assigneeId === ids.maria && String(savedTask.dueDate).startsWith(day), savedTask);
   check("la administradora asigna una tarea a su equipo", (await create(ownerKey, { action: "task", title: "Asignada a Efraín", priority: "media", dueDate: "", assigneeId: ids.efrain })).status === 201);
   check("no asigna a alguien de fuera", (await create(ownerKey, { action: "task", title: "Asignada a nadie", priority: "media", assigneeId: "usr_ajeno" })).status === 422);
-  check("la asesora oferta con lo suyo", (await create(advisorKey, { action: "offer", contactId: ids.anais, propertyId: ids.house, message: "Oferta E2E" })).status === 201);
-  check("la asesora no oferta con un cliente ajeno", (await create(advisorKey, { action: "offer", contactId: ids.angie, propertyId: ids.house })).status === 422);
+  check("ya no se registran ofertas", (await create(advisorKey, { action: "offer", contactId: ids.anais, propertyId: ids.house })).status === 422);
   check("una acción desconocida se rechaza", (await create(ownerKey, { action: "delete" })).status === 422);
 
   console.log("Formulario público");
@@ -162,8 +160,8 @@ async function api({ ownerKey, advisorKey }) {
   const all = admin.json.panel;
   check("la clave del propietario responde", admin.status === 200, admin);
   check("ve todos los prospectos", all.leads.total === 33, all.leads.total);
-  check("el interés sale de la oferta", all.leads.items.find((row) => row.name === "Anaís Castellón").interest === "Casa en Valle de Guadalupe");
-  check("ve las dos citas, ofertas y tareas", all.dashboard.appointments.length === 2 && all.commercial.offers.length === 2 && all.work.openTasks === 2, all.work);
+  check("el interés sale de lo que pidió", all.leads.items.find((row) => row.name === "Anaís Castellón").interest === "Casa en Valle de Guadalupe");
+  check("ve las dos citas y tareas", all.dashboard.appointments.length === 2 && all.work.openTasks === 2, all.work);
   check("cuenta la tarea vencida", all.work.overdue === 1, all.work);
   check("ve finanzas en centavos", all.finance.collectedCents === 100_000 && all.finance.expenseCents === 90_000, all.finance);
   check("no filtra características privadas", !JSON.stringify(admin.json).includes("PRIVADO-E2E"));
@@ -208,7 +206,7 @@ async function wordpress({ ownerKey, advisorKey, owner, allowWrites }) {
   check("Panel CRM abre con el nombre del usuario", /Buen(os días|as tardes|as noches), Axel Soberanes/.test(await app.innerText()));
   check("el texto del CRM se escapa", (await app.innerText()).includes("Cita de María <b>x</b>"));
   await shot(page, "resumen");
-  for (const [view, text] of [["prospectos", "Casa en Valle de Guadalupe"], ["inventario", "Casa en Valle de Guadalupe"], ["tareas", "Tarea vencida de Efraín"], ["comercial", "En negociación"], ["formularios", "Vista previa"], ["finanzas", "$1,000.00"], ["conexiones", "Tu clave vence"]]) {
+  for (const [view, text] of [["prospectos", "Casa en Valle de Guadalupe"], ["inventario", "Casa en Valle de Guadalupe"], ["tareas", "Tarea vencida de Efraín"], ["comercial", "Rentas vigentes"], ["formularios", "Vista previa"], ["finanzas", "$1,000.00"], ["conexiones", "Tu clave vence"]]) {
     await page.locator(`[data-wppc-view="${view}"]`).click();
     if (view === "prospectos") {
       const rows = app.locator("tr[data-wppc-item]:visible");
@@ -273,15 +271,6 @@ async function wordpress({ ownerKey, advisorKey, owner, allowWrites }) {
   await dialog("task").getByRole("button", { name: "Crear tarea" }).click();
   await notice("La tarea quedó registrada");
   check("crea la tarea y la muestra", (await page.locator('[data-wppc-section="tareas"]').innerText()).includes("Tarea por botón"));
-
-  await page.locator('[data-wppc-view="comercial"]').click();
-  await page.locator('[data-wppc-section="comercial"] [data-wppc-open="offer"]').click();
-  await dialog("offer").locator('[name="contactId"]').selectOption({ label: "Prospecto por botón · 526641239200" });
-  await dialog("offer").locator('[name="propertyId"]').selectOption({ index: 1 });
-  await shot(page, "alta-oferta", dialog("offer"));
-  await dialog("offer").getByRole("button", { name: "Crear oferta" }).click();
-  await notice("La oferta quedó registrada");
-  check("crea la oferta y la muestra", (await page.locator('[data-wppc-section="comercial"]').innerText()).includes("Prospecto por botón"));
 
   await page.locator('[data-wppc-view="conexiones"]').click();
   await page.getByRole("button", { name: "Sincronizar ahora" }).click();

@@ -90,7 +90,6 @@ const ROWS: Record<LeftoverRowCategory, RowCategory> = {
       { label: "contratos de renta", table: s.rentalContract, column: s.rentalContract.contactId, org: s.rentalContract.organizationId },
       { label: "contratos", table: s.contractDocument, column: s.contractDocument.contactId, org: s.contractDocument.organizationId },
       { label: "cierres", table: s.closing, column: s.closing.contactId, org: s.closing.organizationId },
-      { label: "ofertas de propiedad", table: s.propertyOffer, column: s.propertyOffer.contactId, org: s.propertyOffer.organizationId },
       { label: "órdenes de servicio", table: s.serviceOrder, column: s.serviceOrder.contactId, org: s.serviceOrder.organizationId },
       { label: "ventas de marketplace", table: s.marketplaceOrder, column: s.marketplaceOrder.contactId, org: s.marketplaceOrder.organizationId },
       {
@@ -126,7 +125,6 @@ const ROWS: Record<LeftoverRowCategory, RowCategory> = {
     item: (row) => ({ name: String(row.name), detail: row.tipo === "inmueble" ? "Inmueble" : "Producto" }),
     blockers: [
       { label: "cierres", table: s.closing, column: s.closing.productId, org: s.closing.organizationId },
-      { label: "ofertas de propiedad", table: s.propertyOffer, column: s.propertyOffer.propertyId, org: s.propertyOffer.organizationId },
       { label: "contratos de renta", table: s.rentalContract, column: s.rentalContract.inventoryId, org: s.rentalContract.organizationId },
     ],
   },

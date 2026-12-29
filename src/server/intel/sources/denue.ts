@@ -1,3 +1,4 @@
+import { providerFetch } from "@/server/providers/fetch";
 import { normalizeText } from "@/server/intel/stats";
 
 /**
@@ -71,7 +72,7 @@ export async function queryEstablishments(
   const url = `${DENUE_BASE}/BuscarEntidad/${encodeURIComponent(condicion)}/${entidad}/1/10/${encodeURIComponent(token)}`;
   let response: Response;
   try {
-    response = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+    response = await providerFetch("denue", url, { signal: AbortSignal.timeout(15_000) });
   } catch {
     return denueFailure(0, "", true);
   }

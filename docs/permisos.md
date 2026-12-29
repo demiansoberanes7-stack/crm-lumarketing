@@ -16,7 +16,7 @@ consulta: un permiso nunca permite cruzar tenants.
 | Balance y utilidad de cada expediente | leer y escribir | leer y escribir | sin acceso, tampoco en los expedientes propios |
 | Settings: equipo, empresa, marca | leer y escribir | leer y escribir | sin acceso |
 | Settings: credenciales, IA, webhooks, diagnóstico, módulos, tipo de inventario | leer y escribir | sin acceso | sin acceso |
-| Ofertas, créditos, citas, tareas | leer y escribir | leer y escribir | solo registros propios o de sus clientes |
+| Créditos, citas, tareas | leer y escribir | leer y escribir | solo registros propios o de sus clientes |
 | Automatizaciones, Laboratorio, campañas de correo, cifras comerciales | leer y escribir | leer y escribir | sin acceso, tampoco a la pantalla |
 | Buzón de correo del negocio | leer y escribir | leer y escribir | solo si el propietario habilita «Correo» para asesores |
 | Deudas del negocio (también en el calendario) | leer y escribir | leer y escribir | sin acceso |

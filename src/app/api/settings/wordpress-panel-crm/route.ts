@@ -15,7 +15,7 @@ import { getEnv } from "@/lib/env";
 export const dynamic = "force-dynamic";
 
 const NO_STORE = { "Cache-Control": "no-store" };
-const PLUGIN_VERSION = "3.3.0";
+const PLUGIN_VERSION = "3.4.0";
 
 async function sessionOrResponse(): Promise<
   | { userId: string; organizationId: string; role: string }

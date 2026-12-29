@@ -6,7 +6,7 @@ import { scoped } from "@/lib/db/tenant";
 import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
 import { findAutomationRule, type AutomationTrigger } from "@/server/automation-rules";
 import { getIntegration } from "@/server/integrations";
-import { DEFAULT_FOLLOW_UP_RULE, triggerAiFollowUp } from "@/server/temporal/activities/follow-up";
+import { DEFAULT_FOLLOW_UP_RULE, triggerAiFollowUp } from "@/server/automation-follow-up";
 import { SendError } from "@/server/inbox/send";
 import { isAssistantFollowUp, sendFollowUp } from "@/server/ai/follow-ups";
 import { isSuspended } from "@/server/saas/access";

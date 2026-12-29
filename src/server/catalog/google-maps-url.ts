@@ -1,3 +1,4 @@
+import { providerFetch } from "@/server/providers/fetch";
 import { isGoogleMapsUrl, parseGoogleMapsLocationUrl, type GoogleMapsLocationInput } from "@/lib/google-maps-location";
 
 const GOOGLE_MAP_HOSTS = new Set(["maps.app.goo.gl", "goo.gl", "google.com", "www.google.com", "maps.google.com"]);
@@ -20,7 +21,7 @@ export async function resolveGoogleMapsLocationUrl(raw: string): Promise<GoogleM
   if (!short) return parseGoogleMapsLocationUrl(current.toString());
 
   for (let hop = 0; hop < 6; hop += 1) {
-    const response = await fetch(current, {
+    const response = await providerFetch("google_maps", current, {
       method: "GET",
       redirect: "manual",
       headers: { accept: "text/html,application/xhtml+xml" },

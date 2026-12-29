@@ -1,3 +1,4 @@
+import { providerFetch } from "@/server/providers/fetch";
 import { decryptSecret } from "@/lib/crypto";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
@@ -198,7 +199,7 @@ async function serpFetch(params: Record<string, string>): Promise<Rec | null> {
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
   let res: Response;
   try {
-    res = await fetch(url.toString(), { signal: AbortSignal.timeout(TIMEOUT_MS) });
+    res = await providerFetch("serpapi", url.toString(), { signal: AbortSignal.timeout(TIMEOUT_MS) });
   } catch {
     return null;
   }

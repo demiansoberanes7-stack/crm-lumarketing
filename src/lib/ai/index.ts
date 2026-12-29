@@ -2,6 +2,9 @@ import type { z } from "zod";
 import { getEnv, isAiConfigured, resolveAiToken } from "@/lib/env";
 import { recordAiUsage, type AiSource } from "@/server/ai/usage";
 import { getAiDbToken } from "@/server/ai/credentials";
+import { activeBackup, type AiTarget } from "@/server/ai/backup";
+import { providerFetch } from "@/server/providers/fetch";
+import { amendOutcome, isDown } from "@/server/providers/health";
 
 /**
  * Adaptador LLM OpenRouter-compatible — ÚNICA frontera con el proveedor de IA
@@ -139,6 +142,25 @@ export async function chatJson<T>(
     };
   }
 
+  // Con clave, dirección o modelo explícitos (pruebas, juez del Laboratorio) se
+  // pidió ESE proveedor. Repetir aquí es seguro: una respuesta de IA no escribe nada.
+  const backup = opts?.apiKey || opts?.baseUrl || opts?.model || opts?.judge || opts?.quick
+    ? null
+    : await activeBackup(opts?.organizationId);
+  const tryBackup = async (attempts: number): Promise<ChatJsonResult<T> | null> => {
+    for (let tries = 0; backup && tries < attempts; tries++) {
+      const raw = await callProvider(backup.model, messages, opts?.timeoutMs, undefined, undefined, opts, backup).catch(() => null);
+      const parsed = raw === null ? null : schema.safeParse(extractJson(raw));
+      if (raw !== null && parsed?.success) return { ok: true, data: parsed.data, raw };
+    }
+    return null;
+  };
+  const backupFirst = Boolean(backup && (backup.primary || isDown("ai")));
+  if (backupFirst) {
+    const answer = await tryBackup(2);
+    if (answer) return answer;
+  }
+
   let lastDetail = "";
   let rateLimited = false;
   let attempt = 1;
@@ -177,11 +199,18 @@ export async function chatJson<T>(
       lastDetail = err instanceof Error ? err.message : String(err);
       rateLimited = isRateLimit(err);
       const failures = attempt - 1;
+      // Con respaldo no tiene caso esperar la ventana del límite ni repetir una clave rechazada.
+      if (backup && !backupFirst && err instanceof ProviderHttpError && [401, 402, 403, 429].includes(err.status)) break;
       const nextLimit = opts?.quick ? 1 : rateLimited ? MAX_RATE_LIMIT_ATTEMPTS : MAX_ATTEMPTS;
       if (failures < nextLimit) {
         await sleep(retryDelayMs(failures, err, rateLimited));
       }
     }
+  }
+
+  if (!backupFirst) {
+    const answer = await tryBackup(2);
+    if (answer) return answer;
   }
 
   const fallback = env.OPENROUTER_FALLBACK_MODEL?.trim();
@@ -228,27 +257,37 @@ export async function chatTextStream(
   const model = opts?.model ?? env.OPENROUTER_MODEL;
   if (!model?.trim()) throw new Error("Sin OPENROUTER_MODEL configurado");
 
+  // Solo se cambia de proveedor antes de la primera letra: después duplicaría texto.
+  const backup = opts?.model ? null : await activeBackup(opts?.organizationId);
+  const main = { id: "ai" as const, baseUrl: env.OPENROUTER_BASE_URL.replace(/\/+$/, ""), token: dbToken, model };
+  const spare = backup ? [{ ...backup, id: "ai_backup" as const }] : [];
+  const targets = backup && (backup.primary || isDown("ai")) ? [...spare, main] : [main, ...spare];
+
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), opts?.timeoutMs ?? 60_000);
-  let res: Response;
-  try {
-    res = await fetch(`${env.OPENROUTER_BASE_URL.replace(/\/+$/, "")}/v1/chat/completions`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${dbToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ model, messages, stream: true }),
-      signal: controller.signal,
-    });
-  } catch (error) {
-    clearTimeout(timeout);
-    throw error;
+  let opened: Response | null = null;
+  let failure: unknown;
+  for (const target of targets) {
+    try {
+      const res = await providerFetch(target.id, `${target.baseUrl}/v1/chat/completions`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${target.token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ model: target.model, messages, stream: true }),
+        signal: controller.signal,
+      });
+      if (res.ok && res.body) {
+        opened = res;
+        break;
+      }
+      const detail = (await res.text().catch(() => "")).slice(0, 500);
+      failure = new ProviderHttpError(res.status, detail || res.statusText);
+    } catch (error) {
+      failure = error;
+    }
   }
-  if (!res.ok || !res.body) {
+  if (!opened?.body) {
     clearTimeout(timeout);
-    const detail = (await res.text().catch(() => "")).slice(0, 500);
-    throw new ProviderHttpError(res.status, detail || res.statusText);
+    throw failure;
   }
 
   let resolveFinished: (text: string) => void;
@@ -257,7 +296,7 @@ export async function chatTextStream(
     resolveFinished = resolve;
     rejectFinished = reject;
   });
-  const reader = res.body.getReader();
+  const reader = opened.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
   let full = "";
@@ -308,19 +347,21 @@ async function callProvider(
   timeoutMs = 60_000,
   explicitToken?: string,
   customBaseUrl?: string,
-  usage?: { organizationId?: string; source?: AiSource }
+  usage?: { organizationId?: string; source?: AiSource },
+  backup?: AiTarget
 ): Promise<string> {
   const startedAt = Date.now();
   let tokens: { prompt_tokens?: number; completion_tokens?: number } | undefined;
   let ok = false;
   const env = getEnv();
   // Explicit per-call token takes priority; env var is fallback only
-  const token = explicitToken?.trim() || resolveAiToken();
-  const baseUrl = customBaseUrl?.replace(/\/+$/, "") || env.OPENROUTER_BASE_URL;
+  const token = backup?.token ?? (explicitToken?.trim() || resolveAiToken());
+  const baseUrl = backup?.baseUrl ?? (customBaseUrl?.replace(/\/+$/, "") || env.OPENROUTER_BASE_URL);
+  const provider = backup ? "ai_backup" as const : "ai" as const;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(`${baseUrl}/v1/chat/completions`, {
+    const res = await providerFetch(provider, `${baseUrl}/v1/chat/completions`, {
       method: "POST",
       headers: {
         // El token jamás se loguea; solo viaja en este header.
@@ -347,6 +388,7 @@ async function callProvider(
     tokens = json.usage;
     const content = json.choices?.[0]?.message?.content;
     if (typeof content !== "string" || content.length === 0) {
+      amendOutcome(provider, "incompatible");
       throw new Error("respuesta del proveedor sin contenido");
     }
     ok = true;

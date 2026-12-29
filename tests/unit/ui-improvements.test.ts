@@ -18,11 +18,10 @@ describe("Mejoras de UI y auditoría", () => {
     expect(client).toContain("se desactivó en lugar de borrarse");
   });
 
-  it("muestra última actualización en insumos, instructivos, tareas y ofertas", () => {
+  it("muestra última actualización en insumos, instructivos y tareas", () => {
     const service = read("src", "server", "modulo-insumos", "service.ts");
     const client = read("src", "components", "modulo-insumos", "modulo-insumos-client.tsx");
     const taskPanel = read("src", "components", "tasks", "task-panel.tsx");
-    const offers = read("src", "components", "offers", "offers-client.tsx");
     expect(service).toContain("updatedAt: string");
     expect(service).toContain('m.updated_at AS "updatedAt"');
     expect(service).toContain('i.updated_at AS "updatedAt"');
@@ -30,7 +29,6 @@ describe("Mejoras de UI y auditoría", () => {
     expect(client).toContain("lastUpdated(instruction.updatedAt)");
     expect(client).toContain("Actualizado:");
     expect(taskPanel).toContain("Última actualización");
-    expect(offers).toContain("Actualizado:");
   });
 
   it("las tareas se despliegan, muestran estado/fecha y se pueden finalizar y archivar", () => {
@@ -142,14 +140,12 @@ describe("Mejoras de UI y auditoría", () => {
     const nav = read("src", "config", "nav.ts");
     const command = read("src", "server", "inicio", "commands.ts");
     const segments = read("src", "components", "segmentos", "segmentos-client.tsx");
-    const hub = read("src", "components", "ia-automatizacion", "ia-hub-client.tsx");
     const automatizacion = read("src", "app", "(app)", "ia-automatizacion", "page.tsx");
     for (const href of ['"/inicio"', '"/segmentos"', '"/automations"']) expect(nav).toContain(href);
     expect(automatizacion).toContain('redirect("/automations")');
     expect(command).toContain('mode === "preguntar"');
     expect(command).toContain('mode === "crear"');
     expect(segments).toContain("Reglas del segmento");
-    expect(hub).toContain("Reglas de ejecución");
   });
 
   it("Inicio absorbe el Copiloto y Automatizaciones usa un builder visual", () => {

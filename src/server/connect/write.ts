@@ -3,7 +3,6 @@ import { and, desc, eq, gte } from "drizzle-orm";
 import { trackingSchema } from "@/lib/web-tracking";
 import { z } from "zod";
 import { normalizeLeadPhone } from "@/lib/global-channel/lead";
-import { publicMessage } from "@/lib/public-error";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
@@ -15,7 +14,6 @@ import type { ConnectUserAuth } from "@/server/connect/user-auth";
 import { createContact } from "@/server/contacts";
 import { createLeadForContact } from "@/server/inbox/lead-activity";
 import { getNavPreferences } from "@/server/nav-preferences";
-import { createPropertyOffer } from "@/server/offers/service";
 import { ProjectError } from "@/server/projects/errors";
 import { createStandaloneTask } from "@/server/projects/tasks";
 import type { ConnectAuth } from "./auth";
@@ -50,12 +48,6 @@ export const panelActionSchema = z.discriminatedUnion("action", [
     priority: z.enum(["alta", "media", "baja"], "Elige una prioridad"),
     dueDate: day,
   }),
-  z.object({
-    action: z.literal("offer"),
-    contactId: z.string().trim().min(1, "Elige un prospecto").max(255),
-    propertyId: z.string().trim().min(1, "Elige una propiedad").max(255),
-    message: optional(4000, "El mensaje es demasiado largo"),
-  }),
 ]);
 export type PanelAction = z.output<typeof panelActionSchema>;
 
@@ -68,11 +60,10 @@ const fail = (status: number, code: string, message: string): WriteResult => ({ 
 /** Las mismas reglas que las pantallas del CRM: un asesor solo crea a su nombre. */
 export async function createFromPanel(user: ConnectUserAuth, input: PanelAction): Promise<WriteResult> {
   const modules = panelModules(await getNavPreferences(user.organizationId), user);
-  const allowed = { lead: modules.leads, task: modules.work, offer: modules.commercial }[input.action];
+  const allowed = { lead: modules.leads, task: modules.work }[input.action];
   if (!allowed) return fail(403, "module_hidden", "Esta sección no está habilitada para tu usuario en el CRM.");
   if (input.action === "lead") return createPanelLead(user, input);
-  if (input.action === "task") return createPanelTask(user, input);
-  return createPanelOffer(user, input);
+  return createPanelTask(user, input);
 }
 
 async function visibleProductName(user: ConnectUserAuth, productId: string): Promise<string | null> {
@@ -147,32 +138,6 @@ async function createPanelTask(
   } catch (error) {
     if (error instanceof ProjectError) return fail(422, "invalid_task", error.message);
     throw error;
-  }
-}
-
-async function createPanelOffer(
-  user: ConnectUserAuth,
-  input: Extract<PanelAction, { action: "offer" }>
-): Promise<WriteResult> {
-  const allowed = await Promise.all([
-    canAccess(user, "contact", input.contactId),
-    canAccess(user, "visibleProduct", input.propertyId),
-  ]);
-  if (allowed.includes(false)) {
-    return fail(422, "invalid_offer", "Selecciona un cliente y una propiedad que tengas disponibles.");
-  }
-  try {
-    const offer = await createPropertyOffer({
-      organizationId: user.organizationId,
-      actorUserId: user.userId,
-      contactId: input.contactId,
-      propertyId: input.propertyId,
-      message: input.message,
-      ...(user.scope === "admin" ? {} : { advisorUserId: user.userId }),
-    });
-    return { ok: true, id: offer.id };
-  } catch (error) {
-    return fail(422, "invalid_offer", publicMessage(error, "No se pudo crear la oferta."));
   }
 }
 

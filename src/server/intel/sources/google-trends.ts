@@ -14,6 +14,8 @@
  * ADR-001: el interruptor es el checkbox por organización
  * `intel_credentials.gtEnabled`, no una variable de entorno.
  */
+import { providerFetch } from "@/server/providers/fetch";
+
 
 const BASE = "https://trends.google.com/trends/api";
 
@@ -36,7 +38,7 @@ let nidCookie: string | null = null;
 async function ensureNidCookie(): Promise<string | null> {
   if (nidCookie) return nidCookie;
   try {
-    const home = await fetch("https://trends.google.com/trends/?geo=MX", {
+    const home = await providerFetch("google_trends", "https://trends.google.com/trends/?geo=MX", {
       signal: AbortSignal.timeout(TIMEOUT_MS),
       headers: { "User-Agent": UA },
       redirect: "follow",
@@ -67,7 +69,7 @@ async function rateLimitedFetch(path: string): Promise<unknown> {
   const cookie = await ensureNidCookie();
   let response: Response;
   try {
-    response = await fetch(`${BASE}${path}`, {
+    response = await providerFetch("google_trends", `${BASE}${path}`, {
       signal: AbortSignal.timeout(TIMEOUT_MS),
       headers: {
         "User-Agent": UA,

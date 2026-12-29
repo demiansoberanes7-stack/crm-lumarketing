@@ -49,10 +49,9 @@ describe("Asesores = miembros del equipo", () => {
     expect(client).toContain("onAssignmentChanged");
   });
 
-  it("tareas, ofertas, expedientes, rentas, agenda y contactos ya usan el mismo equipo", () => {
+  it("tareas, expedientes, rentas, agenda y contactos ya usan el mismo equipo", () => {
     for (const file of [
       ["components", "tasks", "tasks-client.tsx"],
-      ["components", "offers", "offers-client.tsx"],
       ["components", "expedientes", "expedientes-client.tsx"],
       ["components", "settings", "roles-permissions-client.tsx"],
       ["components", "contacts", "contacts-client.tsx"],

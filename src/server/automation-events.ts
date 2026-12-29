@@ -28,6 +28,9 @@ import { isSuspended } from "@/server/saas/access";
 
 type ArmedRule = AutomationRuleConfig & { triggers: AutomationTrigger[] };
 
+/** Negocios cuyas reglas no se pudieron leer y ya se avisó en este proceso. */
+const unreadableRules = new Set<string>();
+
 const triggerWanted = (rule: ArmedRule, trigger: AutomationTrigger) =>
   rule.triggers.includes(trigger);
 
@@ -249,10 +252,15 @@ export async function scanInactivity(): Promise<void> {
         // Se omite la fila, pero se dice CUÁL: sin esto una rotación de
         // ENCRYPTION_KEY apaga las automatizaciones de una organización para
         // siempre y no queda rastro en los logs.
-        console.warn(
-          "[automations] Reglas de una organización no descifrables; se omite su barrido:",
-          integration.organizationId
-        );
+        // Una vez por proceso: el barrido corre cada minuto y el mismo renglón
+        // tapaba los demás avisos. «Servicios externos» lo muestra mientras siga así.
+        if (!unreadableRules.has(integration.organizationId)) {
+          unreadableRules.add(integration.organizationId);
+          console.warn(
+            "[automations] Reglas de una organización no descifrables; se omite su barrido:",
+            integration.organizationId
+          );
+        }
         continue;
       }
       const rules = listAutomationRules(credentials?.rules)

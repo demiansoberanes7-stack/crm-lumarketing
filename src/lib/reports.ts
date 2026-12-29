@@ -18,7 +18,7 @@ export const FIGURES = {
   income: ["finanzas", "Cobrado"], spent: ["finanzas", "Gastos"], net: ["finanzas", "Queda"],
   prospects: ["ventas", "Prospectos nuevos"], won: ["ventas", "Cierres"], lost: ["ventas", "Prospectos perdidos"], bookings: ["ventas", "Citas realizadas"],
   sent: ["cotizaciones", "Cotizaciones enviadas"], accepted: ["cotizaciones", "Cotizaciones aceptadas"], accepted_cents: ["cotizaciones", "Monto aceptado"],
-  properties: ["catalogo", "Propiedades agregadas"], offers: ["catalogo", "Ofertas recibidas"], views: ["catalogo", "Vistas del catálogo web"], whatsapp: ["catalogo", "Toques a WhatsApp"],
+  properties: ["catalogo", "Propiedades agregadas"], views: ["catalogo", "Vistas del catálogo web"], whatsapp: ["catalogo", "Toques a WhatsApp"],
   chats: ["bandeja", "Conversaciones nuevas"], messages_in: ["bandeja", "Mensajes recibidos"], messages_out: ["bandeja", "Mensajes enviados"],
   productions: ["insumos", "Elaboraciones"], pieces: ["insumos", "Piezas elaboradas"],
 } as const satisfies Record<string, readonly [SectionKey, string]>;

@@ -1757,7 +1757,7 @@ añade `catalog-client.tsx` (`costSummary`, la línea de la tarjeta, el bloque d
 - En el PDF de proyecto el filete del encabezado se calcula debajo de las dos columnas, corrigiendo
   el cruce que se veía entre «Actualizado» y la línea. También se acotan por ancho las columnas de
   resumen, título de etapa y pie. El balance y la ficha de inventario aplican el mismo criterio de
-  ancho; cotización/oferta/contrato se auditan mediante helpers de ajuste y envoltura.
+  ancho; cotización/contrato se auditan mediante helpers de ajuste y envoltura.
 - El PDF del expediente agrupa subtotales por moneda; no suma importes de divisas diferentes como
   si fueran una sola.
 - Verificación: `db:guard`, `typecheck`, `lint` y `build` pasaron; ESLint solo conserva las tres
