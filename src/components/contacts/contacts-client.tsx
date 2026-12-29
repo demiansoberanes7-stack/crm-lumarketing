@@ -1,5 +1,6 @@
 "use client";
 
+import { recall, remember } from "@/lib/remembered";
 import {
   Users,
   CalendarClock,
@@ -94,9 +95,9 @@ export function ContactsClient({ role, estado, health = false }: { role: string;
   const isAdmin = canManageTeam(role);
   const contactTypeLabels = useContactTypeLabels();
   const router = useRouter();
-  const [contacts, setContacts] = useState<ContactDto[]>([]);
+  const [contacts, setContacts] = useState<ContactDto[]>(() => recall<ContactDto[]>(`cartera:${estado}`) ?? []);
   const [listFailed, setListFailed] = useState(false);
-  const [listLoading, setListLoading] = useState(true);
+  const [listLoading, setListLoading] = useState(contacts.length === 0);
   const [loadingMore, setLoadingMore] = useState(false);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const nextCursorRef = useRef<string | null>(null);
@@ -134,13 +135,16 @@ export function ContactsClient({ role, estado, health = false }: { role: string;
     if (openContactId) params.set("contactId", openContactId);
     else params.set("estado", estado);
     if (append && nextCursorRef.current) params.set("cursor", nextCursorRef.current);
+    // La primera página sin búsqueda es la que se enseña al regresar.
+    const memory = query.trim() || openContactId || append ? "" : `cartera:${estado}`;
     if (append) setLoadingMore(true);
-    else setListLoading(true);
+    else if (!memory || !recall(memory)) setListLoading(true);
     try {
       const res = await fetch(`/api/contacts?${params}`, { signal: controller.signal });
       if (!res.ok) throw new Error("No se pudo cargar la cartera");
       const data = (await res.json()) as { contacts: ContactDto[]; nextCursor?: string | null };
       if (controller.signal.aborted) return;
+      if (memory) remember(memory, [...data.contacts].sort((a, b) => priorityRank(a.priority ?? null) - priorityRank(b.priority ?? null)));
       setContacts((current) => {
         const combined = append ? [...current, ...data.contacts] : data.contacts;
         return combined.sort(
@@ -165,12 +169,14 @@ export function ContactsClient({ role, estado, health = false }: { role: string;
     activeListRequest.current?.abort();
     nextCursorRef.current = null;
     setNextCursor(null);
-    setContacts([]);
+    // Con lo de la última visita a la vista no hace falta vaciar la lista.
+    const last = query.trim() || openContactId ? undefined : recall<ContactDto[]>(`cartera:${estado}`);
+    setContacts(last ?? []);
     setListFailed(false);
-    setListLoading(true);
+    setListLoading(!last);
     void refetch();
     return () => activeListRequest.current?.abort();
-  }, [refetch]);
+  }, [refetch, query, openContactId, estado]);
 
   useEffect(() => {
     if (!openContactId) return;

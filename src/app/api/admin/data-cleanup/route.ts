@@ -36,7 +36,7 @@ const DELETE_ORDER = [
   "caltodoTasks", "mediaAssets", "agentTestRuns", "automationExecutions",
   "inboundWebhookEvents", "bookings", "expenses", "adCreatives", "adSets",
   "conversionEvents", "adAttributions", "contractDocuments", "marketplaceOrders",
-  "quotes", "projects", "contacts", "mcpAuthorizationCodes", "mcpAccessTokens",
+  "quotes", "projects", "propertyOffers", "contacts", "mcpAuthorizationCodes", "mcpAccessTokens",
   "mcpActionAudit",
   "serviceCosts", "supplierServices", "suppliers", "catalogProducts", "branches", "campaigns",
   "attributionEvents", "activityEvents", "googleAdsMetrics",

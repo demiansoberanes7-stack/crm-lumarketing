@@ -1,5 +1,6 @@
 "use client";
 
+import { useRemembered } from "@/lib/remembered";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -377,9 +378,9 @@ export function BranchesClient() {
   const [query, setQuery] = useState("");
   /** En el teléfono se ve la lista o el inventario de una, no las dos cosas. */
   const [detail, setDetail] = useState(false);
-  const [branches, setBranches] = useState<BranchDto[]>([]);
+  const [branches, setBranches, known] = useRemembered<BranchDto[]>("sucursales", []);
   const [listFailed, setListFailed] = useState(false);
-  const [loadingBranches, setLoadingBranches] = useState(true);
+  const [loadingBranches, setLoadingBranches] = useState(!known);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const [items, setItems] = useState<BranchInventoryDto[]>([]);

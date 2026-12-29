@@ -1,5 +1,7 @@
 "use client";
 
+import { useRemembered } from "@/lib/remembered";
+import { Loading } from "@/components/ui/loading";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useCallback, useEffect, useState } from "react";
 import { FileText, Package, Archive, Trash2, RotateCcw } from "lucide-react";
@@ -37,12 +39,12 @@ interface Quote {
 type Tab = "active" | "archived";
 
 export function QuotesClient() {
-  const [quotes, setQuotes] = useState<Quote[]>([]);
-  const [listFailed, setListFailed] = useState(false);
+    const [listFailed, setListFailed] = useState(false);
   const [showNewQuote, setShowNewQuote] = useState(false);
   const [showCatalog, setShowCatalog] = useState(false);
   const [selectedQuoteId, setSelectedQuoteId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<Tab>("active");
+  const [quotes, setQuotes, known] = useRemembered<Quote[]>("cotizaciones", [], activeTab === "active");
   const [query, setQuery] = useState("");
 
   const refetch = useCallback(async () => {
@@ -170,7 +172,7 @@ export function QuotesClient() {
             detail="No es que no existan: la lista no llegó. Reintenta y, si sigue, avisa."
             onRetry={() => void refetch()}
           />
-        ) : visibleQuotes.length === 0 ? (
+        ) : !known ? <Loading label="Cargando cotizaciones…" /> : visibleQuotes.length === 0 ? (
           query.trim() ? (
             <EmptyState icon={FileText} title={`Ninguna cotización coincide con «${query.trim()}»`} action={<Button size="sm" variant="outline" onClick={() => setQuery("")}>Quitar búsqueda</Button>} />
           ) : activeTab === "archived" ? (

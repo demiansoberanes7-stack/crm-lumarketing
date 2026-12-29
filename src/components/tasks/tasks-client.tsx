@@ -1,4 +1,7 @@
 "use client";
+
+import { useRemembered } from "@/lib/remembered";
+import { Loading } from "@/components/ui/loading";
 import { ListTodo } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useCallback, useEffect, useState } from "react";
@@ -18,13 +21,13 @@ import { NewTaskDialog } from "./new-task-dialog";
 type ProjectOption = { id: string; name: string; assignedUserId?: string | null };
 
 export function TasksClient() {
-  const [tasks, setTasks] = useState<Task[]>([]);
+  const [tasks, setTasks, known] = useRemembered<Task[]>("tareas", []);
   const [projectsList, setProjectsList] = useState<ProjectOption[]>([]);
   const [members, setMembers] = useState<CrmMember[]>([]);
   const [showNew, setShowNew] = useState(false);
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!known);
   const load = useCallback(async () => {
     try {
       const [data, team, projectData] = await Promise.all([
@@ -103,7 +106,7 @@ export function TasksClient() {
     <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 sm:p-6">
     <div className="grid grid-cols-3 gap-2 sm:gap-3">{Object.entries(TASK_STATES).map(([state, label]) => <div key={state} className="rounded-xl border bg-card p-3"><p className="text-xl font-semibold tabular-nums">{tasks.filter((t) => t.estado === state && !t.outcome).length}</p><p className="text-xs text-text-2">{label}</p></div>)}</div>
     {error && <p role="alert" className="text-sm text-danger-text">{error}</p>}
-    {loading ? <p role="status">Cargando tareas…</p> : visible.length ? groups.map((group) => <section key={group.id} data-task-group={group.id}>
+    {loading ? <Loading label="Cargando tareas…" /> : visible.length ? groups.map((group) => <section key={group.id} data-task-group={group.id}>
       <h2 className="mb-2 text-sm font-semibold">{group.label} <span className="font-medium text-text-2">{group.tasks.length}</span></h2>
       <ul data-task-list className="space-y-2">{group.tasks.map((task) => <TaskRow key={task.id} task={task} members={members} showProject archived={Boolean(task.archivedAt)} onUpdated={() => void load()} />)}</ul>
     </section>) : query.trim() ? (

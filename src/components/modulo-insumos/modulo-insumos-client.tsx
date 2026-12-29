@@ -1,5 +1,7 @@
 "use client";
 
+import { useRemembered } from "@/lib/remembered";
+import { Loading } from "@/components/ui/loading";
 import { useTapAway } from "@/lib/use-tap-away";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ModuleSearch } from "@/components/module-search";
@@ -138,9 +140,9 @@ const TABS = [
 export function ModuloInsumosClient({ canDeleteInstructions }: { canDeleteInstructions: boolean }) {
   const phone = useIsPhone();
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("insumos");
-  const [materials, setMaterials] = useState<Material[]>([]);
-  const [instructions, setInstructions] = useState<Instruction[]>([]);
-  const [products, setProducts] = useState<ProductOption[]>([]);
+  const [materials, setMaterials, known] = useRemembered<Material[]>("insumos", []);
+  const [instructions, setInstructions] = useRemembered<Instruction[]>("instructivos", []);
+  const [products, setProducts] = useRemembered<ProductOption[]>("instructivos-productos", []);
   const [search, setSearch] = useState("");
   const [onlyLow, setOnlyLow] = useState(false);
   const [selectedInstructionId, setSelectedInstructionId] = useState("");
@@ -545,7 +547,7 @@ export function ModuloInsumosClient({ canDeleteInstructions }: { canDeleteInstru
               <div><h2 className="form-dialog-section-title">Catálogo de insumos</h2><p className="mt-1 text-xs max-md:hidden text-muted-foreground">Existencias del módulo; no son el stock de productos terminados.</p></div>
               <span className="max-md:hidden rounded-full bg-info-tint px-3 py-1 text-xs font-semibold text-info-text">{materials.length} insumos</span>
             </div>
-            {loading ? <p className="text-sm text-muted-foreground">Cargando insumos…</p> : filteredMaterials.length === 0 ? (
+            {loading && !known ? <Loading label="Cargando insumos…" /> : filteredMaterials.length === 0 ? (
               search.trim() && materials.length > 0 ? (
                 <EmptyState icon={Beaker} title={`Ningún insumo coincide con «${search.trim()}»`} action={<Button size="sm" variant="outline" onClick={() => setSearch("")}>Quitar búsqueda</Button>} />
               ) : (

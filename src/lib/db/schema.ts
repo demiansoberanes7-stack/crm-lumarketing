@@ -1,6 +1,6 @@
 import type { FollowUp } from "@/lib/outcomes";
 import type { ContractData } from "@/lib/contract-client-data";
-import type { ChannelStatus } from "@/lib/social-posts";
+import type { ChannelStatus, SocialKind } from "@/lib/social-posts";
 import type { ReminderRepeat } from "@/lib/reminders";
 import type { FreeFlyer } from "@/lib/flyer/free";
 import type { SpreadsheetContent, SpreadsheetVisibility } from "@/lib/spreadsheet/model";
@@ -1868,7 +1868,7 @@ export const catalogProduct = pgTable(
     commissionRateBps: integer("commission_rate_bps").notNull().default(0),
     assignedUserId: varchar("assigned_user_id", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
     assignedAt: timestamp("assigned_at"),
-    supplierId: varchar("supplier_id", { length: 255 }),
+    supplierId: varchar("supplier_id", { length: 255 }).references((): AnyPgColumn => supplier.id, { onDelete: "set null" }),
     createdBy: varchar("created_by", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
     price:   money("price").notNull().default(0),
     currency: varchar("currency", { length: 10 }).notNull().default("MXN"),
@@ -5167,7 +5167,7 @@ export const projectSurvey = pgTable("project_survey", {
   projectId: varchar("project_id", { length: 255 }).primaryKey().references(() => project.id, { onDelete: "cascade" }),
   organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
   contactId: varchar("contact_id", { length: 255 }).references(() => contact.id, { onDelete: "cascade" }),
-  responsibleUserId: varchar("responsible_user_id", { length: 255 }),
+  responsibleUserId: varchar("responsible_user_id", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
   quality: integer("quality").notNull(),
   timing: integer("timing").notNull(),
   attention: integer("attention").notNull(),
@@ -5470,7 +5470,9 @@ export const socialPost = pgTable("social_post", {
   productId: varchar("product_id", { length: 255 }).references(() => catalogProduct.id, { onDelete: "set null" }),
   body: text("body").notNull().default(""),
   link: text("link"),
+  kind: varchar("kind", { length: 10 }).$type<SocialKind>().notNull().default("post"),
   /** Archivos propios en `MEDIA_DIR/{negocio}/social`. */
+  video: varchar("video", { length: 80 }),
   photos: jsonb("photos").$type<string[]>().notNull().default([]),
   scheduledAt: timestamp("scheduled_at"),
   facebookStatus: varchar("facebook_status", { length: 10 }).$type<ChannelStatus>().notNull().default("off"),
@@ -5494,6 +5496,7 @@ export const socialPost = pgTable("social_post", {
   index("social_post_org_idx").on(t.organizationId, t.createdAt),
   index("social_post_facebook_due_idx").on(t.facebookTryAt).where(sql`${t.facebookTryAt} is not null`),
   index("social_post_instagram_due_idx").on(t.instagramTryAt).where(sql`${t.instagramTryAt} is not null`),
+  check("social_post_kind_check", sql`${t.kind} in ('post', 'reel', 'story')`),
   check("social_post_facebook_status_check", sql`${t.facebookStatus} in ('off', 'draft', 'waiting', 'sending', 'scheduled', 'published', 'failed')`),
   check("social_post_instagram_status_check", sql`${t.instagramStatus} in ('off', 'draft', 'waiting', 'sending', 'published', 'failed')`),
 ]);

@@ -64,7 +64,7 @@ export async function getSocialBoard(session: SessionContext, now = new Date()):
   const posts = rows.map(({ row, author, product: item }): SocialPostDto => {
     const state = postState(statuses(row), row.scheduledAt, now);
     return {
-      id: row.id, body: row.body, link: row.link, productId: row.productId, productName: item?.name ?? null,
+      id: row.id, kind: row.kind, body: row.body, video: row.video ? { file: row.video, url: socialPhotoUrl(organizationId, row.video) } : null, link: row.link, productId: row.productId, productName: item?.name ?? null,
       productGone: state !== "publicada" && item !== null && (!item.available || LANDING_HIDDEN_STATES.includes(item.estado)),
       photos: row.photos.map((file) => ({ file, url: socialPhotoUrl(organizationId, file) })),
       scheduledAt: row.scheduledAt?.toISOString() ?? null, createdAt: row.createdAt.toISOString(), authorName: author, state,
@@ -110,8 +110,12 @@ export async function socialProposal(session: SessionContext, productId: string)
 async function photoFiles(session: SessionContext, input: SocialPostInput): Promise<{ files: string[]; copied: string[] }> {
   const ids = input.photos.flatMap((photo) => ("image" in photo ? [photo.image] : []));
   if (ids.length > 0 && !input.productId) throw new SocialError(422, "Esas fotos son de una propiedad que ya no está elegida.");
-  const copies = await copyProductPhotos(session.organizationId, input.productId ?? "", ids);
+  const copies = await copyProductPhotos(session.organizationId, input.productId ?? "", ids, input.kind);
   const copied = [...copies.values()].filter((file): file is string => file !== null);
+  if (input.video && !socialPhotoExists(session.organizationId, input.video)) {
+    await removeSocialPhotos(session.organizationId, copied);
+    throw new SocialError(422, "El video ya no está disponible. Súbelo otra vez.");
+  }
   const files = input.photos.map((photo) => ("image" in photo ? copies.get(photo.image) ?? null : socialPhotoExists(session.organizationId, photo.file) ? photo.file : null));
   if (files.includes(null)) {
     await removeSocialPhotos(session.organizationId, copied);
@@ -122,7 +126,7 @@ async function photoFiles(session: SessionContext, input: SocialPostInput): Prom
 
 async function plan(session: SessionContext, input: SocialPostInput, now: Date): Promise<{ status: ChannelStatus; scheduledAt: Date | null; tryAt: Date | null }> {
   if (input.action === "borrador") {
-    if (!input.body && input.photos.length === 0) throw new SocialError(422, "Escribe un texto o elige una foto.");
+    if (!input.body && input.photos.length === 0 && !input.video) throw new SocialError(422, input.kind === "post" ? "Escribe un texto o elige una foto." : "Sube primero el video o la foto.");
     return { status: "draft", scheduledAt: null, tryAt: null };
   }
   requireAdmin(session);
@@ -142,13 +146,16 @@ async function plan(session: SessionContext, input: SocialPostInput, now: Date):
 const channelsOf = (input: SocialPostInput, { status, scheduledAt, tryAt }: Awaited<ReturnType<typeof plan>>) => ({
   scheduledAt,
   facebookStatus: input.facebook ? status : "off" as const,
-  facebookTryAt: input.facebook ? tryAt : null,
+  facebookTryAt: input.facebook ? (input.kind === "post" ? tryAt : scheduledAt ?? tryAt) : null,
   facebookAttempts: 0, facebookError: null, facebookPostId: null, facebookUrl: null,
   instagramStatus: input.instagram ? status : "off" as const,
   // Instagram no programa: el CRM la manda a su hora.
   instagramTryAt: input.instagram ? scheduledAt ?? tryAt : null,
   instagramAttempts: 0, instagramError: null, instagramPostId: null, instagramUrl: null, instagramContainerId: null,
 });
+
+/** Una publicación de fotos no lleva video, aunque la pantalla lo haya mandado. */
+const videoOf = (input: SocialPostInput) => (input.kind === "post" ? null : input.video);
 
 export async function createSocialPost(session: SessionContext, input: SocialPostInput, now = new Date()): Promise<string> {
   const { organizationId } = session;
@@ -161,7 +168,7 @@ export async function createSocialPost(session: SessionContext, input: SocialPos
   const id = newId("socialPost");
   const [row] = await getDb().insert(p).values({
     id, organizationId, createdBy: session.userId, requestKey: input.requestKey, productId: input.productId,
-    body: input.body, link: input.link, photos: files, ...channelsOf(input, when), createdAt: now, updatedAt: now,
+    kind: input.kind, video: videoOf(input), body: input.body, link: input.link, photos: files, ...channelsOf(input, when), createdAt: now, updatedAt: now,
   }).onConflictDoNothing().returning({ id: p.id });
   if (!row) {
     // Llegó dos veces a la vez: vale la primera.
@@ -199,13 +206,13 @@ export async function updateSocialPost(session: SessionContext, id: string, inpu
   try {
     await withdraw(session, id, now);
     updated = await getDb().update(p).set({
-      productId: input.productId, body: input.body, link: input.link, photos: files, ...channelsOf(input, when), updatedAt: now,
+      productId: input.productId, kind: input.kind, video: videoOf(input), body: input.body, link: input.link, photos: files, ...channelsOf(input, when), updatedAt: now,
     }).where(and(reachable(session, id), ...idle)).returning({ id: p.id });
   } finally {
     if (updated.length === 0) await removeSocialPhotos(session.organizationId, copied);
   }
   if (updated.length === 0) throw busy();
-  await removeSocialPhotos(session.organizationId, current.photos.filter((file) => !files.includes(file)));
+  await removeSocialPhotos(session.organizationId, [...current.photos.filter((file) => !files.includes(file)), ...(current.video && current.video !== videoOf(input) ? [current.video] : [])]);
   if (when.status === "waiting") kickSocialPosts();
 }
 
@@ -226,6 +233,8 @@ async function withdraw(session: SessionContext, id: string, now: Date): Promise
     if (statuses(row).includes("sending")) throw busy();
     // Meta la publica sola a su hora: ya no se puede asegurar que alcance a detenerse.
     if (row.facebookStatus === "scheduled" && row.scheduledAt && row.scheduledAt <= now) throw busy();
+    // Un reel que Facebook ya procesa no está programado: está saliendo.
+    if (row.facebookStatus === "scheduled" && row.kind !== "post") throw busy();
     await tx.update(p).set({
       ...(row.facebookStatus === "scheduled" ? { facebookStatus: "sending", facebookTryAt: new Date(now.getTime() + 5 * 60_000) }
         : row.facebookStatus === "waiting" ? { facebookStatus: "draft", facebookTryAt: null } : {}),
@@ -271,7 +280,7 @@ export async function retrySocialPost(session: SessionContext, id: string, now =
       // Si la hora ya pasó, sale ahora.
       scheduledAt: ahead ?? (statuses(row).some((status) => status === "published" || status === "scheduled") ? row.scheduledAt : null),
       // Con número de Facebook ya existe allá: se confirma, no se manda otra.
-      ...(row.facebookStatus === "failed" ? { facebookStatus: row.facebookPostId ? "scheduled" : "waiting", facebookTryAt: now, facebookAttempts: 0, facebookError: null } : {}),
+      ...(row.facebookStatus === "failed" ? { facebookStatus: row.facebookPostId ? "scheduled" : "waiting", facebookTryAt: row.kind !== "post" && !row.facebookPostId ? ahead ?? now : now, facebookAttempts: 0, facebookError: null } : {}),
       ...(row.instagramStatus === "failed" ? { instagramStatus: "waiting", instagramTryAt: ahead ?? now, instagramAttempts: 0, instagramError: null } : {}),
       updatedAt: now,
     }).where(reachable(session, id));
@@ -287,9 +296,9 @@ export async function deleteSocialPost(session: SessionContext, id: string, now 
   if (state !== "publicada") await withdraw(session, id, now);
   const rows = await getDb().delete(p).where(and(reachable(session, id),
     notInArray(p.facebookStatus, ["waiting", "sending", "scheduled"]), notInArray(p.instagramStatus, ["waiting", "sending"])))
-    .returning({ photos: p.photos });
+    .returning({ photos: p.photos, video: p.video });
   if (!rows[0]) throw busy();
-  await removeSocialPhotos(session.organizationId, rows[0].photos);
+  await removeSocialPhotos(session.organizationId, [...rows[0].photos, ...(rows[0].video ? [rows[0].video] : [])]);
 }
 
 /** Lo que falta por salir en esta conexión: no se puede desconectar en silencio. */

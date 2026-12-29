@@ -1,5 +1,7 @@
 "use client";
 
+import { useRemembered } from "@/lib/remembered";
+import { Loading } from "@/components/ui/loading";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -23,7 +25,7 @@ const when = (iso: string) => new Date(iso).toLocaleString("es-MX", { day: "nume
 export function SpreadsheetsClient() {
   const router = useRouter();
   const upload = useRef<HTMLInputElement>(null);
-  const [files, setFiles] = useState<SpreadsheetSummary[] | null>(null);
+  const [files, setFiles] = useRemembered<SpreadsheetSummary[] | null>("hojas", null);
   const [failed, setFailed] = useState(false);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
@@ -102,7 +104,7 @@ export function SpreadsheetsClient() {
       {error && <p role="alert" className="text-sm text-danger-text">{error}</p>}
       {imported && <p role="status" className="rounded-lg border border-warning-soft bg-warning-tint px-3 py-2 text-sm text-warning-text">El archivo era más grande de lo que admite una hoja ({SHEET_LIMITS.rows.toLocaleString("en-US")} filas, {SHEET_LIMITS.cols} columnas) y entró recortado. <Link href={`/hojas/${imported}`} className="font-semibold underline">Abrirlo</Link></p>}
       {failed ? <LoadError message="No se pudieron cargar las hojas." detail="Reintenta para ver tus archivos." onRetry={() => void load()} />
-        : files === null ? <p className="text-sm text-muted-foreground">Cargando hojas…</p>
+        : files === null ? <Loading rows={4} label="Cargando hojas…" />
         : files.length === 0 ? <section className="space-y-3"><div className="flex items-center justify-between gap-3"><div><h2 className="text-sm font-semibold">Empieza con una plantilla</h2><p className="text-xs text-text-2">Traen las columnas y fórmulas listas, sin datos.</p></div>{importButton}</div><TemplateGrid busy={busy} onPick={(template) => void start(template)} /></section>
         : phone ? <>
           {filtered.length === 0 ? <p className="text-sm text-text-2">Ninguna hoja coincide con «{query.trim()}».</p> : <PhoneList data-hojas-list="">{filtered.map((file) => <PhoneRow

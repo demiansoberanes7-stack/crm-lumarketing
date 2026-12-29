@@ -36,6 +36,15 @@ describe("control de proyectos", () => {
     expect(projectFinance({ agreedCents: 0, collectedCents: 0, expenseCents: 1, minutes: 0, hourlyCostCents: null, budgetCents: null }).marginPercent).toBeNull();
   });
 
+  it("la ganancia cuenta las horas planeadas que faltan, y sin ingreso no inventa una pérdida", () => {
+    // Un minuto trabajado de 3 horas planeadas, a $250.00 la hora y con $2,000.00 de presupuesto.
+    const base = { collectedCents: 0, expenseCents: 0, minutes: 1, budgetMinutes: 180, hourlyCostCents: 25_000, budgetCents: 200_000 };
+    expect(projectFinance({ ...base, agreedCents: 0 })).toMatchObject({ laborCents: 417, availableCents: 199_583, estimatedLaborCents: 75_000, availableAtEndCents: 125_000, profitCents: null, marginPercent: null });
+    expect(projectFinance({ ...base, agreedCents: 300_000 })).toMatchObject({ profitCents: 225_000, marginPercent: 75 });
+    // Si ya se trabajó de más, manda lo trabajado.
+    expect(projectFinance({ ...base, agreedCents: 300_000, minutes: 240 })).toMatchObject({ estimatedLaborCents: 100_000, profitCents: 200_000 });
+  });
+
   it("un ingreso sin cotización cuenta en la utilidad, sin sumarse a lo acordado", () => {
     const base = { expenseCents: 20_000, minutes: 0, hourlyCostCents: null, budgetCents: null };
     expect(projectFinance({ ...base, agreedCents: 0, collectedCents: 50_000 })).toMatchObject({ balanceCents: 30_000, profitCents: 30_000 });

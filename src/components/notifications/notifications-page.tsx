@@ -1,5 +1,6 @@
 "use client";
 
+import { Loading } from "@/components/ui/loading";
 import { useTapAway } from "@/lib/use-tap-away";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -116,7 +117,7 @@ function NotificationList() {
       </div>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {removed && <p role="status" className="flex items-center justify-between gap-2 rounded-lg bg-subtle px-3 text-sm">Notificación borrada<button type="button" className="min-h-11 rounded-md px-2 font-semibold underline underline-offset-4" onClick={() => void remove(removed, false)}>Deshacer</button></p>}
-      {items === null ? <p className="text-sm text-text-2">Cargando…</p>
+      {items === null ? <Loading label="Cargando avisos…" />
         : items.length === 0 ? (
           <div className="rounded-lg border border-dashed p-8 text-center text-sm text-text-2">
             {filtered ? "Ningún aviso coincide con los filtros." : "Sin notificaciones. Aquí verás lo que necesite tu atención."}
@@ -151,7 +152,7 @@ function Preferences() {
   }, []);
   useEffect(() => { void load(); }, [load]);
 
-  if (!value) return error ? <LoadError message={error} onRetry={() => void load()} /> : <p className="text-sm text-text-2">Cargando…</p>;
+  if (!value) return error ? <LoadError message={error} onRetry={() => void load()} /> : <Loading kind="list" rows={4} label="Cargando…" />;
   const change = (next: Partial<NotificationPreferences>) => { setValue({ ...value, ...next }); setSaved(false); };
   const changePush = (next: Partial<PushPreferences>) => { setPush((current) => current && { ...current, ...next }); setSaved(false); };
   const level = (type: EventType): Level => value.mutedEvents.includes(type) ? "nada" : push?.mutedEvents.includes(type) ? "campana" : "todo";

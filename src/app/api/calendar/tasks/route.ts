@@ -13,8 +13,8 @@ export const GET = withAuth(async (session, req: Request) => {
   const url = new URL(req.url);
   const from = url.searchParams.get("from");
   const to = url.searchParams.get("to");
-  const settings = await getSettings(session.organizationId, session.userId);
-  const [tasks, debts] = await Promise.all([
+  const [settings, tasks, debts] = await Promise.all([
+    getSettings(session.organizationId, session.userId),
     listAllTasks(session.organizationId, { assigneeId: advisorId(session) ?? undefined }),
     // Lo que debe el negocio es de Contabilidad: no aparece en la agenda de un asesor.
     hasPermission(session.role, "finances:access") ? listDebts(session.organizationId) : [],

@@ -9,14 +9,13 @@ export const dynamic = "force-dynamic";
 
 export const GET = withPermission("finances:access", async (session, req: Request) => {
   const url = new URL(req.url);
-  const debts = await listDebts(session.organizationId, {
+  const [debts, { timezone }] = await Promise.all([listDebts(session.organizationId, {
     status: url.searchParams.get("status") ?? undefined,
     creditor: url.searchParams.get("creditor") ?? undefined,
     from: url.searchParams.get("from") ?? undefined,
     to: url.searchParams.get("to") ?? undefined,
     frequency: url.searchParams.get("frequency") ?? undefined,
-  });
-  const { timezone } = await getBusinessSettings(session.organizationId);
+  }), getBusinessSettings(session.organizationId)]);
   return Response.json({ debts, today: zonedDateInput(new Date(), timezone) });
 });
 

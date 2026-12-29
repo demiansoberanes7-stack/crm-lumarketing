@@ -83,20 +83,21 @@ export async function listDebts(organizationId: string, filters: {
     filters.to ? sql`${schema.companyDebt.nextPaymentDate} <= ${filters.to}` : undefined,
     filters.frequency ? eq(schema.companyDebt.frequency, filters.frequency) : undefined,
   ];
-  const debts = await getDb().select().from(schema.companyDebt)
+  // Las tres lecturas no dependen entre sí: a la vez cuestan un solo viaje a la base.
+  const [debts, payments, today] = await Promise.all([getDb().select().from(schema.companyDebt)
     .where(scoped(schema.companyDebt.organizationId, organizationId, ...conditions))
     .orderBy(desc(schema.companyDebt.createdAt))
-    .limit(500);
-  const payments = await getDb().select({
+    .limit(500),
+  getDb().select({
     debtId: schema.companyDebtPayment.debtId,
     total: sql<number>`coalesce(sum(${schema.companyDebtPayment.amount}), 0)`.mapWith(Number),
   }).from(schema.companyDebtPayment)
     .where(scoped(schema.companyDebtPayment.organizationId, organizationId))
-    .groupBy(schema.companyDebtPayment.debtId);
-  const paidByDebt = new Map(payments.map((row) => [row.debtId, row.total]));
+    .groupBy(schema.companyDebtPayment.debtId),
   // El día del negocio, no el de UTC: por la tarde UTC ya va en mañana y la
   // deuda que vence hoy salía como vencida.
-  const today = await businessToday(organizationId);
+  businessToday(organizationId)]);
+  const paidByDebt = new Map(payments.map((row) => [row.debtId, row.total]));
   return debts.map((debt) => ({
     ...debt,
     paidAmount: paidByDebt.get(debt.id) ?? 0,

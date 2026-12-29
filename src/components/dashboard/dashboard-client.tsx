@@ -1,9 +1,12 @@
 "use client";
 
+import { recall, remember, warm } from "@/lib/remembered";
 import { LandingSection } from "@/components/dashboard/landing-section";
 import { PhoneOptions } from "@/components/phone-options";
 import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
+import { Skeleton } from "@/components/ui/skeleton";
+import { OpsOverview, opsUrl } from "./ops-overview";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { useTapAway } from "@/lib/use-tap-away";
@@ -37,13 +40,23 @@ import {
   HorizontalBarChart,
   MountainChart,
   PieChartCard,
-} from "./charts";
+} from "./lazy-charts";
 
-// Todo lo que dibuja con recharts se pide aparte (ssr: false): el dashboard es
-// "use client" y sus hijos solo cargan datos en el navegador, así que el
-// bundle inicial no arrastra la librería de gráficas.
-const OpsOverview = dynamic(() => import("./ops-overview").then((m) => m.OpsOverview), { ssr: false });
-const MarketingIntegrationsSection = dynamic(() => import("./marketing-integrations-section").then((m) => m.MarketingIntegrationsSection), { ssr: false });
+// Está hasta abajo: se pide aparte, con su lugar apartado para que nada brinque.
+const MarketingIntegrationsSection = dynamic(() => import("./marketing-integrations-section").then((m) => m.MarketingIntegrationsSection), { ssr: false, loading: () => <Skeleton className="h-[640px] rounded-xl" /> });
+
+/** El Dashboard con su forma mientras llegan los números. */
+function DashboardLoading() {
+  return (
+    <div role="status" className="loading-in h-full space-y-4 overflow-hidden p-4 sm:p-6">
+      <span className="sr-only">Cargando dashboard…</span>
+      <div className="space-y-2"><Skeleton className="h-3 w-32" /><Skeleton className="h-8 w-64" /></div>
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{[0, 1, 2, 3].map((item) => <Skeleton key={item} className="h-32 rounded-xl" />)}</div>
+      <Skeleton className="h-80 rounded-xl" />
+      <Skeleton className="h-64 rounded-xl" />
+    </div>
+  );
+}
 
 /** Sección por departamento, con el mismo estilo de tarjetas y paneles del bloque superior. */
 function Department({ title, icon, origin, children }: {
@@ -206,7 +219,7 @@ function shortDate(iso: string, timeZone: string): string {
 }
 
 export function DashboardClient({ userName, reports = false }: { userName: string; reports?: boolean }) {
-  const [data, setData] = useState<DashboardData | null>(null);
+  const [data, setData] = useState<DashboardData | null>(() => recall<DashboardData>("dashboard") ?? null);
   const [period, setPeriod] = useState("30d");
   /** Persona elegida por un administrador; vacío = todo el equipo. */
   const [advisor, setAdvisor] = useState("");
@@ -218,11 +231,16 @@ export function DashboardClient({ userName, reports = false }: { userName: strin
   const fetchData = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     setError("");
+    // El bloque de arriba necesita también esto: se pide a la vez y no después.
+    warm(opsUrl(period, advisor));
     try {
       const res = await fetch(`/api/dashboard?${new URLSearchParams({ period, ...(advisor ? { asesor: advisor } : {}) })}`, { signal });
       if (!res.ok) throw new Error("Error al cargar datos");
       const json = (await res.json()) as DashboardData;
-      if (!signal?.aborted) setData(json);
+      if (signal?.aborted) return;
+      setData(json);
+      // Al regresar se abre en 30 días y todo el equipo: solo eso se recuerda.
+      if (period === "30d" && !advisor) remember("dashboard", json);
     } catch (e) { if (!signal?.aborted) setError(e instanceof Error ? e.message : "Error desconocido"); }
     finally { if (!signal?.aborted) setLoading(false); }
   }, [period, advisor]);
@@ -232,10 +250,7 @@ export function DashboardClient({ userName, reports = false }: { userName: strin
   // Al cambiar de período o asesor se conserva lo anterior, atenuado.
   if (loading && !data) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-3">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-        <p className="text-sm text-muted-foreground">Cargando dashboard…</p>
-      </div>
+      <DashboardLoading />
     );
   }
 

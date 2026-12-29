@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { MetaLeadsCard } from "@/components/settings/meta-leads-card";
+import { Loading } from "@/components/ui/loading";
 
 /* ─── Types ─── */
 interface GoogleAdsCreds {
@@ -296,7 +297,7 @@ export function MarketingClient({ serviceAccounts = false }: { serviceAccounts?:
   }
 
   if (loading) {
-    return <p className="text-sm text-muted-foreground">Cargando integraciones…</p>;
+    return <Loading kind="form" rows={4} label="Cargando integraciones…" />;
   }
 
   return (

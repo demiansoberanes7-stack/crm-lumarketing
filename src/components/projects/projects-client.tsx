@@ -1,5 +1,7 @@
 "use client";
 
+import { useRemembered } from "@/lib/remembered";
+import { Loading } from "@/components/ui/loading";
 import { FolderKanban, Archive, ArchiveRestore, Trash2 } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useCallback, useEffect, useState } from "react";
@@ -55,8 +57,8 @@ interface Project {
 
 export function ProjectsClient() {
   const phone = useIsPhone();
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [archivedProjects, setArchivedProjects] = useState<Project[]>([]);
+  const [projects, setProjects, known] = useRemembered<Project[]>("proyectos", []);
+  const [archivedProjects, setArchivedProjects] = useRemembered<Project[]>("proyectos-archivados", []);
   const [showArchived, setShowArchived] = useState(false);
   const [showNewProject, setShowNewProject] = useState(false);
   const [wizardProject, setWizardProject] = useState<string | null>(null);
@@ -233,7 +235,7 @@ export function ProjectsClient() {
             detail="No es que no haya proyectos: la lista no llegó. Reintenta y, si sigue, avisa."
             onRetry={() => void refetch()}
           />
-        ) : displayedProjects.length === 0 ? (
+        ) : !known ? <Loading label="Cargando proyectos…" /> : displayedProjects.length === 0 ? (
           query.trim() ? (
             <EmptyState icon={FolderKanban} title="Sin resultados" description={`Ningún proyecto coincide con «${query.trim()}».`} action={<Button size="sm" variant="outline" onClick={() => setQuery("")}>Quitar búsqueda</Button>} />
           ) : showArchived ? (

@@ -1,5 +1,7 @@
 "use client";
 
+import { useRemembered } from "@/lib/remembered";
+import { Loading } from "@/components/ui/loading";
 import { useTapAway } from "@/lib/use-tap-away";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -137,9 +139,12 @@ function BookingsBoard({ formOpen, setFormOpen, query, onFound, onFilter }: {
   const [weeklyHours, setWeeklyHours] = useState<AgendaWeeklyHours>({});
   const [today, setToday] = useState("");
   const [maxDaysAhead, setMaxDaysAhead] = useState(7);
-  const [bookings, setBookings] = useState<BookingDto[] | null>(null);
-  const [calendarTasks, setCalendarTasks] = useState<CalendarTask[]>([]);
-  const [upcomingBookings, setUpcomingBookings] = useState<BookingDto[] | null>(null);
+  const [activityFilter, setActivityFilter] = useState<ActivityTypeId | "all">("all");
+  /** La vista con la que se abre el calendario: es la que se enseña al regresar. */
+  const onToday = activityFilter === "all" && (!today || anchor === today);
+  const [bookings, setBookings] = useRemembered<BookingDto[] | null>("citas", null, onToday);
+  const [calendarTasks, setCalendarTasks] = useRemembered<CalendarTask[]>("citas-tareas", [], onToday);
+  const [upcomingBookings, setUpcomingBookings] = useRemembered<BookingDto[] | null>("citas-proximas", null);
   const [upcomingFailed, setUpcomingFailed] = useState(false);
   const [slots, setSlots] = useState<SlotDto[]>([]);
   const [listFailed, setListFailed] = useState(false);
@@ -157,15 +162,15 @@ function BookingsBoard({ formOpen, setFormOpen, query, onFound, onFilter }: {
   const [error, setError] = useState<string | null>(null);
   /** Día elegido en el calendario pequeño del teléfono. */
   const [pickedDay, setPickedDay] = useState<string | null>(null);
-  const [activityFilter, setActivityFilter] = useState<ActivityTypeId | "all">("all");
   useTapAway(activityFilter !== "all", () => setActivityFilter("all"));
   // true solo cuando el operador movió el rango a mano: es lo que impide que el
   // `today` del servidor le devuelva la vista a agosto mientras mira octubre.
   const touched = useRef(false);
   const formAnchor = useRef<HTMLDivElement>(null);
 
+  // Depende del tramo y no del día: moverse dentro del mismo mes no vuelve a pedir todo.
+  const { from, to } = rangeForView(anchor, view);
   const refresh = useCallback(async () => {
-    const { from, to } = rangeForView(anchor, view);
     const query = `from=${from}&to=${to}${activityFilter === "all" ? "" : `&activityType=${activityFilter}`}`;
     const [listRes, availRes, upcomingRes, tasksRes] = await Promise.all([
       fetch(`/api/bookings?${query}`).catch(() => null),
@@ -189,7 +194,7 @@ function BookingsBoard({ formOpen, setFormOpen, query, onFound, onFilter }: {
       if (typeof data?.maxDaysAhead === "number") setMaxDaysAhead(data.maxDaysAhead);
       if (data?.today) {
         setToday(data.today);
-        if (!touched.current && data.today !== anchor) setAnchor(data.today);
+        if (!touched.current) setAnchor(data.today);
       }
     } else {
       // Un 500 no es «no hay citas»: se dice, y la rejilla no se llena de vacíos.
@@ -227,7 +232,7 @@ function BookingsBoard({ formOpen, setFormOpen, query, onFound, onFilter }: {
       setCalendarTasks([]);
     }
     setVersion((current) => current + 1);
-  }, [anchor, view, activityFilter]);
+  }, [from, to, activityFilter]);
 
   useEffect(() => {
     void refresh();
@@ -543,7 +548,7 @@ function BookingsBoard({ formOpen, setFormOpen, query, onFound, onFilter }: {
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0 space-y-4">
-          {!bookings && <p className="text-sm text-text-3">Cargando…</p>}
+          {!bookings && <Loading rows={5} label="Cargando calendario…" />}
           {listFailed && bookings?.length === 0 ? (
             <LoadError
               message="No se pudo leer la agenda."

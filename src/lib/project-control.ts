@@ -106,16 +106,28 @@ export function expensesByConcept<T extends { kind: string; amountCents: number 
   return [...groups.values()].sort((a, b) => b.amountCents - a.amountCents);
 }
 
-export function projectFinance(input: { agreedCents: number; collectedCents: number; expenseCents: number; minutes: number; hourlyCostCents: number | null; budgetCents: number | null }) {
-  const laborCents = Math.round((input.minutes / 60) * (input.hourlyCostCents ?? 0));
+/**
+ * Las cuentas del proyecto. Lo gastado y lo disponible usan solo lo que ya pasó;
+ * la ganancia estimada mira al final: si se planearon más horas de las que van,
+ * cuenta las planeadas, porque ese trabajo todavía se va a pagar.
+ */
+export function projectFinance(input: { agreedCents: number; collectedCents: number; expenseCents: number; minutes: number; budgetMinutes?: number | null; hourlyCostCents: number | null; budgetCents: number | null }) {
+  const labor = (minutes: number) => Math.round((minutes / 60) * (input.hourlyCostCents ?? 0));
+  const laborCents = labor(input.minutes);
   const costCents = input.expenseCents + laborCents;
+  const estimatedMinutes = Math.max(input.minutes, input.budgetMinutes ?? 0);
+  const estimatedLaborCents = labor(estimatedMinutes);
+  const estimatedCostCents = input.expenseCents + estimatedLaborCents;
   // Lo cobrado puede pasar de lo acordado: hay ingresos sin cotización. Se toma el mayor, nunca la suma.
   const incomeCents = Math.max(input.agreedCents, input.collectedCents);
-  const profitCents = incomeCents - costCents;
+  // Sin saber cuánto se va a cobrar no hay ganancia ni pérdida que decir, solo costo.
+  const profitCents = incomeCents > 0 ? incomeCents - estimatedCostCents : null;
   return {
-    ...input, laborCents, costCents, profitCents,
+    ...input, laborCents, costCents, incomeCents, estimatedMinutes, estimatedLaborCents, estimatedCostCents, profitCents,
     balanceCents: input.collectedCents - input.expenseCents,
-    marginPercent: incomeCents > 0 ? Math.round((profitCents / incomeCents) * 1000) / 10 : null,
+    marginPercent: profitCents === null ? null : Math.round((profitCents / incomeCents) * 1000) / 10,
     availableCents: input.budgetCents === null ? null : input.budgetCents - costCents,
+    /** Lo que quedaría del presupuesto al completar las horas planeadas. */
+    availableAtEndCents: input.budgetCents === null ? null : input.budgetCents - estimatedCostCents,
   };
 }

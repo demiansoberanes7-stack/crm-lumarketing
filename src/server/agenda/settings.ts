@@ -114,7 +114,7 @@ export async function getSettings(
   userId?: string | null
 ): Promise<CalendarSettings> {
   const db = getDb();
-  const rows = await db
+  const [rows, { timezone: businessTimezone }] = await Promise.all([db
     .select()
     .from(schema.calendarSettings)
     .where(
@@ -128,11 +128,10 @@ export async function getSettings(
             )
           : isNull(schema.calendarSettings.userId)
       )
-    );
+    ), getBusinessSettings(organizationId)]);
 
   const business = rows.find((r) => r.userId === null) ?? null;
   const personal = userId ? rows.find((r) => r.userId === userId) ?? null : null;
-  const businessTimezone = (await getBusinessSettings(organizationId)).timezone;
 
   // Sin ninguna fila: la instancia recién encendida ya es usable.
   if (!business && !personal) return { ...DEFAULT_CALENDAR_SETTINGS, timezone: businessTimezone };

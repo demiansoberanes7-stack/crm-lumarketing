@@ -1,5 +1,7 @@
 "use client";
 
+import { recall, useRemembered } from "@/lib/remembered";
+import { Loading } from "@/components/ui/loading";
 import { useTapAway } from "@/lib/use-tap-away";
 import { DataFields } from "@/components/ui/data-fields";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -127,17 +129,19 @@ const CHANNEL_FILTER_LABELS: Record<string, string> = {
 
 export function PipelineClient({ role, userId }: { role: string; userId: string }) {
   const contactTypeLabels = useContactTypeLabels();
-  const [pipeline, setPipeline] = useState<PipelineKey>("prospectos");
-  const [definitions, setDefinitions] = useState<PipelineDefinitionDto[]>([]);
+  const [pipeline, setPipeline] = useState<PipelineKey>(() => recall<{ key: PipelineKey }>("tablero")?.key || "prospectos");
+  const [onlyUntouched, setOnlyUntouched] = useState(false);
+  const [definitions, setDefinitions] = useRemembered<PipelineDefinitionDto[]>("pipelines", []);
   const [definitionsReady, setDefinitionsReady] = useState(false);
   const [definitionsError, setDefinitionsError] = useState(false);
-  const [stages, setStages] = useState<StageDto[]>([]);
+  const [board, setBoard, known] = useRemembered<{ key: string; stages: StageDto[]; leads: BoardLead[] }>("tablero", { key: "", stages: [], leads: [] }, !onlyUntouched);
+  const { stages, leads } = board;
+  const setLeads = useCallback((next: BoardLead[] | ((current: BoardLead[]) => BoardLead[])) => setBoard((current) => ({ ...current, leads: typeof next === "function" ? next(current.leads) : next })), [setBoard]);
   const [loadFailed, setLoadFailed] = useState(false);
   const [loadFailureDetail, setLoadFailureDetail] = useState("");
   const [currency, setCurrency] = useState("MXN");
   const [commissionRateBps, setCommissionRateBps] = useState(400);
-  const [leads, setLeads] = useState<BoardLead[]>([]);
-  const [loaded, setLoaded] = useState(false);
+  const [loaded, setLoaded] = useState(known);
   const [activeLead, setActiveLead] = useState<BoardLead | null>(null);
   const [managing, setManaging] = useState(false);
   const [nuevoAbierto, setNuevoAbierto] = useState(false);
@@ -170,7 +174,6 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
   const [sourceFilter, setSourceFilter] = useState("todos");
   const [ticketFilter, setTicketFilter] = useState("todos");
   const [pipelineMenuOpen, setPipelineMenuOpen] = useState(false);
-  const [onlyUntouched, setOnlyUntouched] = useState(false);
 
   const selectedDefinition = definitions.find((def) => def.key === pipeline) ?? null;
   // El catálogo heredado solo cubre las claves del sistema; el nombre de un
@@ -282,12 +285,11 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
     if (data.currency) setCurrency(data.currency);
     if (typeof data.commissionRateBps === "number") setCommissionRateBps(data.commissionRateBps);
     setAvailableChannels(Array.isArray(data.availableChannels) ? data.availableChannels : []);
-    setStages(data.stages);
-    setLeads(data.leads);
+    setBoard({ key: pipeline, stages: data.stages, leads: data.leads });
     setLoaded(true);
     setLoadFailed(false);
     setLoadFailureDetail("");
-  }, [onlyUntouched, pipeline]);
+  }, [onlyUntouched, pipeline, setBoard]);
 
   useEffect(() => {
     // Esperamos al catálogo: así nunca pedimos una clave invisible (ni la
@@ -568,7 +570,7 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
       onRetry={() => void refetch()}
     />
   ) : !loaded ? (
-    <p role="status" className="p-6 text-[13px] text-text-2">Cargando el pipeline…</p>
+    <Loading kind="board" className="p-4 sm:p-6" label="Cargando el pipeline…" />
   ) : (
     <p className="p-6 text-[13px] text-text-2">
       Esta organización aún no tiene etapas configuradas.
@@ -977,7 +979,7 @@ function StageColumn({
   className?: string;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: stage.id });
-  const { visible, more } = useProgressive(leads, 30);
+  const { visible, more } = useProgressive(leads, 15);
   return (
     <div
       ref={setNodeRef}

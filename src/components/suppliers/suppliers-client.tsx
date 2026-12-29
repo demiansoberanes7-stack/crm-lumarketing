@@ -1,5 +1,7 @@
 "use client";
 
+import { useRemembered } from "@/lib/remembered";
+import { Loading } from "@/components/ui/loading";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
   Truck,
@@ -213,7 +215,7 @@ function SupplierDialog({
 }
 
 export function SuppliersClient({ canManageSuppliers }: { canManageSuppliers: boolean }) {
-  const [suppliers, setSuppliers] = useState<SupplierDto[]>([]);
+  const [suppliers, setSuppliers, known] = useRemembered<SupplierDto[]>("proveedores", []);
   const [categories, setCategories] = useState<SupplierCategory[]>(DEFAULT_SUPPLIER_CATEGORIES);
   const [listFailed, setListFailed] = useState(false);
   const phone = useIsPhone();
@@ -334,7 +336,7 @@ export function SuppliersClient({ canManageSuppliers }: { canManageSuppliers: bo
             detail="No es que no estén dados de alta: la lista no llegó. Reintenta."
             onRetry={() => void refetch()}
           />
-        ) : visible.length === 0 ? (
+        ) : !known ? <Loading label="Cargando proveedores…" /> : visible.length === 0 ? (
           filtered ? (
             <EmptyState icon={Truck} title="Ningún proveedor con ese filtro" action={<Button size="sm" variant="outline" onClick={() => { setCategory(""); setShowArchived(true); }}>Quitar filtro</Button>} />
           ) : query.trim() ? (

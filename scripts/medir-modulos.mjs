@@ -40,16 +40,16 @@ page.on("requestfinished", async (request) => {
   row.bytes = (await request.sizes().catch(() => null))?.responseBodySize ?? 0;
 });
 /** Lo que se queda abierto (avisos en vivo) no cuenta como carga. */
-const busy = () => [...open.values()].filter((item) => !item.url.startsWith("/api/events")).length;
+const busy = (since) => [...open.values()].filter((item) => item.start >= since && !item.url.startsWith("/api/events")).length;
 const LOADING = () => {
   const main = document.querySelector("main");
-  return !main || main.querySelector('[aria-busy="true"], .animate-pulse, [data-loading]') !== null || /Cargando/.test(main.innerText);
+  return !main || main.querySelector('[aria-busy="true"], .animate-pulse, [data-loading]') !== null || /Cargando(?! más)/.test(main.innerText);
 };
 async function settle(started) {
   let ready = 0;
   while (Date.now() - started < 15_000) {
     const loading = await page.evaluate(LOADING).catch(() => true);
-    if (loading || busy()) ready = 0;
+    if (loading || busy(started)) ready = 0;
     else { ready ||= Date.now(); if (Date.now() - ready > 350) return ready - started; }
     if (process.env.MEDIR_VER && Date.now() - started > 14_900) console.error([...open.values()], loading);
     await new Promise((resolve) => setTimeout(resolve, 15));
@@ -78,21 +78,30 @@ for (let round = 0; round < 2; round++) for (const path of MODULES) {
   if (!inMenu) { if (round === 0) report.modulos.push({ path, sinMenu: true }); continue; }
   await link.scrollIntoViewIfNeeded();
   requests = [];
-  await page.evaluate(() => {
+  await page.evaluate((path) => {
     window.__m.block = 0; window.__m.cls = 0; window.__first = 0;
     const main = document.querySelector("main");
     const from = performance.now();
     window.__watch?.disconnect();
     window.__watch = new MutationObserver(() => { window.__first ||= performance.now() - from; });
     window.__watch.observe(main, { childList: true, subtree: true });
-  });
+    window.__tamano = [];
+    const run = (window.__vuelta = (window.__vuelta ?? 0) + 1);
+    // Cuánto hay dibujado en cada cuadro, ya en la pantalla nueva.
+    const sample = () => {
+      if (run !== window.__vuelta) return;
+      if (location.pathname === path) window.__tamano.push([performance.now() - from, main.querySelectorAll("*").length]);
+      requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  }, path);
   const started = Date.now();
   await link.evaluate((node) => node.click());
   await page.waitForURL((url) => url.pathname === path, { timeout: 20_000 }).catch(() => undefined);
   const ready = await settle(started);
-  const { first, block, cls, nodes } = await page.evaluate(() => ({ first: window.__first, block: window.__m.block, cls: window.__m.cls, nodes: document.querySelectorAll("main *").length }));
+  const { visible, first, block, cls, nodes } = await page.evaluate(() => ({ visible: window.__tamano.find(([, size]) => size >= document.querySelectorAll("main *").length / 2)?.[0] ?? null, first: window.__first, block: window.__m.block, cls: window.__m.cls, nodes: document.querySelectorAll("main *").length }));
   const api = requests.filter((item) => item.url.startsWith("/api/"));
-  const row = { listo: ready, respuesta: Math.round(first), bloqueo: Math.round(block), cls: Number(cls.toFixed(3)), nodos: nodes, js: requests.filter((item) => /\.js/.test(item.url)).reduce((sum, item) => sum + item.bytes, 0), apis: api.map((item) => `${item.url.split("?")[0]} ${item.ms}ms ${Math.round(item.bytes / 1024)}KB`) };
+  const row = { visible: Math.round(visible), listo: ready, respuesta: Math.round(first), bloqueo: Math.round(block), cls: Number(cls.toFixed(3)), nodos: nodes, js: requests.filter((item) => /\.js/.test(item.url)).reduce((sum, item) => sum + item.bytes, 0), apis: api.map((item) => `${item.url.split("?")[0]} ${item.ms}ms ${Math.round(item.bytes / 1024)}KB`) };
   if (round === 0) report.modulos.push({ path, primera: row });
   else Object.assign(report.modulos.find((item) => item.path === path), { regreso: row });
   process.stderr.write(`${round} ${path} ${ready}\n`);
@@ -100,4 +109,4 @@ for (let round = 0; round < 2; round++) for (const path of MODULES) {
 await browser.close();
 if (process.argv[2]) writeFileSync(process.argv[2], JSON.stringify(report, null, 1));
 for (const item of report.entradas) console.log(`${item.path.padEnd(18)} listo ${item.listo} ms · TTFB ${Math.round(item.ttfb)} · FCP ${Math.round(item.fcp)} · LCP ${Math.round(item.lcp)} · CLS ${item.cls.toFixed(3)} · bloqueo ${Math.round(item.bloqueo)} · JS ${Math.round(item.js / 1024)} KB · ${item.peticiones} peticiones`);
-for (const { path, sinMenu, primera, regreso } of report.modulos) console.log(sinMenu ? `${path} (no está en el menú)` : `${path.padEnd(18)} 1ª ${primera.listo} ms (responde ${primera.respuesta}, bloqueo ${primera.bloqueo}, CLS ${primera.cls}, ${primera.nodos} nodos, JS ${Math.round(primera.js / 1024)} KB, ${primera.apis.length} APIs) · otra vez ${regreso?.listo} ms (bloqueo ${regreso?.bloqueo})`);
+for (const { path, sinMenu, primera, regreso } of report.modulos) console.log(sinMenu ? `${path} (no está en el menú)` : `${path.padEnd(18)} 1ª a la vista ${primera.visible}, completo ${primera.listo} ms (responde ${primera.respuesta}, bloqueo ${primera.bloqueo}, CLS ${primera.cls}, ${primera.nodos} nodos, JS ${Math.round(primera.js / 1024)} KB, ${primera.apis.length} APIs) · otra vez a la vista ${regreso?.visible}, completo ${regreso?.listo} ms (bloqueo ${regreso?.bloqueo})`);

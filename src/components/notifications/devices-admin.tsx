@@ -9,6 +9,7 @@ import { confirmAction } from "@/components/ui/confirm";
 import type { PushDevice } from "@/lib/notifications/push";
 import { request, when } from "./api";
 import { MyDevices } from "./my-devices";
+import { Loading } from "@/components/ui/loading";
 
 type Data = {
   days: number;
@@ -34,7 +35,7 @@ export function DevicesAdmin() {
     if (!result.ok) setError(result.message); else await load();
   }
 
-  if (!data) return error ? <LoadError message={error} onRetry={() => void load()} /> : <p className="text-sm text-text-2">Cargando…</p>;
+  if (!data) return error ? <LoadError message={error} onRetry={() => void load()} /> : <Loading kind="list" rows={4} label="Cargando…" />;
   const sum = (channel: string, ...status: string[]) => data.channels.filter((row) => row.channel === channel && status.includes(row.status)).reduce((total, row) => total + row.total, 0);
   const retries = (channel: string) => data.channels.filter((row) => row.channel === channel).reduce((total, row) => total + row.retries, 0);
   const { created, read, opened } = data.notifications;

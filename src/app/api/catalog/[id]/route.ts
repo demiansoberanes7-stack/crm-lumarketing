@@ -125,6 +125,10 @@ export const DELETE = withPermission("catalog:access", async (session, _req, { p
   const { id } = await params;
   const db = getDb();
 
+  // Una oferta es historial comercial: no se queda señalando a una propiedad que ya no existe.
+  const offers = await db.$count(schema.propertyOffer, scoped(schema.propertyOffer.organizationId, session.organizationId, eq(schema.propertyOffer.propertyId, id)));
+  if (offers > 0) return apiError(409, "has_offers", `Tiene ${offers === 1 ? "una oferta registrada" : `${offers} ofertas registradas`}. Cámbiala a «Retirado» para quitarla de la vista sin perder ese historial.`);
+
   // El cascade elimina las filas de product_image. Capturamos las rutas antes
   // del commit para que el volumen no quede con archivos huérfanos.
   const imagePaths = await db.transaction(async (tx) => {

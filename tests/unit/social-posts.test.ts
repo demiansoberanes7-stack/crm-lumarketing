@@ -2,7 +2,7 @@ import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { EMPTY_NAV_PREFERENCES, navItemsFor, withoutModules } from "@/config/nav";
 import { toLandingItem } from "@/lib/inventory-landing";
-import { postState, proposedText, publishProblem, scheduleProblem, socialPostSchema } from "@/lib/social-posts";
+import { postState, proposedText, publishProblem, scheduleProblem, socialPostSchema, videoProblem } from "@/lib/social-posts";
 import { isPublicMediaPath } from "@/server/media-path";
 import { toSocialJpeg } from "@/server/social/media";
 
@@ -32,6 +32,27 @@ describe("publicaciones en redes", () => {
     expect(publishProblem({ ...post, body: "a".repeat(2201), instagram: false })).toBeNull();
     expect(publishProblem({ ...post, body: "#a ".repeat(31) })).toContain("hashtags");
     expect(publishProblem({ ...post, body: "correo@dominio.mx ".repeat(25) })).toBeNull();
+  });
+
+  it("cada formato pide lo suyo", () => {
+    const reel = { ...post, kind: "reel" as const, photos: [] };
+    expect(publishProblem(reel)).toContain("video del reel");
+    expect(publishProblem({ ...reel, video: "v" })).toBeNull();
+    expect(publishProblem({ ...reel, video: "v", body: "a".repeat(2201) })).toContain("2200");
+    const story = { ...post, kind: "story" as const, body: "" };
+    expect(publishProblem(story)).toBeNull();
+    expect(publishProblem({ ...story, photos: [] })).toContain("historia");
+    expect(publishProblem({ ...story, photos: [1, 2] })).toContain("una sola foto");
+    expect(publishProblem({ ...story, photos: [], video: "v" })).toBeNull();
+    const video = { bytes: 5_000_000, seconds: 30, width: 1080, height: 1920 };
+    expect(videoProblem("reel", video)).toBeNull();
+    expect(videoProblem("reel", { ...video, seconds: 90.3 })).toBeNull();
+    expect(videoProblem("reel", { ...video, seconds: 95 })).toContain("90");
+    expect(videoProblem("story", { ...video, seconds: 75 })).toContain("60");
+    expect(videoProblem("reel", { ...video, seconds: 2 })).toContain("al menos 3");
+    expect(videoProblem("reel", { ...video, width: 1920, height: 1080 })).toContain("vertical");
+    expect(videoProblem("reel", { ...video, width: 360, height: 640 })).toContain("calidad");
+    expect(videoProblem("reel", { ...video, bytes: 200 * 1024 * 1024 })).toContain("100 MB");
   });
 
   it("solo programa entre 10 minutos y 30 días", () => {

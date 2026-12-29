@@ -1,5 +1,7 @@
 "use client";
 
+import { useRemembered } from "@/lib/remembered";
+import { Loading } from "@/components/ui/loading";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Copy, Megaphone, Pencil, Trash2 } from "lucide-react";
@@ -16,7 +18,7 @@ import { freeArt } from "@/lib/flyer/layout";
 import { matchesAllTerms } from "@/lib/search";
 
 export function FreeFlyersClient() {
-  const [flyers, setFlyers] = useState<SavedFreeFlyer[] | null>(null);
+  const [flyers, setFlyers] = useRemembered<SavedFreeFlyer[] | null>("volantes", null);
   const [failed, setFailed] = useState(false);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
@@ -58,7 +60,7 @@ export function FreeFlyersClient() {
     <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
       {error && <p role="alert" className="text-sm text-danger-text">{error}</p>}
       {failed ? <LoadError message="No se pudieron cargar los volantes." detail="Reintenta para ver los que tienes guardados." onRetry={() => void load()} />
-        : flyers === null ? <p className="text-sm text-muted-foreground">Cargando volantes…</p>
+        : flyers === null ? <Loading kind="cards" rows={3} label="Cargando volantes…" />
         : flyers.length === 0 ? <EmptyState icon={Megaphone} title="Aún no hay volantes" description="Los de propiedades se crean desde Inventario, en Descargar." action={<AddButton onClick={() => setEditing("new")}>Crear volante</AddButton>} /> : <>
           <ModuleSearch value={query} onChange={setQuery} placeholder="Buscar por nombre, título o contacto…" resultCount={filtered.length} />
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">

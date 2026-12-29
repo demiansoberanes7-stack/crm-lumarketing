@@ -9,6 +9,7 @@ import { LimitedInput } from "@/components/ui/limited-field";
 import { PDF_TEXT_LIMITS } from "@/lib/pdf-text-limits";
 import { Label } from "@/components/ui/label";
 import { DEFAULT_FICHA_DESIGN, type FichaDesign } from "@/lib/business-settings";
+import { Loading } from "@/components/ui/loading";
 
 const TEXT_FIELDS: Array<{ key: "headerText" | "subtitle" | "cta" | "flyerTagline" | "footer" | "notice"; label: string; limit: number }> = [
   { key: "headerText", label: "Encabezado", limit: PDF_TEXT_LIMITS.fichaHeader },
@@ -89,7 +90,7 @@ export function SheetDesignClient() {
   }
 
   if (loadFailed) return <LoadError message="No se pudo cargar el diseño de las fichas." onRetry={() => void load()} />;
-  if (!loaded) return <p className="text-sm text-muted-foreground">Cargando…</p>;
+  if (!loaded) return <Loading kind="form" rows={4} label="Cargando…" />;
 
   return (
     <div className="space-y-4">

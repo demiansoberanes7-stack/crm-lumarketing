@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
+import { Loading } from "@/components/ui/loading";
 
 /* ─── Types ─── */
 interface AdsMetric {
@@ -454,7 +455,7 @@ export function AnalyticsClient() {
                 No se pudieron cargar las métricas del pipeline. Recarga la página para reintentar.
               </p>
             ) : (
-              <p className="text-sm text-muted-foreground">Cargando datos del pipeline…</p>
+              <Loading kind="list" rows={4} label="Cargando datos del pipeline…" />
             )}
           </div>
 
