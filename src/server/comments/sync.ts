@@ -18,6 +18,7 @@ import type { TikTokCredentials } from "@/server/tiktok/credentials";
 import { getTikTokCredentialsByOrg } from "@/server/tiktok/credentials";
 import {
   COMMENT_IDENTITY_PREFIX,
+  captionForStorage,
   commentContactIdentity,
   type SocialCommentPlatform,
 } from "@/lib/comment-thread";
@@ -71,7 +72,7 @@ async function upsertCommentIntoInbox(input: {
       platform,
       externalCommentId: comment.externalCommentId,
       postExternalId: comment.postExternalId,
-      postCaption: comment.postCaption,
+      postCaption: captionForStorage(comment.postCaption),
       authorExternalId: comment.authorExternalId,
       // La URL de la publicación no tiene columna propia: se guarda en `raw`
       // y el hilo la lee de ahí. Sin ella la tarjeta de la publicación queda
