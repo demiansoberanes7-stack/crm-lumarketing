@@ -27,8 +27,25 @@ export class SuspendedError extends UnauthorizedError {
   }
 }
 
-/** Una sola lectura de sesión por petición, la pida quien la pida. */
-const readSession = cache(async () => getAuth().api.getSession({ headers: await headers() }));
+const readings = new WeakMap<object, ReturnType<typeof fetchSession>>();
+const fetchSession = async (requestHeaders: Awaited<ReturnType<typeof headers>>) => getAuth().api.getSession({ headers: requestHeaders });
+
+/**
+ * Una sola lectura de sesión por petición, la pida quien la pida. `cache` de
+ * React solo recuerda al pintar pantallas: en las rutas de API cada llamada
+ * volvía a consultar la sesión y el usuario. Next entrega el mismo objeto de
+ * cabeceras durante toda la petición, así que ese es el testigo.
+ */
+const readSession = cache(async () => {
+  const requestHeaders = await headers();
+  const known = readings.get(requestHeaders);
+  if (known) return known;
+  const reading = fetchSession(requestHeaders);
+  readings.set(requestHeaders, reading);
+  // Una falla de la base no se recuerda.
+  reading.catch(() => readings.delete(requestHeaders));
+  return reading;
+});
 
 /** Para no cerrar la sesión de quien está mirando la lista. */
 export const currentSessionId = async (): Promise<string | null> => (await readSession())?.session.id ?? null;

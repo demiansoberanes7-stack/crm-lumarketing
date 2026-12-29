@@ -1,9 +1,8 @@
-import { createReadStream, existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { resolve, sep } from "node:path";
-import { Readable } from "node:stream";
 import { CATALOG_DIR } from "@/lib/product-images";
-import { isSocialFile, isSocialVideo } from "@/lib/social-posts";
+import { isSocialFile } from "@/lib/social-posts";
 
 /**
  * Rutas de archivo bajo `MEDIA_DIR`, siempre contenidas en el directorio del
@@ -67,15 +66,6 @@ export function isPublicMediaPath(segments: string[]): boolean {
   return segments.length === 1 && segments[0]!.startsWith("logo-");
 }
 
-function acceptsWebp(accept: string | null | undefined): boolean {
-  return (accept ?? "").split(",").some((entry) => {
-    const [type, ...parameters] = entry.trim().toLowerCase().split(";");
-    if (type !== "image/webp") return false;
-    const quality = parameters.map((parameter) => parameter.trim()).find((parameter) => parameter.startsWith("q="));
-    return !quality || Number(quality.slice(2)) > 0;
-  });
-}
-
 /**
  * Ruta absoluta del archivo `orgId/…segments`, o `null` si algún segmento es
  * inválido o si la ruta resuelta sale del directorio del negocio.
@@ -122,75 +112,16 @@ export async function removeOrganizationMedia(orgId: string): Promise<boolean> {
   return true;
 }
 
-/**
- * Respuesta de la media pública.
- *
- * Las dos rutas bajo `/api/media/public/[orgId]` (un segmento y catch-all)
- * hacían lo mismo por separado y divergieron: una conocía GIF y WEBP y la otra
- * no, así que el mismo archivo se veía distinto según cuántos segmentos tuviera
- * su URL. Aquí está la única implementación; la de un segmento es un alias
- * histórico porque esa forma es la que ya está guardada en `organization`.
- *
- * Lo que no está en la lista pública sale como **404, no 403**: esta ruta no
- * tiene sesión, y un 403 sería la confirmación gratis de que el archivo del
- * cliente existe. Lo mismo para la ruta inválida que para el archivo perdido.
- */
-export function publicMediaResponse(orgId: string, segments: string[], accept?: string | null, range: string | null = null): Response {
-  if (!isPublicMediaPath(segments)) {
-    return Response.json({ error: "not found" }, { status: 404 });
-  }
-  const filePath = resolveMediaFile(orgId, ...segments);
-  if (filePath === null) {
-    return Response.json({ error: "invalid path" }, { status: 422 });
-  }
-  if (isSocialVideo(segments.at(-1)!)) return videoResponse(filePath, range);
-  let data: Buffer;
-  try {
-    data = readFileSync(filePath);
-  } catch {
-    return Response.json({ error: "not found" }, { status: 404 });
-  }
-  const ext = segments.at(-1)?.split(".").pop()?.toLowerCase() ?? "";
-  let mime = PUBLIC_MIME[ext] ?? "application/octet-stream";
-  if (acceptsWebp(accept) && mime.startsWith("image/") && mime !== "image/webp") {
-    const optimized = resolveMediaFile(orgId, ...segments.slice(0, -1), `${segments.at(-1)!}.optimized.webp`);
-    if (optimized) {
-      try {
-        data = readFileSync(optimized);
-        mime = "image/webp";
-      } catch {
-        // Serve the original until the WebP sidecar exists.
-      }
-    }
-  }
-  return new Response(new Uint8Array(data), { headers: mediaHeaders(mime) });
-}
-
-/** Por partes: Safari y Meta lo piden así, y un video completo no cabe en memoria muchas veces. */
-function videoResponse(filePath: string, rangeHeader: string | null): Response {
-  const size = statSync(filePath, { throwIfNoEntry: false })?.size;
-  if (size === undefined) return Response.json({ error: "not found" }, { status: 404 });
-  const range = parseByteRange(rangeHeader, size);
-  if (range === "invalid") return new Response(null, { status: 416, headers: { "content-range": `bytes */${size}` } });
-  const { start, end } = range ?? { start: 0, end: size - 1 };
-  return new Response(Readable.toWeb(createReadStream(filePath, { start, end })) as ReadableStream<Uint8Array>, {
-    status: range ? 206 : 200,
-    headers: {
-      ...mediaHeaders(filePath.endsWith(".mov") ? "video/quicktime" : "video/mp4"),
-      "accept-ranges": "bytes", "content-length": String(end - start + 1),
-      ...(range ? { "content-range": `bytes ${start}-${end}/${size}` } : {}),
-    },
-  });
-}
-
 /** Lo que se sirve sin sesión; lo desconocido sale como archivo opaco. */
-const PUBLIC_MIME: Record<string, string> = {
+export const PUBLIC_MIME: Record<string, string> = {
   png: "image/png",
   svg: "image/svg+xml",
   jpg: "image/jpeg",
   jpeg: "image/jpeg",
   webp: "image/webp",
   gif: "image/gif",
+  mp4: "video/mp4",
+  mov: "video/quicktime",
 };
 
 /**
@@ -248,19 +179,19 @@ export function assetContentType(mime: string | null | undefined): string {
  */
 export function assetViewHeaders(
   storedMime: string | null | undefined,
-  fileName?: string | null
+  fileName?: string | null,
+  download = false
 ): Record<string, string> {
   const type = assetContentType(storedMime);
   const inline = type !== "application/octet-stream";
-  const safeName = (fileName ?? "").replace(/[^\w. -]/g, "_");
   return {
     "content-type": type,
     "x-content-type-options": "nosniff",
     vary: "Accept",
     // El contenido de un asset es inmutable; privado por sesión.
     "cache-control": "private, max-age=86400",
-    ...(safeName
-      ? { "content-disposition": `${inline ? "inline" : "attachment"}; filename="${safeName}"` }
+    ...(fileName || download
+      ? { "content-disposition": contentDisposition(inline && !download ? "inline" : "attachment", fileName || "archivo") }
       : {}),
   };
 }
@@ -279,3 +210,19 @@ export function parseByteRange(
   const end = match[1] && match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
   return start > end || start >= size ? "invalid" : { start, end };
 }
+
+/**
+ * Nombre original en la descarga. `filename*` lleva acentos y ñ (RFC 6266); el
+ * simple es el respaldo para clientes viejos. Sin saltos de línea ni comillas
+ * no hay forma de colar otra cabecera.
+ */
+export function contentDisposition(kind: "inline" | "attachment", fileName: string): string {
+  const name = [...fileName.normalize("NFC")].slice(0, 200).join("").replace(/[\u0000-\u001f\u007f/\\]/g, "_").replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, "_")|| "archivo";
+  const plain = name.replace(/[^\x20-\x7e]|["%]/g, "_");
+  const encoded = encodeURIComponent(name).replace(/['()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
+  return `${kind}; filename="${plain}"; filename*=UTF-8''${encoded}`;
+}
+
+/** Las filas del chat guardan `<negocio>/<archivo>`; el resto, la ruta dentro del negocio. */
+export const withinOrganization = (organizationId: string, path: string) =>
+  path.startsWith(`${organizationId}/`) ? path.slice(organizationId.length + 1) : path;

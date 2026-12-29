@@ -1,5 +1,4 @@
-import { readFileSync } from "node:fs";
-import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
+import { mkdir, unlink, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
@@ -15,6 +14,8 @@ import {
   sniffProductImage,
 } from "@/lib/product-images";
 import { resolveMediaFile } from "@/server/media-path";
+import sharp from "sharp";
+import { documentPhoto } from "@/server/files/variants";
 import { optimizedWebpStoragePath, writeOptimizedWebp } from "@/server/media-optimization";
 
 /**
@@ -206,6 +207,8 @@ export async function addProductImage(input: {
   }
 
   const id = newId("productImage");
+  // Medidas como se ve la foto: la cámara guarda aparte el giro.
+  const upright = await sharp(input.bytes).metadata().then((info) => info.autoOrient, () => null);
 
   // Contar, decidir y escribir van bajo el mismo candado: dos subidas paralelas
   // verían el mismo `existingCount` y dejarían una foto más allá del tope.
@@ -282,8 +285,8 @@ export async function addProductImage(input: {
           storagePath,
           mimeType: checked.image.mime,
           bytes: input.bytes.length,
-          width: checked.image.width,
-          height: checked.image.height,
+          width: upright?.width ?? checked.image.width,
+          height: upright?.height ?? checked.image.height,
           fichaStoragePath,
           fichaMimeType: variantBytes ? "image/jpeg" : null,
           fichaBytes: variantBytes?.length ?? null,
@@ -583,17 +586,9 @@ export async function productImageFilesForPdf(
     );
   const files: ProductPhotoFile[] = [];
   for (const row of rows) {
-    const absolute = resolveMediaFile(organizationId, ...row.storagePath.split("/"));
-    if (!absolute) continue;
-    try {
-      files.push({
-        data: readFileSync(absolute),
-        mimeType: row.mimeType,
-        fileName: row.storagePath.split("/").pop() ?? `${productId}.jpg`,
-      });
-    } catch {
-      // Una foto ausente no debe impedir descargar el resto del seguimiento.
-    }
+    // Una foto ausente no debe impedir descargar el resto del seguimiento.
+    const photo = await documentPhoto(organizationId, row.storagePath, row.mimeType);
+    if (photo) files.push({ data: photo.data, mimeType: photo.mimeType, fileName: photoName(row.storagePath, photo.mimeType) });
   }
   return files;
 }
@@ -619,24 +614,12 @@ export async function primaryImageFilesForChat(
   const files: Record<string, ProductPhotoFile> = {};
   const unreadable: string[] = [];
   for (const [productId, cover] of Object.entries(snapshots)) {
-    const absolute = resolveMediaFile(organizationId, ...cover.storagePath.split("/"));
-    let data: Buffer | null = null;
-    if (absolute !== null) {
-      try {
-        data = readFileSync(absolute);
-      } catch {
-        data = null;
-      }
-    }
-    if (data === null) {
+    const photo = await documentPhoto(organizationId, cover.storagePath, cover.mimeType);
+    if (!photo) {
       unreadable.push(productId);
       continue;
     }
-    files[productId] = {
-      data,
-      mimeType: cover.mimeType,
-      fileName: cover.storagePath.split("/").pop() ?? `${productId}.jpg`,
-    };
+    files[productId] = { data: photo.data, mimeType: photo.mimeType, fileName: photoName(cover.storagePath, photo.mimeType) };
   }
   return { files, unreadable };
 }
@@ -650,13 +633,18 @@ export async function* galleryFilesForChat(
     .where(scoped(schema.productImage.organizationId, organizationId, eq(schema.productImage.productId, productId)))
     .orderBy(asc(schema.productImage.position), asc(schema.productImage.createdAt));
   for (const row of rows) {
-    const absolute = resolveMediaFile(organizationId, ...row.storagePath.split("/"));
-    const data = absolute && await readFile(absolute).catch(() => null);
-    yield data ? {
-      data,
-      mimeType: row.mimeType,
-      fileName: row.storagePath.split("/").pop() ?? `${productId}.jpg`,
-      publicUrl: catalogImageUrl(organizationId, row.storagePath),
+    const photo = await documentPhoto(organizationId, row.storagePath, row.mimeType);
+    yield photo ? {
+      data: photo.data,
+      mimeType: photo.mimeType,
+      fileName: photoName(row.storagePath, photo.mimeType),
+      publicUrl: `${catalogImageUrl(organizationId, row.storagePath)}${photo.converted ? "?v=doc" : ""}`,
     } : null;
   }
 }
+
+/** El nombre lleva la extensión de lo que de verdad se entrega. */
+const photoName = (storagePath: string, mimeType: string) => {
+  const name = storagePath.split("/").pop()!;
+  return mimeType === "image/jpeg" ? name.replace(/\.(?!jpe?g$)\w+$/i, ".jpg") : name;
+};

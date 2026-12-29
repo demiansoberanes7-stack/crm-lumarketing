@@ -60,12 +60,14 @@ export function maxImagesPerProduct(): number {
 }
 
 /**
- * Lado y megapíxeles máximos. El panel reduce las fotos grandes antes de subir;
- * estas cotas protegen la API directa y evitan que una foto vertical enorme
- * haga fallar la generación del PDF de la ficha.
+ * Lado y megapíxeles máximos: caben las fotos de 48 MP de un teléfono. Se guarda
+ * el original; los PDF y los envíos usan una copia a la medida
+ * (`documentPhoto` en `src/server/files/variants.ts`).
  */
-export const MAX_PRODUCT_IMAGE_SIDE = 4096;
-export const MAX_PRODUCT_IMAGE_PIXELS = 16_000_000;
+export const MAX_PRODUCT_IMAGE_SIDE = 12_000;
+export const MAX_PRODUCT_IMAGE_PIXELS = 50_000_000;
+/** Solo el JPEG se puede reducir sin abrirlo entero en memoria; una foto de cámara siempre lo es. */
+export const MAX_OTHER_IMAGE_PIXELS = 16_000_000;
 
 export type SniffedImage = {
   mime: ProductImageMime;
@@ -232,15 +234,16 @@ export function checkProductImageUpload(
     };
   }
   const pixels = image.width && image.height ? image.width * image.height : 0;
+  const maxPixels = image.mime === "image/jpeg" ? MAX_PRODUCT_IMAGE_PIXELS : MAX_OTHER_IMAGE_PIXELS;
   if (
     (image.width ?? 0) > MAX_PRODUCT_IMAGE_SIDE ||
     (image.height ?? 0) > MAX_PRODUCT_IMAGE_SIDE ||
-    pixels > MAX_PRODUCT_IMAGE_PIXELS
+    pixels > maxPixels
   ) {
     return {
       rejection: {
         code: "bad_dimensions",
-        message: `La foto es demasiado grande (máx. ${MAX_PRODUCT_IMAGE_SIDE} px por lado o ${MAX_PRODUCT_IMAGE_PIXELS / 1_000_000} MP). Súbela desde el panel para optimizarla.`,
+        message: `La foto es demasiado grande (máx. ${MAX_PRODUCT_IMAGE_SIDE} px por lado o ${maxPixels / 1_000_000} MP).`,
       },
     };
   }
@@ -262,4 +265,12 @@ export const MAX_ALT_TEXT = 255;
 export function normalizeAltText(value: string | null | undefined): string | null {
   const trimmed = (value ?? "").replace(/\s+/g, " ").trim().slice(0, MAX_ALT_TEXT);
   return trimmed.length > 0 ? trimmed : null;
+}
+
+/**
+ * La misma imagen en versión ligera: `thumb` para listas, `preview` para verla en
+ * pantalla. Solo cambia lo que sirve el propio CRM; un enlace externo queda igual.
+ */
+export function lighterImage(url: string, size: "thumb" | "preview"): string {
+  return /^\/api\/(media|contacts)\//.test(url) && !url.includes("?") ? `${url}?v=${size}` : url;
 }

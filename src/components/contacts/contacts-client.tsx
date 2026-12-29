@@ -1,5 +1,6 @@
 "use client";
 
+import { lighterImage } from "@/lib/product-images";
 import { recall, remember } from "@/lib/remembered";
 import {
   Users,
@@ -760,7 +761,7 @@ function ContactDetailDialog({
                   {note.attachments && note.attachments.length > 0 && <div className="mt-2 flex flex-wrap gap-2">
                     {note.attachments.map((attachment) => <a key={attachment.id} href={attachment.url} target="_blank" rel="noreferrer" aria-label="Abrir evidencia adjunta">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={attachment.url} alt="Evidencia adjunta a la nota" className="h-24 w-24 rounded-md border object-cover" loading="lazy" />
+                      <img src={lighterImage(attachment.url, "thumb")} alt="Evidencia adjunta a la nota" className="h-24 w-24 rounded-md border object-cover" loading="lazy" />
                     </a>)}
                   </div>}
                 </li>

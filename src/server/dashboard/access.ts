@@ -23,7 +23,9 @@ export type DashboardScope = {
  */
 export async function resolveDashboardScope(
   session: SessionContext,
-  requested: string | null
+  requested: string | null,
+  /** Las secciones que no pintan la lista de asesores se ahorran leerla. */
+  { withAdvisors = true }: { withAdvisors?: boolean } = {}
 ): Promise<DashboardScope | Response> {
   if (!canManageTeam(session.role)) {
     if (requested && requested !== session.userId) {
@@ -36,7 +38,7 @@ export async function resolveDashboardScope(
       advisors: [],
     };
   }
-  const advisors = (await listProjectMembers(session.organizationId)).map((member) => ({
+  const advisors = (withAdvisors || requested ? await listProjectMembers(session.organizationId) : []).map((member) => ({
     id: member.userId,
     name: member.name,
   }));

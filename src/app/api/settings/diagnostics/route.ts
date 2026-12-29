@@ -42,17 +42,18 @@ export const GET = withOwner(async (session, req: Request) => {
   if (!query.success) return apiError(422, "invalid_filter", "Filtros no válidos");
   const db = getDb();
   const { source, severity, before } = query.data;
-  const events = await db.execute(sql`SELECT id, source, severity, code, message, metadata, resolved_at::text AS resolved_at, created_at::text AS created_at FROM diagnostic_event
-    WHERE organization_id=${session.organizationId} AND created_at >= now() - interval '30 days'
-    ${source ? sql`AND source=${source}` : sql``} ${severity ? sql`AND severity=${severity}` : sql``}
-    ${before ? sql`AND created_at < (${before}::timestamptz AT TIME ZONE 'UTC')` : sql``}
-    ORDER BY created_at DESC, id DESC LIMIT 51`);
   // El estado sale de las mismas funciones que usan los canales para enviar:
   // una fila cuyo cifrado no abre cuenta como "sin configurar", no como
   // "conectada". Antes se leía la columna `status` en crudo y esta pantalla
   // decía "Credenciales guardadas" de tokens que ningún conector podía usar.
   const zernioOn = zernioWhatsappEnabled();
-  const [email, meta, waha, instagram, messenger, tiktok, zernio, mercadoLibre, webchat] = await Promise.all([
+  const [events, provider, email, meta, waha, instagram, messenger, tiktok, zernio, mercadoLibre, webchat] = await Promise.all([
+    db.execute(sql`SELECT id, source, severity, code, message, metadata, resolved_at::text AS resolved_at, created_at::text AS created_at FROM diagnostic_event
+    WHERE organization_id=${session.organizationId} AND created_at >= now() - interval '30 days'
+    ${source ? sql`AND source=${source}` : sql``} ${severity ? sql`AND severity=${severity}` : sql``}
+    ${before ? sql`AND created_at < (${before}::timestamptz AT TIME ZONE 'UTC')` : sql``}
+    ORDER BY created_at DESC, id DESC LIMIT 51`),
+    whatsappProvider(session.organizationId),
     db.execute(sql`SELECT count(*)::int AS count FROM email_account WHERE organization_id=${session.organizationId} AND enabled`),
     getCredentialsByOrg(session.organizationId),
     getWahaCredentialsByOrg(session.organizationId),
@@ -76,7 +77,7 @@ export const GET = withOwner(async (session, req: Request) => {
   }));
   // Credential status is explicitly not a live connection test.
   return Response.json({ events: page, nextCursor: events.length > 50 ? asUtcIso(events[49]?.created_at) : null,
-    status: { database: "Disponible", provider: await whatsappProvider(session.organizationId), channels: [...enabledChannels()], zernio: zernioStatus, meta: meta?.status ?? "not_configured", waha: waha?.status ?? "not_configured", instagram: instagram?.status ?? "not_configured", messenger: messenger?.status ?? "not_configured", tiktok: tiktok?.status ?? "not_configured", mercado_libre: mercadoLibre?.status ?? "not_configured", webchat: webchatStatus, emailAccounts: email[0]?.count ?? 0 }, retentionDays: 30 });
+    status: { database: "Disponible", provider, channels: [...enabledChannels()], zernio: zernioStatus, meta: meta?.status ?? "not_configured", waha: waha?.status ?? "not_configured", instagram: instagram?.status ?? "not_configured", messenger: messenger?.status ?? "not_configured", tiktok: tiktok?.status ?? "not_configured", mercado_libre: mercadoLibre?.status ?? "not_configured", webchat: webchatStatus, emailAccounts: email[0]?.count ?? 0 }, retentionDays: 30 });
 });
 
 export const PATCH = withOwner(async (session, req: Request) => {

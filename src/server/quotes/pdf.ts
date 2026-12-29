@@ -1,10 +1,9 @@
-import { readFileSync } from "node:fs";
+import { documentPhoto } from "@/server/files/variants";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage } from "pdf-lib";
 import { getQuote } from "./service";
 import { getBusinessSettings } from "@/server/business-settings";
 import { getBranding } from "@/server/branding";
 import { pdfInkOn } from "@/lib/branding";
-import { resolveMediaFile } from "@/server/media-path";
 import { clean, drawFooterInfo, fitLines, linesThatFit, tryLoadLogo, wrapText, fitText, money, PAGE_W, PAGE_H, MARGIN, CONTENT_W, textWidth } from "@/server/documents/pdf";
 
 const DARK = rgb(0.13, 0.13, 0.13);
@@ -82,14 +81,15 @@ async function embedCover(
   if (cached !== undefined) return cached;
 
   let cover: Cover | null = null;
-  if (!item.imageBytes || used.bytes + item.imageBytes <= IMAGE_BUDGET) {
-    const filePath = resolveMediaFile(organizationId, ...path.split("/"));
-    if (filePath) {
+  if (used.bytes < IMAGE_BUDGET) {
+    const photo = await documentPhoto(organizationId, path, item.imageMimeType);
+    // El peso guardado es el del original; el de una copia ligera solo se sabe al leerla.
+    if (photo && (photo.converted || used.bytes + (item.imageBytes ?? 0) <= IMAGE_BUDGET)) {
       try {
-        const data = readFileSync(filePath);
+        const { data } = photo;
         if (used.bytes + data.length <= IMAGE_BUDGET) {
           used.bytes += data.length;
-          const image = png ? await doc.embedPng(data) : await doc.embedJpg(data);
+          const image = photo.mimeType === "image/png" ? await doc.embedPng(data) : await doc.embedJpg(data);
           cover = { image, width: image.width, height: image.height };
         }
       } catch {

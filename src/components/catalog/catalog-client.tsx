@@ -1,5 +1,6 @@
 "use client";
 
+import { lighterImage } from "@/lib/product-images";
 import { useRemembered } from "@/lib/remembered";
 import { Loading } from "@/components/ui/loading";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -56,7 +57,7 @@ import { LimitedInput, LimitedTextarea } from "@/components/ui/limited-field";
 import { PDF_TEXT_LIMITS, shortenText } from "@/lib/pdf-text-limits";
 import { ImportInventoryDialog } from "@/components/catalog/import-inventory-dialog";
 import { ProductCosts } from "@/components/catalog/product-costs";
-import { createFichaVariant, optimizeProductImage, ProductImages } from "@/components/catalog/product-images";
+import { createFichaVariant, ProductImages } from "@/components/catalog/product-images";
 import { FormActionsMenu } from "@/components/catalog/form-actions-menu";
 import { LinkImportDialog } from "@/components/catalog/link-import-dialog";
 import { PendingPhotos } from "@/components/catalog/photo-tiles";
@@ -139,7 +140,7 @@ function ProductGallery({ product }: { product: Product }) {
       <div className="relative aspect-[16/9] w-full overflow-hidden border-b bg-subtle">
         {/* eslint-disable-next-line @next/next/no-img-element -- la foto vive en MEDIA_DIR con dimensiones arbitrarias y el negocio la sube ya comprimida; pasarla por el optimizador recodifica en cada petición y invalida la caché cada vez que cambia la portada. */}
         <img
-           src={current.fichaUrl ?? current.url}
+           src={lighterImage(current.fichaUrl ?? current.url, "preview")}
           alt={current.altText ?? product.name}
           width={current.width ?? undefined}
           height={current.height ?? undefined}
@@ -171,7 +172,7 @@ function ProductGallery({ product }: { product: Product }) {
               className="h-8 w-8 shrink-0 overflow-hidden rounded-sm border"
             >
               {/* eslint-disable-next-line @next/next/no-img-element -- misma razón que la imagen principal. */}
-               <img src={image.fichaUrl ?? image.url} alt="" className="h-full w-full object-cover" />
+               <img src={lighterImage(image.fichaUrl ?? image.url, "thumb")} alt="" loading="lazy" className="h-full w-full object-cover" />
             </button>
           ))}
         </div>
@@ -817,9 +818,8 @@ export function CatalogClient({
   async function uploadPendingImage(productId: string, file: File): Promise<string | null> {
     try {
       const imageForm = new FormData();
-      const uploadFile = await optimizeProductImage(file);
-      imageForm.set("file", uploadFile);
-      imageForm.set("ficha", await createFichaVariant(uploadFile));
+      imageForm.set("file", file);
+      imageForm.set("ficha", await createFichaVariant(file));
       const response = await fetch(`/api/catalog/${productId}/images`, { method: "POST", body: imageForm });
       if (response.ok) return null;
       const data = await response.json().catch(() => null) as { error?: { message?: string } } | null;

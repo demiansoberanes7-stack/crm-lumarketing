@@ -1,4 +1,5 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
@@ -133,7 +134,15 @@ export async function saveMediaFile(
 ): Promise<string> {
   const file = mediaFilePath(organizationId, assetId);
   await mkdir(path.dirname(file), { recursive: true });
-  await writeFile(file, data);
+  // Archivo nuevo y cambio de nombre: nadie lee uno a medias y, si dos copias
+  // iguales comparten espacio, volver a guardar una no toca la otra.
+  const temporary = `${file}.${randomUUID()}.tmp`;
+  try {
+    await writeFile(temporary, data, { flag: "wx" });
+    await rename(temporary, file);
+  } finally {
+    await rm(temporary, { force: true }).catch(() => undefined);
+  }
   await writeOptimizedWebp(organizationId, assetId, data, mimeType);
   return path.join(organizationId, assetId); // ruta relativa persistida en BD
 }

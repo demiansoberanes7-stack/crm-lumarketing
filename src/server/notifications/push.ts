@@ -68,6 +68,15 @@ export async function registerDevice(person: Person, input: SubscriptionInput, u
   const endpointHash = hash(input.endpoint);
   const secret = encryptSecret(JSON.stringify({ endpoint: input.endpoint, keys: input.keys }));
   const fields = { userId: person.userId, subscriptionCipher: secret.cipher, subscriptionIv: secret.iv, subscriptionTag: secret.tag, ...describeDevice(userAgent), status: "activa" as const, lastError: null, lastSeenAt: new Date() };
+  // Lo de todos los días: el mismo navegador avisa que sigue aquí. Dos sentencias
+  // en una vuelta, en vez de una transacción de seis.
+  if (!input.replaces) {
+    const [, [again]] = await Promise.all([
+      getDb().delete(d).where(and(eq(d.endpointHash, endpointHash), ne(d.userId, person.userId))),
+      getDb().update(d).set(fields).where(own(person, eq(d.endpointHash, endpointHash))).returning(),
+    ]);
+    if (again) return shown(again);
+  }
   return getDb().transaction(async (tx) => {
     // Un navegador es de quien lo está usando: si antes entró otra persona, deja de recibir ahí. Cruza negocios a propósito.
     await tx.delete(d).where(and(eq(d.endpointHash, endpointHash), ne(d.userId, person.userId)));
