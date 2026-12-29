@@ -17,7 +17,7 @@ const open = (cipher, iv, tag) => {
   return Buffer.concat([decipher.update(Buffer.from(cipher, "base64")), decipher.final()]).toString();
 };
 const tryOpen = (text) => { try { return open(...text); } catch { return null; } };
-const NEEDS = { analytics: ["https://www.googleapis.com/auth/analytics.readonly"], "search-console": ["https://www.googleapis.com/auth/webmasters.readonly"], ads: ["https://www.googleapis.com/auth/adwords"] };
+const NEEDS = { analytics: ["https://www.googleapis.com/auth/analytics.readonly"], "search-console": ["https://www.googleapis.com/auth/webmasters.readonly"], ads: ["https://www.googleapis.com/auth/adwords"], "ads-ventas": ["https://www.googleapis.com/auth/adwords", "https://www.googleapis.com/auth/datamanager"], "ads-calificados": ["https://www.googleapis.com/auth/adwords", "https://www.googleapis.com/auth/datamanager"] };
 
 const key = Buffer.from(env.ENCRYPTION_KEY ?? "", "base64");
 say("ENCRYPTION", key.length === 32 ? "OK" : "ERROR", key.length === 32 ? "claves v1" : "ENCRYPTION_KEY debe ser 32 bytes en base64");
@@ -35,7 +35,7 @@ else {
     const secret = sealed && tryOpen(sealed);
     say("GOOGLE OAUTH", !app ? "NEEDS_CONFIGURATION" : secret ? "OK" : "ERROR", !app ? "registra la app en Ajustes → Google" : secret ? "" : "la clave guardada no abre con esta ENCRYPTION_KEY");
     const links = await sql`select l.service, l.organization_id, l.resource_id, c.id, c.status, c.scopes, c.last_error, c.refresh_token, c.client_id from google_service_link l join google_connection c on c.id = l.connection_id and c.organization_id = l.organization_id order by 1`;
-    for (const [service, label] of [["analytics", "ANALYTICS"], ["search-console", "SEARCH CONSOLE"], ["ads", "GOOGLE ADS"]]) {
+    for (const [service, label] of [["analytics", "ANALYTICS"], ["search-console", "SEARCH CONSOLE"], ["ads", "GOOGLE ADS"], ["ads-ventas", "VENTAS A GOOGLE ADS"], ["ads-calificados", "CALIFICADOS A GOOGLE ADS"]]) {
       const rows = links.filter((row) => row.service === service);
       if (!rows.length) { say(label, "NOT_CONNECTED"); continue; }
       for (const row of rows) {

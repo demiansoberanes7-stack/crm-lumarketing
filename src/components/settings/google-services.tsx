@@ -2,18 +2,18 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { BarChart3, CalendarDays, Megaphone, Search } from "lucide-react";
+import { BarChart3, CalendarDays, Megaphone, Search, Send } from "lucide-react";
 import { GoogleFileForm, PropertyNumberForm } from "@/components/settings/google-file-form";
 import { LoadError } from "@/components/load-error";
 import { request, when } from "@/components/notifications/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { confirmAction } from "@/components/ui/confirm";
-import { GOOGLE_SERVICE_KEYS, GOOGLE_SERVICES, type GoogleConnectionView, type GoogleResource, type GoogleService, type GoogleServiceView } from "@/lib/google-services";
+import { GOOGLE_SERVICE_KEYS, GOOGLE_SERVICES, isResultService, type GoogleConnectionView, type GoogleResource, type GoogleService, type GoogleServiceView } from "@/lib/google-services";
 import type { GoogleReport } from "@/server/google/services";
 import { Loading } from "@/components/ui/loading";
 
-const ICONS = { analytics: BarChart3, "search-console": Search, ads: Megaphone } as const;
+const ICONS = { analytics: BarChart3, "search-console": Search, ads: Megaphone, "ads-ventas": Send, "ads-calificados": Send } as const;
 type Overview = { connections: GoogleConnectionView[]; services: GoogleServiceView[] };
 const selectClass = "mt-1 h-11 w-full rounded-md border bg-background px-3 text-sm";
 
@@ -30,7 +30,7 @@ export function GoogleServices({ ready, result }: { ready: boolean; result: { ok
   useEffect(() => { if (result) window.history.replaceState({}, "", window.location.pathname); }, [result]);
   return (
     <div className="space-y-4">
-      <header><h2 className="text-xl font-semibold">Google</h2><p className="text-sm text-text-2">Conecta tu cuenta y mira tus cifras aquí. El CRM solo las consulta; no cambia nada en tus cuentas.</p></header>
+      <header><h2 className="text-xl font-semibold">Google</h2><p className="text-sm text-text-2">Conecta tu cuenta y mira tus cifras aquí. El CRM no cambia nada en tus cuentas. Solo manda datos a Google en las tarjetas que lo dicen.</p></header>
       {result && <p role={result.ok ? "status" : "alert"} className={result.ok ? "rounded-md border border-success-soft bg-success-tint p-3 text-sm text-success-text" : "rounded-md border border-danger-soft bg-danger-tint p-3 text-sm text-danger-text"}>{result.text}</p>}
       {!ready && <p className="rounded-md border border-warning-soft bg-warning-tint p-3 text-sm text-warning-text">Para usar el botón «Conectar» falta registrar la aplicación de Google. Lo hace una sola vez quien opera el sistema. Google Analytics también se puede conectar con un archivo JSON.</p>}
       {error && <LoadError message={error} onRetry={() => void load()} />}
@@ -81,7 +81,7 @@ function ServiceCard({ service, ready, data, reload }: { service: GoogleService;
     if (response.ok) { setResources(null); setMessage(null); await reload(); } else setMessage({ ok: false, text: response.message });
   }
   async function remove() {
-    if (!(await confirmAction({ title: `¿Desconectar ${info.label}?`, description: "Dejarás de ver sus cifras aquí. En Google no se borra nada.", confirmLabel: "Desconectar", tone: "danger" }))) return;
+    if (!(await confirmAction({ title: `¿Desconectar ${info.label}?`, description: isResultService(service) ? "Google dejará de recibir estos resultados. Lo ya enviado se queda allá." : "Dejarás de ver sus cifras aquí. En Google no se borra nada.", confirmLabel: "Desconectar", tone: "danger" }))) return;
     const response = await request("/api/google/disconnect", "POST", { service });
     if (!response.ok) setMessage({ ok: false, text: response.message });
     setResources(null);
@@ -106,8 +106,8 @@ function ServiceCard({ service, ready, data, reload }: { service: GoogleService;
       {link && !healthy && <p role="alert" className="text-sm text-danger-text">{connection?.message ?? "Falta un permiso. Vuelve a conectar."}</p>}
       {message && <p role={message.ok ? "status" : "alert"} className={message.ok ? "text-sm text-success-text" : "text-sm text-danger-text"}>{message.text}</p>}
       {resources && (resources.length === 0
-        ? <p className="text-sm text-text-2">Esta cuenta no tiene acceso a ningún recurso de {info.label}. {file ? "En Analytics agrega su correo como Lector, o escribe el número de la propiedad." : "Pide acceso a quien lo administra o conecta otra cuenta."}</p>
-        : <label className="block text-sm font-semibold">Elige qué ver
+        ? <p className="text-sm text-text-2">Esta cuenta no tiene acceso a ningún recurso de {info.label}. {isResultService(service) ? "En Google Ads crea una conversión nueva de tipo «Importar» desde clics y vuelve aquí." : file ? "En Analytics agrega su correo como Lector, o escribe el número de la propiedad." : "Pide acceso a quien lo administra o conecta otra cuenta."}</p>
+        : <label className="block text-sm font-semibold">{isResultService(service) ? "Elige a qué conversión avisar" : "Elige qué ver"}
             <select className={selectClass} defaultValue="" disabled={busy} onChange={(event) => void choose(event.target.value)}>
               <option value="" disabled>{busy ? "Comprobando…" : `${info.resource}…`}</option>
               {groups.map((group) => <optgroup key={group} label={group || info.label}>{resources.filter((item) => (item.group ?? "") === group).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</optgroup>)}

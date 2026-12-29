@@ -59,7 +59,7 @@ export async function getConnectionsStatus(organizationId: string) {
 
   // Google Ads se conecta en la misma pantalla que Analytics, pero no es la misma tarjeta.
   const ads = googleData.services.find((item) => item.service === "ads");
-  const visits = googleData.services.filter((item) => item.service !== "ads");
+  const visits = googleData.services.filter((item) => item.service === "analytics" || item.service === "search-console");
   const healthy = (items: typeof googleData.services) => items.every((item) => googleData.connections.find((owner) => owner.id === item.connectionId)?.status === "connected");
 
   return {

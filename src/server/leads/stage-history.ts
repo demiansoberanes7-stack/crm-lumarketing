@@ -6,6 +6,7 @@ import { scoped } from "@/lib/db/tenant";
 import { syncContactType } from "@/server/leads/contact-type";
 import type { LossReason, StageChangeSource, StageKind } from "@/lib/types";
 import { reportStageChange } from "@/server/attribution/conversions";
+import { queueGoogleConversions } from "@/server/google/conversions";
 import { reportFormLeadStage } from "@/server/meta-leads/events";
 import { publishWebhook } from "@/server/webhooks/dispatcher";
 import { ensurePipelineSchema } from "./pipeline-schema";
@@ -270,6 +271,9 @@ export async function moveLeadToStage(input: MoveInput): Promise<MoveResult> {
       toStageId: result.lead.stageId,
     });
   }
+
+  // Lo mismo hacia Google Ads, si conectó esas tarjetas: aquí solo se anota.
+  if (result.ok && result.changed && !movingArchivedLead) await queueGoogleConversions(input.organizationId, result.lead.id);
 
   // Webhooks de salida: el sistema externo del dueño se entera del movimiento
   // por aquí. Best-effort y ya fuera de la transacción, igual que arriba.

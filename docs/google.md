@@ -89,6 +89,15 @@ Visitas, usuarios, canales, páginas de entrada, campañas, eventos y ciudades d
 Si Google no entrega una parte, el Dashboard dice cuál. Sin los totales se muestra el error,
 no un cero. La medición de la página de inventario está en [trazabilidad.md](trazabilidad.md).
 
+## Resultados de vuelta a Google Ads
+
+Dos tarjetas aparte, apagadas hasta conectarlas y elegir una conversión de tipo «Importar desde clics»:
+«Ventas» y «Prospectos calificados». Al llegar la oportunidad a esa etapa se anota en
+`google_conversion`; una hora después, si sigue siendo cierto, se manda por Data Manager API el
+identificador del clic, la fecha y el monto (lo que se va a cobrar por el cierre). Ningún dato personal.
+Hasta 5 intentos. Después se pregunta a Google si la contó. Solo salen contactos con un clic de Google
+de los últimos 90 días. Falta activar «Data Manager API» en el proyecto de Google Cloud.
+
 ## Pendiente
 
 - Probarlo con una cuenta real de Google.

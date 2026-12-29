@@ -22,8 +22,26 @@ export const GOOGLE_SERVICES = {
     access: "consulta", resource: "Cuenta",
     apis: ["Google Ads API"],
   },
+  "ads-ventas": {
+    label: "Ventas a Google Ads",
+    description: "Le avisa a Google qué clics terminaron en venta y por cuánto, para que busque más gente así. Solo manda el clic, la fecha y el monto; nunca nombre, teléfono ni correo.",
+    scopes: ["https://www.googleapis.com/auth/adwords", "https://www.googleapis.com/auth/datamanager"],
+    access: "envío de conversiones", resource: "Conversión",
+    apis: ["Google Ads API", "Data Manager API"],
+  },
+  "ads-calificados": {
+    label: "Prospectos calificados a Google Ads",
+    description: "Le avisa a Google qué clics llegaron a la etapa de calificado. Sirve cuando todavía hay pocas ventas. Tampoco manda datos personales.",
+    scopes: ["https://www.googleapis.com/auth/adwords", "https://www.googleapis.com/auth/datamanager"],
+    access: "envío de conversiones", resource: "Conversión",
+    apis: ["Google Ads API", "Data Manager API"],
+  },
 } as const;
 export type GoogleService = keyof typeof GOOGLE_SERVICES;
+/** Las que mandan resultados a Google; las demás solo leen. */
+export const GOOGLE_RESULT_SERVICES = ["ads-ventas", "ads-calificados"] as const satisfies GoogleService[];
+export type GoogleResultService = (typeof GOOGLE_RESULT_SERVICES)[number];
+export const isResultService = (service: GoogleService): service is GoogleResultService => (GOOGLE_RESULT_SERVICES as readonly string[]).includes(service);
 export const GOOGLE_SERVICE_KEYS = Object.keys(GOOGLE_SERVICES) as GoogleService[];
 export const isGoogleService = (value: unknown): value is GoogleService => typeof value === "string" && Object.hasOwn(GOOGLE_SERVICES, value);
 

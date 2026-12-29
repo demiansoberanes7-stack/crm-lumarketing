@@ -7,8 +7,8 @@
 | --- | --- |
 | Pantallas | 105 |
 | Direcciones de API | 414 |
-| Tablas declaradas en `schema.ts` | 193 |
-| Migraciones registradas | 191 (última: `0200_advisor_application`, `when` 1798700000057) |
+| Tablas declaradas en `schema.ts` | 194 |
+| Migraciones registradas | 192 (última: `0201_google_conversion`, `when` 1798700000058) |
 | Procesos de fondo | 27 |
 | Variables de entorno | 92 |
 
@@ -981,6 +981,7 @@
 | `google_business_location` | `googleBusinessLocation` | Ubicaciones (locales) del negocio en Google Business Profile. |
 | `google_business_review` | `googleBusinessReview` | Reseñas públicas. |
 | `google_connection` | `googleConnection` | Cuenta de Google autorizada por un negocio (migración 0175). |
+| `google_conversion` | `googleConversion` | Venta o prospecto calificado que se le devuelve a Google Ads (migración 0201). |
 | `google_credentials` | `googleCredentials` |  |
 | `google_oauth_state` | `googleOauthState` | Estado pendiente de un flujo OAuth de Google (un solo uso, ~10 minutos). |
 | `google_service_link` | `googleServiceLink` | Qué cuenta y qué propiedad usa cada servicio de Google en un negocio. |
