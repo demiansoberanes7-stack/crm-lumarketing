@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { confirmAction } from "@/components/ui/confirm";
 import { ACCESS_LOG_DAYS } from "@/lib/admin-operations";
 import { AdminBackupsPanel } from "@/components/settings/admin-backups-panel";
+import { Loading } from "@/components/ui/loading";
 
 type OrganizationOption = { id: string; name: string };
 type QueueCount = { queue: string; status: string; count: number };
@@ -244,7 +245,7 @@ export function AdminOperationsPanel() {
       </header>
       {error && <p role="alert" className="rounded-md border border-danger-soft bg-danger-tint p-3 text-sm text-danger-text">{error}</p>}
       {notice && <p role="status" className="rounded-md border border-success-soft bg-success-tint p-3 text-sm text-success-text">{notice}</p>}
-      {loading && !snapshot ? <p role="status" className="text-sm text-muted-foreground">Cargando operaciones…</p> : snapshot ? (
+      {loading && !snapshot ? <Loading kind="form" rows={4} label="Cargando operaciones…" /> : snapshot ? (
         <>
           <Card>
             <CardHeader><CardTitle className="text-sm">Conexiones guardadas · {snapshot.organizations.find((item) => item.id === organizationId)?.name ?? "Negocio"}</CardTitle></CardHeader>

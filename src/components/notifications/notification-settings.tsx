@@ -15,6 +15,7 @@ import { EmailSettings } from "./email-settings";
 import { Check, Field, selectClass, Tabs } from "./fields";
 import { PriorityBadge } from "./notification-row";
 import { RuleForm } from "./rule-form";
+import { Loading } from "@/components/ui/loading";
 
 export type Rule = Omit<RuleInput, "eventType"> & { id: string; eventType: EventType; systemKey: string | null; scope: Scope; summary: string };
 export type Group = { id: string; name: string; systemKey: string | null; userIds: string[] };
@@ -32,7 +33,7 @@ export function NotificationSettings({ push = false }: { push?: boolean }) {
   }, []);
   useEffect(() => { void load(); }, [load]);
 
-  if (!overview) return error ? <LoadError message={error} onRetry={() => void load()} /> : <p className="text-sm text-text-2">Cargando…</p>;
+  if (!overview) return error ? <LoadError message={error} onRetry={() => void load()} /> : <Loading kind="list" rows={4} label="Cargando…" />;
   return (
     <div className="max-w-3xl space-y-5">
       <header>
@@ -212,7 +213,7 @@ function History() {
     await load();
   }
 
-  if (!data) return error ? <LoadError message={error} onRetry={() => void load()} /> : <p className="text-sm text-text-2">Cargando…</p>;
+  if (!data) return error ? <LoadError message={error} onRetry={() => void load()} /> : <Loading kind="list" rows={4} label="Cargando…" />;
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2">

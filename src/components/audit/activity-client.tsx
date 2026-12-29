@@ -12,6 +12,7 @@ import { AUDIT_ACTIONS, AUDIT_MODULES, type AuditAction } from "@/lib/audit/cata
 import { teamRoleLabel } from "@/lib/auth/team-roles";
 import { cn } from "@/lib/utils";
 import { useTapAway } from "@/lib/use-tap-away";
+import { Loading } from "@/components/ui/loading";
 
 type Event = {
   id: string; at: string; actor: string; actorRole: string; module: string; action: AuditAction; recordLabel: string | null; detail: string | null;
@@ -81,7 +82,7 @@ export function ActivityClient() {
         </div>
       )}
       {error && <LoadError message={error} onRetry={() => void load()} />}
-      {!page && !error && <p className="text-sm text-text-2">Cargando…</p>}
+      {!page && !error && <Loading kind="list" rows={4} label="Cargando…" />}
       {page?.events.length === 0 && <p className="rounded-lg border border-dashed p-6 text-center text-sm text-text-2">{active || filter.q ? "Nada coincide con lo que buscas." : "Aquí aparecerá lo que haga el equipo a partir de ahora."}</p>}
       {page && page.events.length > 0 && (
         <ul className={cn("divide-y rounded-lg border bg-card", busy && "opacity-70")}>

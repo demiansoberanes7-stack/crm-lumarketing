@@ -860,6 +860,18 @@
   }
 }
 
+/* Movimiento de la aplicación: corto, solo opacidad o escala, y sin mover nada de
+   su lugar (un `transform` en la pantalla descolocaría sus botones fijos). */
+@keyframes fade-in { from { opacity: 0; } }
+/* Lo que ya trae contenido nunca arranca invisible: se puede leer desde el primer cuadro. */
+@keyframes settle-in { from { opacity: 0.4; } }
+/* Pantalla nueva del menú y contenido que sustituye a su carga. */
+main > *, .content-in { animation: settle-in 0.18s ease-out; }
+/* La figura de carga espera un instante: una respuesta rápida no parpadea. */
+.loading-in { animation: fade-in 0.2s ease-out 0.12s backwards; }
+/* Respuesta inmediata al tocar. */
+:is(button, [role="button"], a[data-press]):not(:disabled):active { opacity: 0.82; transition-duration: 0s; }
+
 /* ==========================================================================
    LUMARK PROPIEDADES — MATERIAL-STYLE PROPTECH TOKENS
    ========================================================================== */

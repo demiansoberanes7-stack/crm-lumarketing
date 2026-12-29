@@ -1,5 +1,6 @@
 "use client";
 
+import { getShared } from "@/lib/remembered";
 import { useCallback, useEffect, useState } from "react";
 import {
   Clock, GitBranch, MessageSquareMore, Play, RefreshCw,
@@ -191,8 +192,7 @@ export function AutomationsClient() {
   }, []);
 
   useEffect(() => {
-    fetch("/api/pipeline/stages")
-      .then(r => (r.ok ? r.json() : null))
+    getShared<{ stages?: unknown }>("/api/pipeline/stages")
       .then(d => {
         if (Array.isArray(d?.stages)) setStages(d.stages as StageOption[]);
       })
@@ -200,10 +200,10 @@ export function AutomationsClient() {
   }, []);
 
   useEffect(() => {
-    fetch("/api/conversations")
-      .then(async (response) => {
-        if (!response.ok) throw new Error("No se pudieron cargar las conversaciones");
-        return response.json() as Promise<{ conversations?: ConversationOption[] }>;
+    getShared<{ conversations?: ConversationOption[] }>("/api/conversations")
+      .then((data) => {
+        if (!data) throw new Error("No se pudieron cargar las conversaciones");
+        return data;
       })
       .then((data) => setConversations(Array.isArray(data.conversations) ? data.conversations : []))
       .catch(() => setConversationsError("No se pudieron cargar los contactos activos."));

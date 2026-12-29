@@ -86,6 +86,7 @@ must("asignar", await owner.api(`/api/contacts/${first.id}`, "PATCH", { assigned
 must("nota", await ana.api(`/api/contacts/${first.id}/notes`, "POST", null, { body: "Le llamé" }));
 const [won] = await sql`select id from pipeline_stage where organization_id = ${first.org} and pipeline = 'prospectos' and kind = 'won' limit 1`;
 await sql`update lead set stage_id = ${won.id} where contact_id = ${first.id}`;
+await sql`update contact set closed_at = now() at time zone 'UTC' where id = ${first.id}`;
 const today = new Date().toISOString().slice(0, 10);
 await sql`insert into campaign_insight (id, organization_id, campaign_external_id, campaign_name, date_start, date_stop, currency, spend_cents) values (${`ci_${run}`}, ${first.org}, ${`ext_${run}`}, ${"VERANO  costa"}, ${today}, ${today}, 'MXN', 50000)`;
 

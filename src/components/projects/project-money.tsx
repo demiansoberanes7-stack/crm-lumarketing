@@ -12,8 +12,8 @@ import { expensesByConcept, hoursLabel, type ControlAction } from "@/lib/project
 import { cn } from "@/lib/utils";
 
 export type Finance = {
-  agreedCents: number; collectedCents: number; expenseCents: number; laborCents: number; costCents: number; profitCents: number; marginPercent: number | null;
-  budgetCents: number | null; availableCents: number | null; hourlyCostCents: number | null; budgetMinutes: number | null; minutes: number; foreignQuotes: number; balanceCents: number;
+  agreedCents: number; collectedCents: number; expenseCents: number; laborCents: number; costCents: number; incomeCents: number; estimatedMinutes: number; estimatedLaborCents: number; estimatedCostCents: number; profitCents: number | null; marginPercent: number | null;
+  budgetCents: number | null; availableCents: number | null; availableAtEndCents: number | null; hourlyCostCents: number | null; budgetMinutes: number | null; minutes: number; foreignQuotes: number; balanceCents: number;
   incomes: { id: string; description: string; method: string; amountCents: number; at: string; own: boolean }[];
   openCharges: { id: string; concept: string; pendingCents: number }[];
   expenses: { id: string; description: string; kind: string; amountCents: number; at: string }[];
@@ -43,7 +43,15 @@ export function MoneyCard({ finance, busy, run, action }: {
   async function remove(kind: "income.remove" | "expense.remove", item: { id: string; description: string }) {
     if (await confirmAction({ title: `¿Eliminar «${item.description}»?`, description: "También se quita del balance general.", confirmLabel: "Eliminar", tone: "danger" })) await run({ action: kind, id: item.id });
   }
+  const planned = finance.estimatedMinutes > finance.minutes;
+  const profitRows = [
+    { label: finance.agreedCents >= finance.collectedCents ? "Acordado con el cliente" : "Cobrado", detail: finance.agreedCents > finance.collectedCents ? `Ya cobraste ${pesos(finance.collectedCents)}, faltan ${pesos(finance.agreedCents - finance.collectedCents)}` : "", cents: finance.incomeCents, total: false },
+    { label: "Egresos registrados", detail: "", cents: -finance.expenseCents, total: false },
+    { label: "Mano de obra", detail: finance.hourlyCostCents === null ? "Falta el costo por hora" : `${hoursLabel(finance.estimatedMinutes)}${planned ? " planeadas" : ""} × ${pesos(finance.hourlyCostCents)}${planned ? ` · llevas ${hoursLabel(finance.minutes)}` : ""}`, cents: -finance.estimatedLaborCents, total: false },
+    ...(finance.profitCents === null ? [] : [{ label: "Ganancia estimada", detail: "", cents: finance.profitCents, total: true }]),
+  ];
   const concepts = expensesByConcept(finance.expenses);
+  const paidLabor = concepts.some(({ concept }) => concept === "Mano de obra");
   const { budgetCents, availableCents } = finance;
   const used = budgetCents ? Math.min(100, Math.round((finance.costCents / budgetCents) * 100)) : 0;
 
@@ -96,7 +104,10 @@ export function MoneyCard({ finance, busy, run, action }: {
             <div>
               <div role="progressbar" aria-label="Presupuesto usado" aria-valuenow={used} aria-valuemin={0} aria-valuemax={100} className="h-2.5 overflow-hidden rounded-full bg-secondary"><div className={cn("h-full", availableCents < 0 ? "bg-danger" : "bg-success")} style={{ width: `${used}%` }} /></div>
               <p className={cn("mt-2 font-semibold", availableCents < 0 ? "text-danger-text" : "text-success-text")}>{availableCents < 0 ? `Se pasó por ${pesos(-availableCents)}` : `Quedan ${pesos(availableCents)}`}</p>
-              <p className="text-xs text-text-2">Llevas {pesos(finance.costCents)}, contando egresos y mano de obra.</p>
+              <p className="text-xs text-text-2">Llevas {pesos(finance.costCents)}: {pesos(finance.expenseCents)} de egresos y {pesos(finance.laborCents)} de mano de obra{finance.minutes > 0 && ` (${hoursLabel(finance.minutes)} de trabajo)`}.</p>
+              {finance.availableAtEndCents !== null && finance.estimatedLaborCents > finance.laborCents && (
+                <p className={cn("text-xs", finance.availableAtEndCents < 0 ? "text-danger-text" : "text-text-2")}>Al completar las {hoursLabel(finance.estimatedMinutes)} planeadas {finance.availableAtEndCents < 0 ? `te pasarías por ${pesos(-finance.availableAtEndCents)}` : `te quedarían ${pesos(finance.availableAtEndCents)}`}.</p>
+              )}
             </div>
           )}
           <RecordGrid>
@@ -109,13 +120,21 @@ export function MoneyCard({ finance, busy, run, action }: {
         <details className="group border-t" data-money-profit>
           <summary className={SUMMARY}>
             <Layers className="h-5 w-5 shrink-0 text-text-2" aria-hidden /><span className="min-w-0 flex-1 font-semibold">Ganancia estimada</span>
-            <span className={cn("shrink-0 font-bold tabular-nums", finance.profitCents < 0 ? "text-danger-text" : "text-success-text")}>{pesos(finance.profitCents)}</span>
+            <span className={cn("shrink-0 font-bold tabular-nums", finance.profitCents === null ? "text-text-2" : finance.profitCents < 0 ? "text-danger-text" : "text-success-text")}>{finance.profitCents === null ? "Falta lo acordado" : pesos(finance.profitCents)}</span>
             <ChevronDown className="h-4 w-4 shrink-0 text-text-3 transition-transform group-open:rotate-180" aria-hidden />
           </summary>
           <dl className="divide-y rounded-md bg-subtle px-3">
-            {([["Acordado con el cliente", finance.agreedCents], ["Cobrado", finance.collectedCents], ["Egresos", -finance.expenseCents], ["Mano de obra (horas)", -finance.laborCents]] as const).map(([label, cents]) => <div key={label} className="flex justify-between gap-3 py-2"><dt className="min-w-0">{label}</dt><dd className="shrink-0 tabular-nums">{pesos(cents)}</dd></div>)}
+            {profitRows.map(({ label, detail, cents, total }) => (
+              <div key={label} className={cn("flex justify-between gap-3 py-2", total && "font-bold")}>
+                <dt className="min-w-0">{label}{detail && <span className="block text-xs font-normal text-text-2">{detail}</span>}</dt>
+                <dd className="shrink-0 tabular-nums">{pesos(cents)}</dd>
+              </div>
+            ))}
           </dl>
-          <p className="mt-2 text-xs text-text-2">Toma lo mayor entre lo acordado y lo cobrado, y le resta egresos y mano de obra.{finance.marginPercent !== null && ` Margen: ${finance.marginPercent}%.`}{finance.agreedCents === 0 && " Lo acordado sale de las cotizaciones aceptadas que vincules a este proyecto."}</p>
+          {finance.profitCents === null
+            ? <p className="mt-2 text-xs text-text-2">El proyecto te cuesta {pesos(finance.estimatedCostCents)}. Para saber cuánto ganas, vincula una cotización aceptada o registra un ingreso.</p>
+            : <p className="mt-2 text-xs text-text-2">{finance.marginPercent !== null && `Te queda ${finance.marginPercent}% de lo que se cobra. `}Se cuenta lo mayor entre lo acordado y lo cobrado, nunca los dos.</p>}
+          {paidLabor && finance.estimatedLaborCents > 0 && <p className="mt-1 text-xs text-warning-text">Hay egresos de «Mano de obra» y también horas con costo. Si son el mismo trabajo, se está contando dos veces.</p>}
           {finance.foreignQuotes > 0 && <p className="mt-1 text-xs text-warning-text">No se suman {finance.foreignQuotes} cotizaciones en otra moneda.</p>}
         </details>
       </CardContent>

@@ -10,6 +10,7 @@ import { InlineField } from "@/components/ui/inline-field";
 import { Input } from "@/components/ui/input";
 import { confirmAction } from "@/components/ui/confirm";
 import { SUPPLIER_CATEGORY_MAX, type SupplierCategory } from "@/lib/supplier-categories";
+import { Loading } from "@/components/ui/loading";
 
 const API = "/api/suppliers/categories";
 
@@ -29,7 +30,7 @@ export function SupplierCategoriesClient() {
   }, []);
   useEffect(() => { void call().then((problem) => setError(problem ?? "")); }, [call]);
 
-  if (!categories) return error ? <LoadError message={error} onRetry={() => void call().then((problem) => setError(problem ?? ""))} /> : <p className="text-sm text-text-2">Cargando…</p>;
+  if (!categories) return error ? <LoadError message={error} onRetry={() => void call().then((problem) => setError(problem ?? ""))} /> : <Loading kind="form" rows={4} label="Cargando…" />;
   const visible = categories.filter((item) => !item.hidden);
   const hidden = categories.filter((item) => item.hidden);
   async function save(next: SupplierCategory[]): Promise<boolean> {

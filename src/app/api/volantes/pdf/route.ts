@@ -5,6 +5,7 @@ import { freeArt } from "@/lib/flyer/layout";
 import { getBranding } from "@/server/branding";
 import { flyerSheetPdf } from "@/server/documents/flyer-pdf";
 import { pdfResponse } from "@/server/documents/pdf";
+import { businessFlyerLogo, flyerLogoFiles } from "@/server/flyers/logo";
 import { freeFlyerPhotoPath } from "@/server/flyers/free";
 
 export const dynamic = "force-dynamic";
@@ -17,6 +18,8 @@ export const POST = withPermission("catalog:access", async (session, req: Reques
     const path = photo && freeFlyerPhotoPath(session.organizationId, photo);
     return path ? [[photo, [path]]] : [];
   }));
-  const branding = await getBranding(session.organizationId);
-  return pdfResponse(await flyerSheetPdf(body.data.designs.map(freeArt), photos, branding.name), "volantes.pdf", true);
+  const [branding, businessLogo] = await Promise.all([getBranding(session.organizationId), businessFlyerLogo(session.organizationId)]);
+  const arts = body.data.designs.map((design) => freeArt(design, businessLogo));
+  const logos = await flyerLogoFiles(session.organizationId, arts);
+  return pdfResponse(await flyerSheetPdf(arts, photos, branding.name, logos), "volantes.pdf", true);
 });

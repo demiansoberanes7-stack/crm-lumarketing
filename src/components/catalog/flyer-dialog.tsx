@@ -5,6 +5,7 @@ import { RotateCcw, Star, Trash2 } from "lucide-react";
 import { lighterImage } from "@/lib/product-images";
 import { FlyerEditorShell, FlyerField, request, useFlyerActions } from "@/components/catalog/flyer-editor-shell";
 import { FlyerLayoutPicker } from "@/components/catalog/flyer-layout-picker";
+import { FlyerLogoField } from "@/components/catalog/flyer-logo-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -90,7 +91,7 @@ function FlyerEditor({ product, availableProducts, onClose }: { product: FlyerPr
     () => setup ? slots.map((slot) => resolveFlyer(products.get(slot.productId) ?? product, slot, setup)) : [],
     [setup, slots, products, product]
   );
-  const arts = useMemo(() => flyers.map((flyer) => propertyArt(flyer.doc)), [flyers]);
+  const arts = useMemo(() => flyers.map((flyer) => propertyArt(flyer.doc, setup?.businessLogo)), [flyers, setup?.businessLogo]);
   const slot = slots[selected];
   const current = flyers[selected];
   const photoUrls = useMemo(
@@ -242,7 +243,8 @@ function FlyerEditor({ product, availableProducts, onClose }: { product: FlyerPr
                 <Button type="submit" disabled={busy || !templateName.trim()}>Guardar</Button><Button type="button" variant="ghost" onClick={() => setTemplateName(null)} disabled={busy}>Cancelar</Button>
               </form>}
               <div className={fields}>
-                {field({ key: "brand", label: "Marca" })}
+                <FlyerLogoField value={current.doc.values.logo ?? "auto"} businessLogo={setup.businessLogo} busy={busy} run={run} onChange={(logo) => setEdit("logo", logo)} />
+                {field({ key: "brand", label: "Marca" }, undefined, arts[selected]!.logo ? "Sale si quitas el logo." : undefined)}
                 {field({ key: "tag", label: "Leyenda (pastilla)" })}
                 {color("c1", "Color principal")}
                 {color("c2", "Color de acento")}
@@ -255,7 +257,7 @@ function FlyerEditor({ product, availableProducts, onClose }: { product: FlyerPr
                   {current.doc.values.qrMode === "portal" && !current.doc.portalUrl && <p className="text-xs text-muted-foreground">Este asesor no tiene su página activa; el QR abrirá su WhatsApp.</p>}</div>
                 {current.doc.values.qrMode === "link" && <div className="col-span-full">{field({ key: "qrl", label: "Enlace del QR", placeholder: "https://…", inputMode: "url" })}</div>}
               </div>
-              <p className="text-xs text-muted-foreground">La plantilla guarda el diseño y esta sección: marca, leyenda, colores, etiqueta de precio y QR.</p>
+              <p className="text-xs text-muted-foreground">La plantilla guarda el diseño y esta sección: logo, marca, leyenda, colores, etiqueta de precio y QR.</p>
             </section>
 
             <section className="space-y-3">

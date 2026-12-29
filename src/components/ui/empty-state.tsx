@@ -25,7 +25,7 @@ export function EmptyState({
   return (
     <div
       data-empty-state
-      className={cn("flex flex-col items-center justify-center px-6 py-12 text-center", className)}
+      className={cn("content-in flex flex-col items-center justify-center px-6 py-12 text-center", className)}
     >
       {Icon ? (
         <span className="mb-3 grid h-12 w-12 place-items-center rounded-full bg-secondary text-text-2">

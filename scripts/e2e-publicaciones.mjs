@@ -9,7 +9,11 @@
  * ALLOW_SIGNUP=true. Necesita DATABASE_URL para adelantar el reloj.
  * SHOTS=<carpeta> guarda capturas.
  */
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { chromium } from "playwright";
 import postgres from "postgres";
 import sharp from "sharp";
@@ -45,6 +49,9 @@ const photos = new Map();
 const posts = new Map();
 const containers = new Map();
 const videos = new Map();
+/** Reels e historias: se suben, se cierran y Meta los procesa después. */
+const moments = new Map();
+const stories = [];
 /** Un MP4 mínimo con el índice al final, como los del teléfono. */
 const atom = (type, ...parts) => { const body = Buffer.concat(parts); const head = Buffer.alloc(8); head.writeUInt32BE(body.length + 8); head.write(type, 4, "latin1"); return Buffer.concat([head, body]); };
 const words = (...values) => { const out = Buffer.alloc(values.length * 4); values.forEach((value, at) => out.writeUInt32BE(value, at * 4)); return out; };
@@ -60,6 +67,7 @@ async function fetchVideo(address) {
   if (!res?.ok || res.headers.get("content-type") !== "video/mp4") return null;
   const bytes = Buffer.from(await res.arrayBuffer());
   const index = bytes.indexOf("stco");
+  if (!bytes.includes(FRAME)) return bytes.indexOf("moov") < bytes.indexOf("mdat") ? bytes : null;
   return bytes.indexOf("moov") < bytes.indexOf("mdat") && bytes.toString("utf8", bytes.readUInt32BE(index + 12), bytes.readUInt32BE(index + 12) + FRAME.length) === FRAME ? bytes : null;
 }
 let serial = 1000;
@@ -71,7 +79,7 @@ const graph = createServer((req, res) => {
     const fail = (status, code, message) => reply(status, { error: { message, code, type: "OAuthException" } });
     const url = new URL(req.url, "http://graph");
     const path = url.pathname.replace(/^\/v\d+\.\d+\//, "");
-    const token = (req.headers.authorization ?? "").replace("Bearer ", "");
+    const token = (req.headers.authorization ?? "").replace(/^(Bearer|OAuth) /, "");
     const body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString()) : {};
     const op = path === "me/accounts" ? "accounts" : path.startsWith("555/") || path.startsWith("777/") ? path.split("/")[1] : req.method === "DELETE" ? "delete" : "read";
     seen.push({ op, method: req.method, path, token, body, inUrl: [TOKEN, PAGE_TOKEN].some((secret) => req.url.includes(secret)) });
@@ -94,6 +102,31 @@ const graph = createServer((req, res) => {
     if (path === "555" || path === "556") return reply(200, { id: path, access_token: PAGE_TOKEN });
     if (token !== PAGE_TOKEN) return fail(403, 200, "Requires page token");
     const id = String(serial++);
+    if (/^555\/video_(reels|stories)$/.test(path)) {
+      if (body.upload_phase === "start") {
+        moments.set(id, { kind: op, reads: 0 });
+        return reply(200, { video_id: id, upload_url: `http://${req.headers.host}/video-upload/${id}` });
+      }
+      const video = moments.get(body.video_id);
+      Object.assign(video, { finished: (video.finished ?? 0) + 1, state: body.video_state, description: body.description });
+      return fault === "cut-after" ? res.destroy() : reply(200, { success: true, post_id: `p${body.video_id}` });
+    }
+    if (path.startsWith("/video-upload/")) {
+      const video = moments.get(path.split("/").at(-1));
+      const file = await fetch(req.headers.file_url, { headers: { range: "bytes=0-11" } }).catch(() => null);
+      video.file = file?.status === 206 && file.headers.get("content-type") === "video/mp4" ? file.headers.get("content-range") : null;
+      return video.file ? reply(200, { success: true }) : fail(400, 100, "Could not read the video");
+    }
+    if (moments.has(path)) {
+      const video = moments.get(path);
+      video.reads += 1;
+      if (video.description?.includes("sin calidad")) return reply(200, { id: path, status: { video_status: "error", processing_phase: { status: "error", errors: [{ message: "Resolution too low" }] }, publishing_phase: { status: "not_started" } } });
+      return reply(200, { id: path, permalink_url: `/reel/${path}/`, status: { video_status: "ready", publishing_phase: { status: video.finished && video.reads > 1 ? "complete" : "in_progress" } } });
+    }
+    if (path === "555/photo_stories") {
+      stories.push({ ...body, photo: photos.get(body.photo_id) });
+      return reply(200, { success: true, post_id: `555_${id}` });
+    }
     if (path === "555/photos") {
       const image = await download(body.url);
       if (!image) return fail(400, 324, "Missing or invalid image file");
@@ -285,6 +318,89 @@ try {
   const [notice] = await until(() => sql`select n.title from notification n where n.organization_id = ${org} and n.subject_id = ${cutId}`, (rows) => rows.length > 0);
   check("una falla avisa en la campana", /No salió la publicación/.test(notice?.title ?? ""), notice);
 
+  // ── Reels e historias ──
+  {
+  const folder = mkdtempSync(join(tmpdir(), "ads-"));
+  const film = (name, size, seconds, extra = []) => {
+    const out = join(folder, name);
+    execFileSync(process.env.FFMPEG ?? "ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", `testsrc2=size=${size}:rate=10:duration=${seconds}`, "-c:v", "libvpx-vp9", "-b:v", "400k", "-deadline", "realtime", "-cpu-used", "8", ...extra, out]);
+    return out;
+  };
+  const vertical = film("reel.mp4", "540x960", 5);
+  const flat = film("horizontal.mp4", "960x540", 5);
+  const short = film("corto.mp4", "540x960", 1);
+  await page.reload();
+  await page.getByRole("button", { name: "Crear publicación" }).click();
+  await dialog.locator('[data-social-kind="reel"]').click();
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/6-que-publicar.png` });
+  await dialog.locator("[data-social-free]").click();
+  await dialog.getByRole("button", { name: "Siguiente" }).click();
+  await dialog.getByRole("button", { name: "Siguiente" }).click();
+  check("un reel sin video no avanza", await shown(dialog.getByText("Sube el video del reel.")));
+  await dialog.getByLabel("Subir video").setInputFiles(flat);
+  check("un video horizontal se explica antes de subirlo", await shown(dialog.getByText("El video debe ser vertical")));
+  await dialog.getByLabel("Subir video").setInputFiles(short);
+  check("y uno muy corto también", await shown(dialog.getByText("al menos 3 segundos")));
+  await dialog.getByLabel("Subir video").setInputFiles(vertical);
+  check("el video vertical se sube y se puede ver", await shown(dialog.getByLabel("Video elegido")) && await until(() => dialog.getByLabel("Video elegido").evaluate((node) => node.videoHeight), (height) => height === 960) === 960);
+  await dialog.locator("[data-social-body]").fill(`Recorrido ${run}`);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/7-reel.png` });
+  await dialog.getByRole("button", { name: "Siguiente" }).click();
+  await dialog.getByLabel("Qué hacer").selectOption("publicar");
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/8-reel-revisar.png` });
+  await dialog.getByRole("button", { name: "Publicar ahora" }).click();
+  const reel = await until(async () => (await board()).posts.find((post) => post.body === `Recorrido ${run}`), (post) => post?.state === "publicada", 90_000);
+  const sent = [...moments.values()].find((item) => item.description === `Recorrido ${run}`);
+  const igReel = [...containers.values()].find((item) => item.media_type === "REELS");
+  check("el reel sale una vez en Facebook, con su enlace", reel?.kind === "reel" && reel.state === "publicada" && sent?.finished === 1 && sent.state === "PUBLISHED" && sent.kind === "video_reels" && /facebook\.com\/reel\//.test(reel.channels.facebook.url ?? ""), { reel, sent });
+  check("y en Instagram como reel con su texto", igReel?.published === 1 && igReel.caption === `Recorrido ${run}` && /\.mp4$/.test(igReel.video_url), igReel);
+  const film5 = reel.video.file;
+
+  const storyPhoto = (await owner.api("/api/publicaciones/fotos?para=historia", "POST", undefined, { file: { name: "a.png", mimeType: "image/png", buffer: await house("#f0b98d", "#dfe7ea", 1200, 900) } }));
+  const storyMeta = await sharp(Buffer.from(await (await fetch(BASE + storyPhoto.url)).arrayBuffer())).metadata();
+  check("la foto de una historia queda a pantalla completa", storyMeta.width === 1080 && storyMeta.height === 1920, storyMeta);
+  if (SHOTS) await sharp(Buffer.from(await (await fetch(BASE + storyPhoto.url)).arrayBuffer())).resize(360).toFile(`${SHOTS}/9-historia.png`);
+  const storyId = await create({ kind: "story", body: "", photos: [{ file: storyPhoto.file }], instagram: true });
+  const story = await until(() => find(storyId), (post) => post.state === "publicada" || post.state === "error", 90_000);
+  check("la historia de foto sale en los dos", story.state === "publicada" && stories.length === 1 && stories[0].photo.height === 1920 && [...containers.values()].some((item) => item.media_type === "STORIES" && item.image_url && item.published === 1), story.channels);
+
+  const videoOf = async () => (await owner.context.request.post(`${BASE}/api/publicaciones/video`, { headers: { origin: BASE, "content-type": "video/mp4" }, data: readFileSync(vertical) })).json();
+  const laterFile = (await videoOf()).file;
+  const plannedReel = await create({ kind: "reel", video: laterFile, body: `Programado ${run}`, ...soon(3) });
+  await wait(6_000);
+  check("un reel programado espera su hora en el CRM", (await find(plannedReel)).state === "programada" && ![...moments.values()].some((item) => item.description === `Programado ${run}`));
+  const answer = await owner.api(`/api/publicaciones/${plannedReel}/cancelar`, "POST").then(() => find(plannedReel));
+  check("cancelarlo lo deja en borrador con su video", answer.state === "borrador" && answer.video.file === laterFile, answer);
+  const start = moments.size;
+  const cutReel = await (async () => {
+    const { file: name } = await videoOf();
+    // Se corta justo al publicar: Meta sí lo recibió.
+    const armed = setInterval(() => { if (moments.size > start && [...moments.values()].at(-1).file) { faults.video_reels = "cut-after"; clearInterval(armed); } }, 1);
+    return create({ kind: "reel", video: name, body: `Corte de reel ${run}` });
+  })();
+  const recovered = await until(() => find(cutReel), (post) => post.state === "publicada" || post.state === "error", 90_000);
+  check("si se corta al publicar el reel, lo confirma sin repetirlo", recovered.state === "publicada" && [...moments.values()].filter((item) => item.description === `Corte de reel ${run}`).length === 1, recovered.channels.facebook);
+  const badReel = await create({ kind: "reel", video: (await videoOf()).file, body: `Video sin calidad ${run}` });
+  check("si Facebook rechaza el video, dice por qué", /Resolution too low/.test((await until(() => find(badReel), (post) => post.state === "error", 60_000)).channels.facebook.error ?? ""));
+  const big = Buffer.concat([readFileSync(vertical), atom("free", Buffer.alloc(30 * 1024 * 1024))]);
+  const bigAnswer = await owner.context.request.post(`${BASE}/api/publicaciones/video`, { headers: { origin: BASE, "content-type": "video/mp4" }, data: big, timeout: 120_000 });
+  const bigFile = await bigAnswer.json();
+  const bigHead = await fetch(BASE + bigFile.url, { headers: { range: "bytes=0-1" } });
+  check("un video de 30 MB llega completo", bigAnswer.status() === 201 && bigHead.headers.get("content-range") === `bytes 0-1/${big.length}`, [bigAnswer.status(), bigHead.headers.get("content-range"), big.length]);
+  check("un archivo que no es video se rechaza", (await owner.context.request.post(`${BASE}/api/publicaciones/video`, { headers: { origin: BASE, "content-type": "video/mp4" }, data: Buffer.from("<html>esto no es un video</html>") })).status() === 422);
+  check("sin sesión no se suben videos", (await (await browser.newContext()).request.post(`${BASE}/api/publicaciones/video`, { headers: { origin: BASE, "content-type": "video/mp4" }, data: readFileSync(vertical) })).status() === 401);
+  await page.reload();
+  check("la lista dice qué es cada cosa", await shown(page.locator(`[data-social-post="${storyId}"] [data-kind="story"]`)) && await page.locator('[data-kind="reel"]').count() >= 3);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/10-lista.png`, fullPage: true });
+  await page.locator('[data-ads-view="anuncios"]').click();
+  check("los anuncios de paga se ven en el mismo módulo", await shown(page.locator("[data-ads-panel]")) && /adsmanager/.test(await page.getByRole("link", { name: "Crear o pagar en Meta" }).getAttribute("href")));
+  await page.waitForLoadState("networkidle").catch(() => undefined);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/11-anuncios.png`, fullPage: true });
+  await page.locator('[data-ads-view="contenido"]').click();
+  for (const id of [plannedReel, badReel, cutReel, storyId, reel.id]) await owner.api(`/api/publicaciones/${id}`, "DELETE");
+  check("al eliminar se borra también su video", (await fetch(`${BASE}${reel.video.url}`)).status === 404, film5);
+  }
+
   // ── Cambiar y cancelar lo programado ──
   const planId = await create({ body: `Plan ${run}`, ...soon(48) });
   await until(() => find(planId), (post) => post.channels.facebook.status === "scheduled");
@@ -438,7 +554,7 @@ try {
   check("la vista previa enseña el texto de Instagram", await shown(dialog.getByText("En Instagram dirá")));
   await dialog.getByRole("button", { name: "Publicar ahora" }).click();
   const tour = await until(async () => (await board()).posts.find((post) => post.body === `Recorrido para Facebook ${run}`), (post) => post?.state === "publicada" || post?.state === "error", 90_000);
-  const reel = [...containers.values()].find((item) => item.media_type === "REELS");
+  const reel = [...containers.values()].findLast((item) => item.media_type === "REELS");
   check("el video sale en las dos redes, cada una con su texto", tour?.state === "publicada" && [...videos.values()][0]?.description === `Recorrido para Facebook ${run}` && reel?.caption === `Recorrido para Instagram ${run}` && reel.published === 1 && videos.size === 1, { tour, reel });
   check("guarda el enlace de Facebook completo", /^https:\/\/www\.facebook\.com\/reel\//.test(tour?.channels.facebook.url ?? ""), tour?.channels);
   const part = await fetch(BASE + tour.video.url, { headers: { range: "bytes=0-3" } });

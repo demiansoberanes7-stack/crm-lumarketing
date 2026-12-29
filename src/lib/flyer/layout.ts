@@ -1,32 +1,32 @@
 import { safeFichaText } from "@/lib/catalog/ficha-text";
 import { whatsappLink } from "@/lib/whatsapp-link";
 import { coverLayout, sideLayout } from "./designs";
-import { FREE_FLYER_SPECS, type FreeFlyer } from "./free";
+import { FREE_FLYER_SPECS, freeFlyerLogo, type FreeFlyer } from "./free";
 import { textWidth } from "./helvetica";
-import { FLYER_MAX_FEATURES, priceLabel, qrTarget, type FlyerDoc, type FlyerLayoutId } from "./model";
+import { FLYER_MAX_FEATURES, priceLabel, qrTarget, resolveLogo, type FlyerDoc, type FlyerLayoutId } from "./model";
 import {
-  BOTTOM, cleanText, createPen, ellipsis, fit, GAP, ICONS, INK, mix, qrPath, textOn, W, wrap, X,
-  type FlyerArt, type FlyerLayout,
+  BOTTOM, cleanText, createPen, ellipsis, fit, GAP, ICONS, INK, logoSize, mix, qrPath, textOn, W, wrap, X,
+  type FlyerArt, type FlyerLayout, type FlyerLogo,
 } from "./pen";
 
-export { FLYER_H, FLYER_W, SHEET_H, SHEET_W, textOn, type FlyerArt, type FlyerOp } from "./pen";
+export { FLYER_H, FLYER_W, SHEET_H, SHEET_W, textOn, type FlyerArt, type FlyerLogo, type FlyerOp } from "./pen";
 
 const STATS = [
   ["ter", "Terreno"], ["con", "Constr."], ["rec", "Recám."], ["ban", "Baños"], ["aut", "Autos"], ["niv", "Niveles"],
 ] as const;
 
-export function propertyArt(doc: FlyerDoc): FlyerArt {
+export function propertyArt(doc: FlyerDoc, businessLogo: FlyerLogo | null = null): FlyerArt {
   const v = doc.values;
   return {
-    ...v, layout: v.layout ?? "clasico", lbl: "Asesor", background: "#ffffff", ink: INK, photoIds: doc.photoIds, keepGallery: true, qr: qrTarget(doc),
+    ...v, layout: v.layout ?? "clasico", logo: resolveLogo(v.logo ?? "auto", businessLogo), lbl: "Asesor", background: "#ffffff", ink: INK, photoIds: doc.photoIds, keepGallery: true, qr: qrTarget(doc),
     // Una ficha sin ningún dato (un producto, un terreno sin medir) no deja una caja de guiones.
     specs: STATS.some(([key]) => v[key]) ? STATS.map(([key, label]) => ({ label, value: v[key] || "-", icon: key })) : [],
   };
 }
 
-export function freeArt(flyer: FreeFlyer): FlyerArt {
+export function freeArt(flyer: FreeFlyer, businessLogo: FlyerLogo | null = null): FlyerArt {
   return {
-    ...flyer, layout: flyer.layout ?? "clasico", photoIds: flyer.photo ? [flyer.photo] : [], keepGallery: false, qr: whatsappLink(flyer.tel),
+    ...flyer, layout: flyer.layout ?? "clasico", logo: resolveLogo(freeFlyerLogo(flyer), businessLogo), photoIds: flyer.photo ? [flyer.photo] : [], keepGallery: false, qr: whatsappLink(flyer.tel),
     specs: flyer.specs.slice(0, FREE_FLYER_SPECS).filter((spec) => spec.label.trim() || spec.value.trim()),
   };
 }
@@ -52,19 +52,27 @@ function classicLayout(raw: FlyerArt): FlyerLayout {
 
   // Marca y leyenda
   let y = 25;
+  const headH = raw.logo ? 36 : 24;
   const tagLines = v.tag ? wrap(v.tag.toUpperCase(), 7.5, true, 130).slice(0, 2) : [];
   const tagW = tagLines.length ? Math.max(...tagLines.map((line) => textWidth(line, 7.5, true))) + 20 : 0;
   if (tagLines.length) {
     const tagH = tagLines.length * 8.8 + 7;
-    const tagY = y + (24 - tagH) / 2;
+    const tagY = y + (headH - tagH) / 2;
     ops.push({ kind: "rect", x: X + W - tagW, y: tagY, w: tagW, h: tagH, r: tagH / 2, fill: background, stroke: raw.c1, strokeWidth: 1.4 });
     tagLines.forEach((line, i) => text(line, X + W - tagW / 2, tagY + 10 + i * 8.8, 7.5, { bold: true, fill: raw.c1, align: "center" }));
   }
-  if (v.brand) {
+  if (raw.logo) {
+    // Sobre un color (o si la marca es clara) el logo lleva su propio fondo para verse completo.
+    const tile = raw.logo.light ? raw.c1 : background !== "#ffffff" ? "#ffffff" : null;
+    const pad = tile ? 4 : 0;
+    const size = logoSize(raw.logo, W - (tagW ? tagW + 12 : 0) - pad * 2, headH - pad * 2);
+    if (tile) ops.push({ kind: "rect", x: X, y, w: size.w + pad * 2, h: headH, r: 5, fill: tile });
+    ops.push({ kind: "logo", x: X + pad, y: y + (headH - size.h) / 2, ...size, logoId: raw.logo.id });
+  } else if (v.brand) {
     const brand = fit(v.brand, 22, true, W - (tagW ? tagW + 8 : 0), 11, 0.8);
     text(brand.text, X, y + 12 + brand.size * 0.36, brand.size, { bold: true, fill: raw.c1, spacing: 0.8 });
   }
-  y += 24 + GAP;
+  y += headH + GAP;
 
   // Fotos: una ocupa todo; dos, lado a lado; tres, una grande y dos chicas.
   const showGallery = raw.photoIds.length > 0 || raw.keepGallery;

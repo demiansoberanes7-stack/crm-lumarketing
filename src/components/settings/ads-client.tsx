@@ -13,6 +13,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { StageKind } from "@/lib/types";
+import { Loading } from "@/components/ui/loading";
 /**
  * 016 — Ajustes → Anuncios: conectar el dataset de Meta, decir qué etapa
  * significa "lead calificado" y ver qué se le ha reportado.
@@ -266,7 +267,7 @@ export function AdsClient() {
             Actualizar
           </Button>
           {activity === null ? (
-            <p className="text-sm text-muted-foreground">Cargando…</p>
+            <Loading kind="form" rows={4} label="Cargando…" />
           ) : activityFailed && activity.length === 0 ? (
             <p className="text-xs text-destructive">
               No se pudo leer la actividad de conversiones reportadas a Meta: «todavía no

@@ -1,4 +1,5 @@
 import { graphRequest, MetaApiError } from "@/lib/meta/client";
+import { getEnv } from "@/lib/env";
 import type { SocialConnection } from "@/lib/social-posts";
 
 /** Publicar en la página de Facebook y en su cuenta de Instagram, por la Graph API. */
@@ -69,9 +70,62 @@ export async function deletePagePost(token: string, postId: string): Promise<voi
   }
 }
 
+/** Historia de foto en la página. Devuelve el número de la historia, si Meta lo da. */
+export async function publishPagePhotoStory(token: string, pageId: string, photoId: string): Promise<string | null> {
+  const body = await graphRequest<{ post_id?: string }>(`${pageId}/photo_stories`, { method: "POST", token, body: { photo_id: photoId } });
+  return body?.post_id ? String(body.post_id) : null;
+}
+
+const videoEdge = { reel: "video_reels", story: "video_stories" } as const;
+
+/** Meta descarga el video de su dirección pública. Todavía nadie lo ve. */
+export async function uploadPageMoment(token: string, pageId: string, kind: "reel" | "story", url: string): Promise<string> {
+  const session = await graphRequest<{ video_id?: string; upload_url?: string }>(`${pageId}/${videoEdge[kind]}`, { method: "POST", token, body: { upload_phase: "start" } });
+  if (!session?.video_id || !session.upload_url) throw new MetaApiError("Meta no abrió la subida del video", { status: 502 });
+  // El token solo viaja a Meta, aunque la respuesta traiga otra dirección.
+  const target = new URL(session.upload_url);
+  if (target.hostname !== "rupload.facebook.com" && target.origin !== new URL(getEnv().META_GRAPH_BASE_URL).origin) {
+    throw new MetaApiError("Meta dio una dirección de subida que no reconocemos", { status: 400 });
+  }
+  let response: Response;
+  try {
+    response = await fetch(target, { method: "POST", headers: { Authorization: `OAuth ${token}`, file_url: url }, redirect: "error", signal: AbortSignal.timeout(120_000) });
+  } catch (cause) {
+    throw new MetaApiError("No se pudo mandar el video a Meta", { status: 0, details: cause });
+  }
+  const body = (await response.json().catch(() => null)) as { success?: boolean; error?: { message?: string; code?: number }; debug_info?: { message?: string } } | null;
+  if (!response.ok || body?.success === false) {
+    throw new MetaApiError(body?.error?.message ?? body?.debug_info?.message ?? "Meta no pudo leer el video", { status: response.ok ? 400 : response.status, code: body?.error?.code ?? null, details: body });
+  }
+  return String(session.video_id);
+}
+
+/** Desde aquí sí sale a la vista, en cuanto Meta termina de procesarlo. */
+export const publishPageMoment = (token: string, pageId: string, kind: "reel" | "story", videoId: string, description: string) =>
+  graphRequest(`${pageId}/${videoEdge[kind]}`, {
+    method: "POST", token,
+    body: { upload_phase: "finish", video_id: videoId, ...(kind === "reel" ? { video_state: "PUBLISHED", ...(description ? { description } : {}) } : {}) },
+  });
+
+type VideoPhase = { status?: string; error?: { message?: string }; errors?: { message?: string }[] };
+/** ¿Ya salió el video, sigue en proceso o Meta lo rechazó? */
+export async function readPageMoment(token: string, videoId: string): Promise<{ state: "published" | "processing" | "error"; reason: string | null; url: string | null }> {
+  const body = await graphRequest<{ permalink_url?: string; status?: { video_status?: string; uploading_phase?: VideoPhase; processing_phase?: VideoPhase; publishing_phase?: VideoPhase } }>(`${videoId}?fields=status,permalink_url`, { token });
+  const status = body?.status;
+  const phases = [status?.uploading_phase, status?.processing_phase, status?.publishing_phase];
+  const broken = phases.find((phase) => phase?.status === "error" || phase?.error || phase?.errors?.length);
+  const link = body?.permalink_url;
+  return {
+    state: status?.publishing_phase?.status === "complete" ? "published" : broken || ["error", "expired", "upload_failed"].includes(status?.video_status ?? "") ? "error" : "processing",
+    reason: broken?.error?.message ?? broken?.errors?.[0]?.message ?? null,
+    url: !link ? null : link.startsWith("https://") ? link : link.startsWith("/") ? `https://www.facebook.com${link}` : null,
+  };
+}
+
 /** Prepara la publicación de Instagram. Nadie la ve hasta `publishInstagram`. */
-export async function createInstagramContainer(token: string, instagramId: string, caption: string, urls: string[], video: string | null = null): Promise<string> {
+export async function createInstagramContainer(token: string, instagramId: string, caption: string, urls: string[], video: string | null = null, story = false): Promise<string> {
   const path = `${instagramId}/media`;
+  if (story) return post(path, token, { media_type: "STORIES", ...(video ? { video_url: video } : { image_url: urls[0] }) });
   if (video) return post(path, token, { media_type: "REELS", video_url: video, caption, share_to_feed: true });
   if (urls.length === 1) return post(path, token, { image_url: urls[0], caption });
   const children: string[] = [];

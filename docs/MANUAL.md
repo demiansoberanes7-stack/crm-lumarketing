@@ -57,7 +57,7 @@ o renombrar módulos en Ajustes.
 | Pipeline | `/pipeline` | Embudo en tablero. Cada tipo de contacto (Exclusiva, Venta, Renta) tiene el suyo |
 | Agente IA | `/agent` | Personalidad, conocimientos y límites del agente. En «Capacidades» se enciende o apaga la IA por canal. Solo el propietario |
 | Prospectos | `/prospectos` | Personas que todavía no compran. Pasan a Clientes con «Convertir a cliente» y pueden regresar |
-| Clientes | `/contacts` | Cartera, ficha, notas, consentimientos y datos para contratos. Con `salud`, «Salud de clientes» ordena por quién necesita atención, de 0 a 100 y con su porqué |
+| Clientes | `/contacts` | Cartera, ficha, notas, consentimientos y datos para contratos. Con `salud`, «Salud de clientes» ordena por quién necesita atención, de 0 a 100 y con su porqué: tiempo de respuesta, actividad, constancia, seguimientos cumplidos e interés, todo con lo que el CRM ya registra. En cada ficha, «Marcar cierre» dice que la operación se concretó; es lo que cuentan el Dashboard, el reparto y los reportes |
 | Calendario | `/bookings` | Citas. Al tocar un día se ven todas y se pueden borrar. Desde una cita se abre el WhatsApp del cliente. En el celular es una lista de citas por día |
 
 Exclusiva, Venta y Renta son etiquetas con nombre editable. No deciden si alguien es
@@ -71,7 +71,7 @@ prospecto o cliente: esa es una regla aparte.
 | Inventario | `/catalog` | Propiedades con fotos, ubicación de Google Maps, tipos de crédito, estado y ficha en PDF. Importa y exporta CSV |
 | Insumos | `/modulo-insumos` | Valor en existencia, qué falta reabastecer, para cuántas piezas alcanza, tareas de producción e instructivos |
 | Limpiar fotos | `/fotos` | Mejora la luz sola y quita lo que se marca con el dedo. Todo corre en el teléfono o la computadora de quien la usa: no se envía ninguna foto, no lleva claves y no cuesta. Los modelos están en `public/modelos` |
-| Volantes | `/volantes` | Editor de volantes libres o a partir de una propiedad, con tres diseños a elegir: Clásico, Portada y Lateral |
+| Volantes | `/volantes` | Editor de volantes libres o a partir de una propiedad, con tres diseños a elegir: Clásico, Portada y Lateral. Llevan solos el logo de Datos de empresa; se puede quitar, cambiar por otro o dejar sin logo |
 | Sucursales | `/branches` | Existencias por sucursal. La dirección acepta un enlace de Google Maps |
 | Crédito y Balance | `/balance` | Cobros, abonos, gastos, deudas del negocio y metas |
 
@@ -81,7 +81,7 @@ prospecto o cliente: esa es una regla aparte.
 | --- | --- | --- |
 | Tareas | `/tareas` | Pendientes sueltos o de un proyecto, agrupados en Atrasadas, Hoy, Después y Terminadas |
 | Proyectos | `/projects` | Procesos por pasos, con plantillas por negocio. Con `proyectos`: subtareas, horas, presupuesto, ingresos y egresos por concepto (insumos, viáticos, membresías u otro que se escriba; los mismos del balance general), ganancia, entrega al cliente y encuesta |
-| ADS | `/publicaciones` | Publicar y programar en la página de Facebook y en Instagram, desde una propiedad o con texto libre. Se enciende con `ads` en `FUNCIONES_NUEVAS` |
+| ADS | `/publicaciones` | Publicaciones, reels e historias en la página de Facebook y en Instagram, ahora o programadas; y los resultados de los anuncios de paga. Se enciende con `ads` en `FUNCIONES_NUEVAS` |
 | Recordatorios | `/recordatorios` | Avisos de una vez o que se repiten por horas, días, semanas o meses, en la campana y el celular. Suenan como alarma: «En 10 minutos», «Hecho» o «Detener alarma» |
 | Hojas de cálculo | `/hojas` | Hojas con fórmulas, plantillas, importación de Excel y CSV y exportación. Hasta 2,000 filas y 78 columnas |
 | Expedientes | `/expedientes` | Documentos de cada operación por carpetas. El balance y la utilidad solo los ve administración |

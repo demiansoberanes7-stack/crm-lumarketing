@@ -19,6 +19,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { formatMoneyCents } from "@/lib/money";
 import { coverage, LIMITS, monthlyIncome, PAYMENT_METHODS, PERIODS, SAAS_CURRENCIES, STATES, type Business, type LimitKind, type Payment, type Plan, type PlanInput } from "@/lib/saas";
 import { matchesAllTerms } from "@/lib/search";
+import { Loading } from "@/components/ui/loading";
 
 type Overview = { plans: Plan[]; businesses: Business[]; payments: Payment[]; today: string };
 const API = "/api/settings/saas";
@@ -47,7 +48,7 @@ export function SaasClient() {
   }, []);
   useEffect(() => { void load(); }, [load]);
 
-  if (!data) return error ? <LoadError message={error} onRetry={() => void load()} /> : <p className="text-sm text-text-2">Cargando…</p>;
+  if (!data) return error ? <LoadError message={error} onRetry={() => void load()} /> : <Loading kind="form" rows={4} label="Cargando…" />;
   const clients = data.businesses.filter((item) => !item.isPrincipal);
   const businesses = clients.filter((item) => matchesAllTerms(query, { text: [item.name, item.subscription?.planName, STATES[item.state].label] }));
   const income = monthlyIncome(clients);
@@ -345,7 +346,7 @@ function AccountsSection({ businessId, onDeleted }: { businessId: string; onDele
       </button>
       {/* Enter aquí no debe guardar el plan. */}
       {open && <div className="space-y-5" onKeyDown={(event) => { if (event.key === "Enter" && event.target instanceof HTMLInputElement) event.preventDefault(); }}>
-        {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : found ? <BusinessAccounts business={found.business} viewerUserId={found.viewerUserId} onDeleted={() => void onDeleted()} /> : <p className="text-sm text-text-2">Cargando…</p>}
+        {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : found ? <BusinessAccounts business={found.business} viewerUserId={found.viewerUserId} onDeleted={() => void onDeleted()} /> : <Loading kind="form" rows={4} label="Cargando…" />}
       </div>}
     </section>
   );

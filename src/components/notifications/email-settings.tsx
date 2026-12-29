@@ -10,6 +10,7 @@ import type { Priority } from "@/lib/notifications/catalog";
 import { MAX_NOTIFICATION_EMAILS, type NotificationEmailOverview } from "@/lib/notifications/email";
 import { request } from "./api";
 import { Check, Field, selectClass } from "./fields";
+import { Loading } from "@/components/ui/loading";
 
 const URL = "/api/settings/notifications/email";
 const FROM_PRIORITY: Record<Priority, string> = {
@@ -37,7 +38,7 @@ export function EmailSettings() {
   }, []);
   useEffect(() => { void load(); }, [load]);
 
-  if (!data) return message ? <LoadError message={message.text} onRetry={() => void load()} /> : <p className="text-sm text-text-2">Cargando…</p>;
+  if (!data) return message ? <LoadError message={message.text} onRetry={() => void load()} /> : <Loading kind="list" rows={4} label="Cargando…" />;
   const change = (next: Partial<NotificationEmailOverview>) => { setData({ ...data, ...next }); setMessage(null); };
 
   function add(): string[] {

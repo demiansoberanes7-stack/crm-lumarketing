@@ -1,6 +1,8 @@
 "use client";
 
 import { lighterImage } from "@/lib/product-images";
+import { useRemembered } from "@/lib/remembered";
+import { Loading } from "@/components/ui/loading";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
@@ -71,6 +73,7 @@ import type { InventoryMode } from "@/lib/inventory-settings";
 import { PageHeader } from "@/components/page-header";
 import { ModuleSearch } from "@/components/module-search";
 import { teamRoleLabel } from "@/lib/auth/team-roles";
+import { showProblem } from "@/components/ui/confirm";
 import { cn } from "@/lib/utils";
 import { InventoryInspector } from "@/components/catalog/inventory-inspector";
 import { patchRecord } from "@/components/ui/inline-field";
@@ -666,7 +669,7 @@ export function CatalogClient({
   const isAdmin = role === "owner" || role === "admin";
   const mode = compact ? "productos" : inventoryMode;
   const showProperties = mode !== "productos";
-  const [products, setProducts] = useState<Product[]>([]);
+  const [products, setProducts, known] = useRemembered<Product[]>("inventario", []);
   const [listFailed, setListFailed] = useState(false);
   const [listFailureDetail, setListFailureDetail] = useState("");
   const [showNew, setShowNew] = useState(false);
@@ -753,7 +756,7 @@ export function CatalogClient({
     setProducts(data.products);
     setListFailed(false);
     setListFailureDetail("");
-  }, []);
+  }, [setProducts]);
 
   useEffect(() => { void refetch(); }, [refetch]);
 
@@ -899,7 +902,11 @@ export function CatalogClient({
 
   async function deleteProduct(id: string) {
     setSelectedProduct(null);
-    await fetch(`/api/catalog/${id}`, { method: "DELETE" }).catch(() => null);
+    const res = await fetch(`/api/catalog/${id}`, { method: "DELETE" }).catch(() => null);
+    if (!res?.ok) {
+      const data = (await res?.json().catch(() => null)) as { error?: { message?: string } } | null;
+      void showProblem("No se eliminó", data?.error?.message ?? "Revisa tu conexión e inténtalo de nuevo.");
+    }
     void refetch();
   }
 
@@ -1203,7 +1210,7 @@ export function CatalogClient({
             detail={`${listFailureDetail || "La lista no llegó."} El detalle interno está en Ajustes → Diagnóstico.`}
             onRetry={() => void refetch()}
           />
-        ) : scopedProducts.length === 0 ? (
+        ) : !known ? <Loading kind="cards" label="Cargando inventario…" /> : scopedProducts.length === 0 ? (
           query.trim() ? (
             <EmptyState icon={Package} title={`Nada coincide con «${query.trim()}»`} action={<Button size="sm" variant="outline" onClick={() => setQuery("")}>Quitar búsqueda</Button>} />
           ) : (

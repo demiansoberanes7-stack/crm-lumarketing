@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { FLYER_LIMITS, FLYERS_PER_SHEET, flyerLayoutSchema } from "./model";
+import { FLYER_LIMITS, FLYERS_PER_SHEET, flyerLayoutSchema, flyerLogoSchema, type FlyerLogoChoice } from "./model";
 
 /**
  * Volante de diseño libre (sección Volantes): misma estructura que el de una
@@ -21,6 +21,7 @@ export const freeFlyerSchema = z.object({
   pl: text("pl"), price: text("price"), cur: text("cur"), fin: text("fin"), feat: text("feat"), info: text("info"),
   lbl: text("lbl"), adv: text("adv"), tel: text("tel"), email: text("email"), qrt: text("qrt"),
   layout: flyerLayoutSchema.optional(),
+  logo: flyerLogoSchema.optional(),
   c1: hex, c2: hex, background: hex, ink: hex,
   specs: z.array(z.object({ label: text("spec"), value: text("spec") })).length(FREE_FLYER_SPECS),
   photo: z.string().regex(/^fph_[\w-]{1,60}$/, "Foto inválida").nullable(),
@@ -30,6 +31,10 @@ export type FreeFlyer = z.infer<typeof freeFlyerSchema>;
 /** Una hoja: cuatro volantes, iguales o distintos. */
 export const freeFlyerSheetSchema = z.array(freeFlyerSchema).length(FLYERS_PER_SHEET);
 export type SavedFreeFlyer = { id: string; name: string; designs: FreeFlyer[]; updatedAt: string };
+
+/** Los guardados antes de que hubiera logo conservan la marca que se escribió. */
+export const freeFlyerLogo = (flyer: Pick<FreeFlyer, "logo" | "brand">): FlyerLogoChoice =>
+  flyer.logo ?? (["", FREE_FLYER_DEFAULT.brand].includes(flyer.brand.trim()) ? "auto" : "none");
 
 export const FREE_FLYER_DEFAULT: FreeFlyer = {
   brand: "Tu marca", tag: "Tu frase aquí", status: "Nuevo", title: "Título de tu volante", loc: "Lugar o fecha",

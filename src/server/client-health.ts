@@ -14,8 +14,12 @@ export async function saveHealthConfig(organizationId: string, config: HealthCon
   await updateOrganizationMetadata(organizationId, (metadata) => { metadata[KEY] = config; });
 }
 
-type Row = { id: string; name: string; contact_days: number | null; purchase_days: number | null; done: number; missed: number; satisfaction: number | null; quiet_days: number | null };
+type Row = { id: string; name: string; reply_minutes: number | null; quiet_days: number; active_days: number; age_days: number; done: number; missed: number; client_quiet_days: number | null };
 export type ClientHealth = { id: string; name: string; score: number | null; band: Band | null; factors: Record<HealthFactor, number | null>; advice: string | null; quietDays: number | null; before: number | null; recovered: boolean };
+
+/** Desde este día se califica con respuesta y actividad; lo guardado antes medía otra cosa y no se compara. */
+const SINCE = "2026-12-30";
+const now = sql`(now() at time zone 'UTC')`;
 
 /** Todo sale de lo registrado en el CRM; un dato que falta llega como null. */
 export async function computeHealth(organizationId: string, filter: { advisorId?: string | null; contactId?: string } = {}, config?: HealthConfig): Promise<ClientHealth[]> {
@@ -23,45 +27,56 @@ export async function computeHealth(organizationId: string, filter: { advisorId?
   const db = getDb();
   const rows = (await db.execute(sql`
     with c as (
-      select id, name from contact
+      select id, name, created_at from contact
       where organization_id = ${organizationId} and archived_at is null and is_draft = false
-        ${filter.contactId ? sql`and id = ${filter.contactId}` : sql`and contact_type in ('cliente', 'renta')`}
+        ${filter.contactId ? sql`and id = ${filter.contactId}` : sql`and customer_since is not null`}
         ${filter.advisorId ? sql`and assigned_user_id = ${filter.advisorId}` : sql``}
       order by id limit 5000
-    ), msg as (
-      select v.contact_id, max(m.created_at) as last, count(distinct m.created_at::date) filter (where m.created_at > (now() at time zone 'UTC') - interval '90 days') as days
+    ), msg as materialized (
+      select v.contact_id, m.direction, m.created_at,
+        lag(m.direction) over (partition by m.conversation_id order by m.created_at, m.id) as before,
+        min(m.created_at) filter (where m.direction = 'out' and m.status <> 'failed') over (partition by m.conversation_id order by m.created_at, m.id rows between 1 following and unbounded following) as answered_at
       from message m join conversation v on v.id = m.conversation_id and v.organization_id = ${organizationId} and v.is_test = false
-      where m.organization_id = ${organizationId} and v.contact_id in (select id from c) group by 1
-    ), buy as (
-      select contact_id, max(at) as last from (
-        select contact_id, fecha as at from payment where organization_id = ${organizationId}
-        union all select contact_id, updated_at from quote where organization_id = ${organizationId} and status = 'accepted'
-      ) x where contact_id in (select id from c) group by 1
+      where m.organization_id = ${organizationId} and v.contact_id in (select id from c)
+    ), reply as (
+      -- Cada vez que el cliente escribe empieza una espera; si nadie ha contestado, sigue corriendo.
+      select contact_id, percentile_cont(0.5) within group (order by extract(epoch from coalesce(answered_at, ${now}) - created_at) / 60) as minutes
+      from msg where direction = 'in' and before is distinct from 'in' and created_at > ${now} - interval '90 days' group by 1
     ), book as (
-      select contact_id, max(scheduled_at) filter (where status = 'realizada') as last,
-        count(*) filter (where status = 'realizada' and scheduled_at > (now() at time zone 'UTC') - interval '180 days') as done,
-        count(*) filter (where status in ('cancelada', 'no_show') and scheduled_at > (now() at time zone 'UTC') - interval '180 days') as missed
-      from booking where organization_id = ${organizationId} and is_test = false and contact_id in (select id from c) group by 1
+      select contact_id, count(*) filter (where status = 'realizada') as done, count(*) filter (where status in ('cancelada', 'no_show')) as missed
+      from booking where organization_id = ${organizationId} and is_test = false and contact_id in (select id from c) and scheduled_at between ${now} - interval '180 days' and ${now} group by 1
     ), job as (
-      select contact_id, count(*) filter (where estado = 'terminado') as done, count(*) filter (where estado <> 'terminado' and due_date < (now() at time zone 'UTC') - interval '1 day') as missed
-      from project_task where organization_id = ${organizationId} and contact_id in (select id from c) and coalesce(due_date, created_at) > (now() at time zone 'UTC') - interval '180 days' group by 1
-    ), poll as (
-      select contact_id, avg((quality + timing + attention + communication + overall) / 5.0) as score from project_survey where organization_id = ${organizationId} and contact_id in (select id from c) group by 1
+      select contact_id, count(*) filter (where estado = 'terminado') as done, count(*) filter (where estado <> 'terminado' and due_date < ${now} - interval '1 day') as missed
+      from project_task where organization_id = ${organizationId} and archived_at is null and contact_id in (select id from c) and coalesce(due_date, created_at) > ${now} - interval '180 days' group by 1
+    ), moves as (
+      select id as contact_id, created_at as at from c
+      union all select contact_id, created_at from msg
+      union all select contact_id, created_at from contact_note where organization_id = ${organizationId} and contact_id in (select id from c)
+      union all select contact_id, case when status = 'realizada' then least(scheduled_at, ${now}) else created_at end from booking where organization_id = ${organizationId} and is_test = false and contact_id in (select id from c)
+      union all select contact_id, case when estado = 'terminado' then updated_at else created_at end from project_task where organization_id = ${organizationId} and contact_id in (select id from c)
+      union all select contact_id, created_at from quote where organization_id = ${organizationId} and contact_id in (select id from c)
+      union all select contact_id, fecha from payment where organization_id = ${organizationId} and contact_id in (select id from c)
+      union all select contact_id, occurred_at from lead_stage_event where organization_id = ${organizationId} and actor_user_id is not null and contact_id in (select id from c)
+    ), moved as (
+      select contact_id, max(at) as last, count(distinct at::date) filter (where at > ${now} - interval '90 days') as days from moves where at <= ${now} group by 1
+    ), wrote as (
+      select contact_id, max(created_at) as last from msg where direction = 'in' group by 1
     )
-    select c.id, c.name, msg.days::int as contact_days,
-      extract(day from (now() at time zone 'UTC') - buy.last)::int as purchase_days,
+    select c.id, c.name, reply.minutes::float as reply_minutes,
+      greatest(0, coalesce(extract(day from ${now} - moved.last), 0))::int as quiet_days, coalesce(moved.days, 0)::int as active_days,
+      greatest(0, extract(day from ${now} - c.created_at))::int as age_days,
       (coalesce(book.done, 0) + coalesce(job.done, 0))::int as done, (coalesce(book.missed, 0) + coalesce(job.missed, 0))::int as missed,
-      poll.score::float as satisfaction,
-      extract(day from (now() at time zone 'UTC') - greatest(msg.last, buy.last, book.last))::int as quiet_days
-    from c left join msg on msg.contact_id = c.id left join buy on buy.contact_id = c.id left join book on book.contact_id = c.id left join job on job.contact_id = c.id left join poll on poll.contact_id = c.id`)) as unknown as Row[];
+      extract(day from ${now} - wrote.last)::int as client_quiet_days
+    from c left join reply on reply.contact_id = c.id left join moved on moved.contact_id = c.id left join wrote on wrote.contact_id = c.id
+      left join book on book.contact_id = c.id left join job on job.contact_id = c.id`)) as unknown as Row[];
   const h = schema.contactHealth;
   const past = await db.select({ contactId: h.contactId, day: h.day, score: h.score }).from(h)
-    .where(scoped(h.organizationId, organizationId, and(gte(h.day, daysAgo(90)), filter.contactId ? eq(h.contactId, filter.contactId) : undefined))).orderBy(asc(h.day));
+    .where(scoped(h.organizationId, organizationId, and(gte(h.day, since(90)), filter.contactId ? eq(h.contactId, filter.contactId) : undefined))).orderBy(asc(h.day));
   const history = new Map<string, { day: string; score: number }[]>();
   for (const item of past) history.set(item.contactId, [...(history.get(item.contactId) ?? []), item]);
   const month = daysAgo(30);
   return rows.map((row) => {
-    const factors = factorScores({ contactDays: row.contact_days, purchaseDays: row.purchase_days, done: row.done, missed: row.missed, satisfaction: row.satisfaction, quietDays: row.quiet_days });
+    const factors = factorScores({ replyMinutes: row.reply_minutes, quietDays: row.quiet_days, activeDays: row.active_days, ageDays: row.age_days, done: row.done, missed: row.missed, clientQuietDays: row.client_quiet_days });
     const score = healthScore(factors, settings);
     const own = history.get(row.id) ?? [];
     return {
@@ -72,11 +87,12 @@ export async function computeHealth(organizationId: string, filter: { advisorId?
   }).sort((a, b) => (a.score ?? 101) - (b.score ?? 101) || a.name.localeCompare(b.name, "es"));
 }
 
+const since = (days: number) => (daysAgo(days) > SINCE ? daysAgo(days) : SINCE);
 const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
 
 export async function healthHistory(organizationId: string, contactId: string) {
   const h = schema.contactHealth;
-  return getDb().select({ day: h.day, score: h.score }).from(h).where(scoped(h.organizationId, organizationId, and(eq(h.contactId, contactId), gte(h.day, daysAgo(180))))).orderBy(asc(h.day));
+  return getDb().select({ day: h.day, score: h.score }).from(h).where(scoped(h.organizationId, organizationId, and(eq(h.contactId, contactId), gte(h.day, since(180))))).orderBy(asc(h.day));
 }
 
 /** Guarda la calificación del día y avisa solo de quien acaba de caer en riesgo. */
@@ -86,7 +102,7 @@ export async function snapshotHealth(organizationId: string): Promise<number> {
   const config = await getHealthConfig(organizationId);
   const today = daysAgo(0);
   const clients = (await computeHealth(organizationId, {}, config)).filter((item) => item.score !== null);
-  const last = new Map((await db.selectDistinctOn([h.contactId], { contactId: h.contactId, score: h.score }).from(h).where(scoped(h.organizationId, organizationId)).orderBy(h.contactId, sql`${h.day} desc`)).map((row) => [row.contactId, row.score]));
+  const last = new Map((await db.selectDistinctOn([h.contactId], { contactId: h.contactId, score: h.score }).from(h).where(scoped(h.organizationId, organizationId, gte(h.day, SINCE))).orderBy(h.contactId, sql`${h.day} desc`)).map((row) => [row.contactId, row.score]));
   for (let at = 0; at < clients.length; at += 500) {
     await db.insert(h).values(clients.slice(at, at + 500).map((item) => ({ contactId: item.id, organizationId, day: today, score: item.score! })))
       .onConflictDoUpdate({ target: [h.contactId, h.day], set: { score: sql`excluded.score` } });

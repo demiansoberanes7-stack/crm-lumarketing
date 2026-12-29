@@ -33,7 +33,7 @@ export async function buildReport(organizationId: string, period: Period, now = 
   const inside = (column: string, { from, to }: Range) => sql`(${sql.raw(column)} at time zone 'UTC' at time zone ${timezone})::date between ${from}::date and ${to}::date`;
   const totals = async (r: Range) => ((await db.execute(sql`select
       (select count(*) from lead_stage_event e where e.organization_id = ${organizationId} and e.from_stage_id is null and ${inside("e.occurred_at", r)})::float as prospects,
-      (select count(distinct e.lead_id) from lead_stage_event e where e.organization_id = ${organizationId} and e.to_stage_kind = 'won' and ${inside("e.occurred_at", r)})::float as won,
+      (select count(*) from contact c where c.organization_id = ${organizationId} and c.archived_at is null and ${inside("c.closed_at", r)})::float as won,
       (select count(distinct e.lead_id) from lead_stage_event e where e.organization_id = ${organizationId} and e.to_stage_kind = 'lost' and ${inside("e.occurred_at", r)})::float as lost,
       (select count(*) from quote q where q.organization_id = ${organizationId} and q.status <> 'draft' and ${inside("q.created_at", r)})::float as sent,
       (select count(*) from quote q where q.organization_id = ${organizationId} and q.status = 'accepted' and ${inside("q.updated_at", r)})::float as accepted,
@@ -86,7 +86,7 @@ export async function buildReport(organizationId: string, period: Period, now = 
     db.execute(sql`with mine as (select c.id, c.assigned_user_id as user_id from contact c where c.organization_id = ${organizationId} and c.assigned_user_id is not null)
       select u.name,
         (select count(*) from lead_stage_event e join mine on mine.id = e.contact_id and mine.user_id = u.id where e.organization_id = ${organizationId} and e.from_stage_id is null and ${inside("e.occurred_at", range)})::float as prospects,
-        (select count(distinct e.lead_id) from lead_stage_event e join mine on mine.id = e.contact_id and mine.user_id = u.id where e.organization_id = ${organizationId} and e.to_stage_kind = 'won' and ${inside("e.occurred_at", range)})::float as won,
+        (select count(*) from contact c where c.organization_id = ${organizationId} and c.assigned_user_id = u.id and c.archived_at is null and ${inside("c.closed_at", range)})::float as won,
         (select coalesce(sum(p.monto), 0) from payment p left join mine on mine.id = p.contact_id left join expediente x on x.id = p.expediente_id and x.organization_id = p.organization_id
           where p.organization_id = ${organizationId} and ${inside("p.fecha", range)} and coalesce(mine.user_id, x.assigned_user_id) = u.id)::float as income
       from member m join "user" u on u.id = m.user_id where m.organization_id = ${organizationId} order by 4 desc, 3 desc, 1`),

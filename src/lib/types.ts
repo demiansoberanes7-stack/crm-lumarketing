@@ -151,6 +151,8 @@ export type ContactDto = {
   /** Tipo de contacto; se muestra con la etiqueta editable del negocio. */
   tipo?: ContactType;
   /** Estado operativo del cliente, independiente de su oportunidad en pipeline. */
+  /** Cuándo se marcó el cierre; `null` = no hay. */
+  closedAt?: string | null;
   customerStatus?: "activo" | "pausado" | "cerrado" | "perdido" | null;
   isDraft?: boolean;
   /** Honorario comercial individual en puntos base; null = usar el general. */

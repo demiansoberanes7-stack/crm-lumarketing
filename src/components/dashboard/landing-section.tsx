@@ -1,8 +1,9 @@
 "use client";
 
+import { Skeleton } from "@/components/ui/skeleton";
 import { useEffect, useState } from "react";
 import { MessageCircle, MousePointerClick, Timer, Users } from "lucide-react";
-import { GroupedBars, MountainChart } from "@/components/dashboard/charts";
+import { GroupedBars, MountainChart } from "@/components/dashboard/lazy-charts";
 import { Metric, Panel } from "@/components/dashboard/overview-ui";
 import { readingTime, type LandingMetrics } from "@/lib/landing-metrics";
 
@@ -23,7 +24,7 @@ export function LandingSection({ period, advisor, wholeTeam }: { period: string;
   }, [period, advisor, retry]);
 
   if (failed) return <Panel title="Catálogo web"><p role="alert" className="text-sm">No se pudieron leer las visitas. <button type="button" className="min-h-11 font-semibold underline" onClick={() => setRetry((n) => n + 1)}>Reintentar</button></p></Panel>;
-  if (!data) return <Panel title="Catálogo web"><p className="text-sm text-text-2">Cargando…</p></Panel>;
+  if (!data) return <Panel title="Catálogo web"><Skeleton className="h-72" /></Panel>;
   const { totals } = data;
   return (
     <div data-landing-metrics>

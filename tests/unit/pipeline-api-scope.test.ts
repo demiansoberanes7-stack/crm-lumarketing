@@ -69,6 +69,7 @@ const state = {
   stageRows: [] as Record<string, unknown>[],
   leadRows: [] as Record<string, unknown>[],
   quoteRows: [] as Record<string, unknown>[],
+  joins: [] as { from: string; table: string; sql: string; params: unknown[] }[],
   queries: [] as { table: string; sql: string; params: unknown[] }[],
   writes: [] as { table: string; values: Record<string, unknown>; sql: string; params: unknown[] }[],
   deletes: [] as { table: string; sql: string; params: unknown[] }[],
@@ -96,7 +97,11 @@ function fakeDb() {
       }
       return chain;
     };
-    chain.innerJoin = () => chain;
+    chain.innerJoin = (source: unknown, condition: unknown) => {
+      const q = dialect.sqlToQuery(condition as never);
+      state.joins.push({ from: table, table: getTableName(source as never), sql: q.sql, params: q.params });
+      return chain;
+    };
     chain.leftJoin = () => chain;
     chain.orderBy = () => Promise.resolve(rows);
     chain.limit = () => Promise.resolve(rows.slice(0, 1));
@@ -226,22 +231,20 @@ describe("board y stats filtran por el pipeline resuelto", () => {
   });
 
   it("stats cuenta solo leads de las etapas del pipeline", async () => {
-    state.stageRows = [
-      { id: "s1", pipeline: "mine", kind: "open" },
-      { id: "s2", pipeline: "mine", kind: "won" },
-      { id: "s3", pipeline: "ajeno", kind: "won" },
-    ];
-    state.leadRows = [{ value: 4 }];
+    state.joins = [];
+    state.leadRows = [{ leads: 4, won: 3 }];
     state.quoteRows = [{ value: 2 }];
 
     const response = await statsGET(new Request("http://local/api/pipeline/stats?pipeline=mine"));
 
     expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toMatchObject({ pipeline: "mine", leads: 4, won: 4, quotes: 2 });
-    const inArrayQuery = state.queries.find((q) => q.sql.includes('"lead"."stage_id"'));
-    expect(inArrayQuery?.params).toContain("s1");
-    expect(inArrayQuery?.params).toContain("s2");
-    expect(inArrayQuery?.params).not.toContain("s3");
+    await expect(response.json()).resolves.toMatchObject({ pipeline: "mine", leads: 4, won: 3, quotes: 2 });
+    // La unión con las etapas es la que deja fuera los leads de otro pipeline y de otro negocio.
+    const stages = state.joins.find((join) => join.from === "lead" && join.table === "pipeline_stage");
+    expect(stages?.sql).toContain('"pipeline_stage"."id" = "lead"."stage_id"');
+    expect(stages?.sql).toContain('"pipeline_stage"."pipeline" =');
+    expect(stages?.params).toEqual(["org_1", "mine"]);
+    expect(state.queries.find((q) => q.table === "lead")?.params).toContain("org_1");
   });
 });
 

@@ -6,7 +6,7 @@ import sharp from "sharp";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
-import { isSocialFile, isSocialPhoto } from "@/lib/social-posts";
+import { isSocialFile, isSocialPhoto, type SocialKind } from "@/lib/social-posts";
 import { mediaRootDir, resolveMediaFile } from "@/server/media-path";
 
 /**
@@ -35,9 +35,19 @@ export async function toSocialJpeg(bytes: Uint8Array): Promise<Buffer> {
     .jpeg({ quality: 88, mozjpeg: true }).toBuffer();
 }
 
+/** Historia: ocupa toda la pantalla (9:16) sin cortar la foto; lo que sobra es ella misma, difuminada. */
+export async function toStoryJpeg(bytes: Uint8Array): Promise<Buffer> {
+  const size = { width: 1080, height: 1920 };
+  const base = await sharp(bytes, { limitInputPixels: 60_000_000 }).rotate().flatten({ background: "#ffffff" }).toColourspace("srgb")
+    .resize({ width: 2160, height: 2160, fit: "inside", withoutEnlargement: true }).png({ compressionLevel: 1 }).toBuffer();
+  const photo = await sharp(base).resize({ ...size, fit: "inside" }).toBuffer();
+  return sharp(base).resize({ ...size, fit: "cover" }).blur(40).modulate({ brightness: 0.8 })
+    .composite([{ input: photo, gravity: "centre" }]).jpeg({ quality: 88, mozjpeg: true }).toBuffer();
+}
+
 /** `null` = el archivo no es una foto que se pueda leer. */
-export async function storeSocialPhoto(organizationId: string, bytes: Uint8Array): Promise<string | null> {
-  const jpeg = await toSocialJpeg(bytes).catch(() => null);
+export async function storeSocialPhoto(organizationId: string, bytes: Uint8Array, kind: SocialKind = "post"): Promise<string | null> {
+  const jpeg = await (kind === "story" ? toStoryJpeg : toSocialJpeg)(bytes).catch(() => null);
   if (!jpeg) return null;
   const file = `${newId("socialPhoto")}.jpg`;
   const path = resolveMediaFile(organizationId, SOCIAL_DIR, file)!;
@@ -52,7 +62,7 @@ export function socialPhotoExists(organizationId: string, file: string): boolean
 }
 
 /** Copia fotos de la ficha, en el orden pedido. `null` en la que ya no está. */
-export async function copyProductPhotos(organizationId: string, productId: string, imageIds: string[]): Promise<Map<string, string | null>> {
+export async function copyProductPhotos(organizationId: string, productId: string, imageIds: string[], kind: SocialKind = "post"): Promise<Map<string, string | null>> {
   if (imageIds.length === 0) return new Map();
   const image = schema.productImage;
   const rows = await getDb().select({ id: image.id, path: image.storagePath }).from(image)
@@ -61,7 +71,7 @@ export async function copyProductPhotos(organizationId: string, productId: strin
   for (const row of rows) {
     const path = resolveMediaFile(organizationId, ...row.path.split("/"));
     const bytes = path ? await readFile(path).catch(() => null) : null;
-    copies.set(row.id, bytes ? await storeSocialPhoto(organizationId, bytes) : null);
+    copies.set(row.id, bytes ? await storeSocialPhoto(organizationId, bytes, kind) : null);
   }
   return copies;
 }

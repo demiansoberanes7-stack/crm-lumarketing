@@ -13,7 +13,7 @@ export const POST = socialRoute(async (session, req: Request) => {
   const file = (await req.formData().catch(() => null))?.get("file");
   if (!(file instanceof File)) return apiError(422, "missing_file", "No se pudo leer la foto.");
   if (file.size > limit) return tooLarge();
-  const stored = await storeSocialPhoto(session.organizationId, new Uint8Array(await file.arrayBuffer()));
+  const stored = await storeSocialPhoto(session.organizationId, new Uint8Array(await file.arrayBuffer()), new URL(req.url).searchParams.get("para") === "historia" ? "story" : "post");
   if (!stored) return apiError(422, "invalid_image", "Ese archivo no es una foto que podamos usar. Prueba con JPG, PNG o WEBP.");
   return Response.json({ file: stored, url: socialPhotoUrl(session.organizationId, stored) }, { status: 201 });
 });

@@ -1,5 +1,7 @@
 "use client";
 
+import { Loading } from "@/components/ui/loading";
+import { useRemembered } from "@/lib/remembered";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { DataFields } from "@/components/ui/data-fields";
 import {
@@ -111,15 +113,15 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
   const phone = useIsPhone();
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
-  const [data, setData] = useState<BalanceData | null>(null);
   const [register, setRegister] = useState<"menu" | Registrable | null>(null);
   const [from, setFrom] = useState(() => zonedMonthBounds().from);
   const [to, setTo] = useState(() => zonedMonthBounds().to);
   const [period, setPeriod] = useState("");
+  const [data, setData] = useRemembered<BalanceData | null>("balance", null, period === "");
   const [error, setError] = useState("");
   const [payingId, setPayingId] = useState<string | null>(null);
   const [deletingRecordId, setDeletingRecordId] = useState<string | null>(null);
-  const [goals, setGoals] = useState<FinancialGoal[] | null>(null);
+  const [goals, setGoals] = useRemembered<FinancialGoal[] | null>("metas", null);
   const [goalForm, setGoalForm] = useState({ name: "", targetAmount: "", targetDate: "" });
   const [savingGoal, setSavingGoal] = useState(false);
   const [editingGoalId, setEditingGoalId] = useState<string | null>(null);
@@ -146,7 +148,7 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
       setFrom(bounds.from);
       setTo(bounds.to);
     }
-  }, [period]);
+  }, [period, setData, setGoals]);
 
   async function createGoal() {
     setSavingGoal(true);
@@ -267,6 +269,9 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
           <PdfActions url={`/api/finances/balance?format=pdf&${period}`} filename="Balance-ZORRO-TECH.pdf" />
         </div>
         {error && <p role="alert" className="text-destructive">{error}</p>}
+        {/* Mientras no se sabe, no se dice $0.00. */}
+        {!data && !error && <Loading className="mb-4" label="Cargando el balance…" />}
+        {data && <>
         {phone && (
           <section aria-label="Neto del periodo" className="mb-6 rounded-[16px] border bg-card p-4 shadow-xs" data-net-card>
             <p className="text-sm text-text-2">{period ? "Neto del periodo" : "Neto de este mes"}</p>
@@ -482,6 +487,8 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
             </div>
           )}
         </div>
+
+        </>}
 
         </>}
 

@@ -14,11 +14,11 @@ Guardar originales ocupa más disco que antes. Vigila «Almacenamiento total» l
 
 ## Migración
 
-`0192_stored_files.sql` crea dos tablas vacías, `stored_file` y `file_transfer_daily`. No toca datos existentes.
+`0195_stored_files.sql` crea dos tablas vacías, `stored_file` y `file_transfer_daily`. No toca datos existentes.
 
 ## Regresar
 
-1. Revierte la propuesta en GitHub y **conserva** `drizzle/0192_stored_files.sql` y su entrada en el journal.
+1. Revierte la propuesta en GitHub y **conserva** `drizzle/0195_stored_files.sql` y su entrada en el journal.
 2. Las tablas pueden quedarse: la versión anterior no las usa.
 3. `derived/` se puede borrar en cualquier momento.
 4. Las fotos subidas entre tanto son originales grandes. La versión anterior las muestra, pero omite en la ficha PDF las que pasen de su límite y no tengan recorte.

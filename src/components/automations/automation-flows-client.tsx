@@ -1,5 +1,6 @@
 "use client";
 
+import { getShared } from "@/lib/remembered";
 import { confirmAction, showProblem } from "@/components/ui/confirm";
 import { SYSTEM_PIPELINES } from "@/lib/pipeline";
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
@@ -209,7 +210,7 @@ export function AutomationFlowsClient() {
 
   useEffect(() => {
     void loadFlows();
-    void fetch("/api/catalog?limit=500").then((r) => r.ok ? r.json() : null).then((d: { products?: Product[] } | null) => {
+    void getShared<{ products?: Product[] }>("/api/catalog?limit=500").then((d) => {
       const lista = d?.products ?? [];
       setProducts(lista);
       setFlow((current) => {
@@ -231,7 +232,7 @@ export function AutomationFlowsClient() {
       const todas = respuestas.flatMap((d) => (d as { stages?: Stage[] } | null)?.stages ?? []);
       setStages(todas.filter((item, index) => todas.findIndex((otro) => otro.id === item.id) === index));
     });
-    void fetch("/api/conversations").then((r) => r.ok ? r.json() : null).then((d: { conversations?: Conversation[] } | null) => {
+    void getShared<{ conversations?: Conversation[] }>("/api/conversations").then((d) => {
       const lista = d?.conversations ?? [];
       setConversations(lista);
       setTestConversationId((actual) => actual || lista[0]?.id || "");

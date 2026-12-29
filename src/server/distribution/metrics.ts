@@ -58,7 +58,7 @@ export async function advisorMetrics(organizationId: string, schedule: Distribut
     ), mine as (
       select c.id, c.assigned_user_id as user_id, c.assigned_at,
         ${openProspect(organizationId)} as open,
-        exists (select 1 from lead l join pipeline_stage p on p.id = l.stage_id where l.organization_id = ${organizationId} and l.contact_id = c.id and l.archived_at is null and p.kind = 'won') as won
+        c.closed_at is not null as won
       from contact c where c.organization_id = ${organizationId} and c.archived_at is null and c.assigned_user_id is not null and ${notLab}
     ), activity as materialized (
       select a.contact_id, a.at from ${humanActivity(organizationId)} a where a.at > ${now} - interval '90 days'
@@ -76,10 +76,8 @@ export async function advisorMetrics(organizationId: string, schedule: Distribut
           filter (where assigned_at > ${now} - interval '90 days' and first_at is not null) as response
       from seen group by 1
     ), closed as (
-      select c.assigned_user_id as user_id, count(distinct s.lead_id)::int as won from lead_stage_event s
-      join contact c on c.id = s.contact_id and c.organization_id = ${organizationId}
-      join lead l on l.id = s.lead_id join pipeline_stage p on p.id = l.stage_id and p.kind = 'won'
-      where s.organization_id = ${organizationId} and s.to_stage_kind = 'won' and s.occurred_at > ${now} - interval '90 days' group by 1
+      select assigned_user_id as user_id, count(*)::int as won from contact
+      where organization_id = ${organizationId} and archived_at is null and closed_at > ${now} - interval '90 days' group by 1
     ), tasks as (
       select assignee_id as user_id, count(*)::int as due, count(*) filter (where estado = 'terminado')::int as done from project_task
       where organization_id = ${organizationId} and archived_at is null and due_date between ${now} - interval '90 days' and ${now} group by 1

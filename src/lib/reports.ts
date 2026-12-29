@@ -16,7 +16,7 @@ export const SECTION_KEYS = Object.keys(SECTIONS) as SectionKey[];
 /** Cada métrica y la parte a la que pertenece. */
 export const FIGURES = {
   income: ["finanzas", "Cobrado"], spent: ["finanzas", "Gastos"], net: ["finanzas", "Queda"],
-  prospects: ["ventas", "Prospectos nuevos"], won: ["ventas", "Ventas ganadas"], lost: ["ventas", "Prospectos perdidos"], bookings: ["ventas", "Citas realizadas"],
+  prospects: ["ventas", "Prospectos nuevos"], won: ["ventas", "Cierres"], lost: ["ventas", "Prospectos perdidos"], bookings: ["ventas", "Citas realizadas"],
   sent: ["cotizaciones", "Cotizaciones enviadas"], accepted: ["cotizaciones", "Cotizaciones aceptadas"], accepted_cents: ["cotizaciones", "Monto aceptado"],
   properties: ["catalogo", "Propiedades agregadas"], offers: ["catalogo", "Ofertas recibidas"], views: ["catalogo", "Vistas del catálogo web"], whatsapp: ["catalogo", "Toques a WhatsApp"],
   chats: ["bandeja", "Conversaciones nuevas"], messages_in: ["bandeja", "Mensajes recibidos"], messages_out: ["bandeja", "Mensajes enviados"],
@@ -164,7 +164,7 @@ export function reportBlocks(report: Report, layout: ReportLayout): Block[] {
       chart = { kind: "bars", title: "Prospectos por origen", money: false, rows: top.filter((row) => row.prospects > 0).sort((a, b) => b.prospects - a.prospects).map((row) => ({ label: row.name, value: row.prospects })) };
     }
     if (key === "asesores" && report.advisors.length > 0) {
-      table = { head: ["Asesor", "Prospectos", "Ventas", "Cobrado"], rows: report.advisors.map((row) => [row.name, String(row.prospects), String(row.won), money(row.incomeCents)]) };
+      table = { head: ["Asesor", "Prospectos", "Cierres", "Cobrado"], rows: report.advisors.map((row) => [row.name, String(row.prospects), String(row.won), money(row.incomeCents)]) };
       chart = { kind: "bars", title: "Cobrado por asesor", money: true, rows: report.advisors.filter((row) => row.incomeCents > 0).map((row) => ({ label: row.name, value: row.incomeCents })) };
     }
     if (!wanted || (chart && chartMax(chart) === 0)) chart = null;

@@ -9,6 +9,7 @@ import { LoadError } from "@/components/load-error";
 import { AdminOperationsPanel } from "@/components/settings/admin-operations-panel";
 import { DataLeftoversPanel } from "@/components/settings/data-leftovers-panel";
 import { StoragePanel } from "@/components/settings/storage-panel";
+import { Loading } from "@/components/ui/loading";
 
 type RouteMetric = { route: string; requests: number; errors: number; clientErrors: number; errorRate: number; averageMs: number | null; p50Ms: number | null; p90Ms: number | null; p95Ms: number | null; p99Ms: number | null; maxMs: number | null };
 type MetricSummary = Omit<RouteMetric, "route">;
@@ -192,7 +193,7 @@ export function PerformanceDashboard() {
           <AdminOperationsPanel />
           <p className="text-xs text-muted-foreground">{snapshot.scope} Última actualización: {new Date(snapshot.generatedAt).toLocaleTimeString("es-MX")}.</p>
         </>
-      ) : <p className="text-sm text-muted-foreground">Cargando métricas…</p>}
+      ) : <Loading kind="form" rows={4} label="Cargando métricas…" />}
     </div>
   );
 }

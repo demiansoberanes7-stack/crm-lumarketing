@@ -2,7 +2,7 @@
 
 | Qué | Cómo | Resultado |
 |---|---|---|
-| Suite unitaria | `pnpm test` | 3,278 en verde |
+| Suite unitaria | `pnpm test` | 3,286 en verde |
 | Original idéntico (SHA-256), resolución, nombre con acentos | `scripts/e2e-archivos.mjs` | Bien |
 | 4 cargas y 12 descargas de 9 MB a la vez | mismo | Bien |
 | Otro negocio y sin sesión: 404 y 401, incluidas las versiones | mismo | Bien |

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { BANDS, FACTOR_KEYS, HEALTH_FACTORS, healthConfigSchema, type Band, type HealthConfig } from "@/lib/client-health";
 import { BandBadge, HealthBreakdown, type Health } from "./health-factors";
+import { Loading } from "@/components/ui/loading";
 
 const GROUPS: [Band | "sin", string][] = [["riesgo", BANDS.riesgo], ["observacion", BANDS.observacion], ["estable", BANDS.estable], ["saludable", BANDS.saludable], ["sin", "Faltan datos"]];
 
@@ -31,7 +32,7 @@ export function HealthClient({ admin }: { admin: boolean }) {
       <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6"><div className="mx-auto max-w-3xl space-y-5">
         <Link href="/contacts" className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">Volver a Clientes</Link>
         {error && <LoadError message={error} onRetry={() => void load()} />}
-        {!data && !error && <p className="text-sm text-text-2">Cargando…</p>}
+        {!data && !error && <Loading kind="list" rows={4} label="Cargando…" />}
         {data && editing && <ConfigForm config={data.config} onSaved={() => { setEditing(false); void load(); }} />}
         {data?.clients.length === 0 && <p className="rounded-lg border border-dashed p-6 text-center text-sm text-text-2">Aquí verás a tus clientes con su calificación. Aún no hay ninguno.</p>}
         {recovered > 0 && <p className="text-sm font-semibold text-success-text">{recovered === 1 ? "Un cliente se recuperó" : `${recovered} clientes se recuperaron`} en los últimos 90 días.</p>}

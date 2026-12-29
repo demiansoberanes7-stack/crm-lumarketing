@@ -1,7 +1,9 @@
 "use client";
 
+import { Loading } from "@/components/ui/loading";
+import { useRemembered } from "@/lib/remembered";
 import { useCallback, useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, CopyPlus, ExternalLink, Pencil, RotateCcw, Share2, Trash2, Video, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Clapperboard, CopyPlus, ExternalLink, Pencil, RotateCcw, Share2, Trash2, X } from "lucide-react";
 import { LoadError } from "@/components/load-error";
 import { PageHeader } from "@/components/page-header";
 import { taskRequest } from "@/components/tasks/api";
@@ -12,10 +14,11 @@ import { confirmAction, showProblem } from "@/components/ui/confirm";
 import { EmptyState } from "@/components/ui/empty-state";
 import { addMonthsISO, dayLabelFullISO, monthDaysISO, monthLabelISO } from "@/lib/agenda/view-model";
 import { reminderMoment } from "@/lib/reminders";
-import { POST_STATES, SOCIAL_CHANNELS, type PostState, type SocialBoard, type SocialChannel, type SocialPostDto } from "@/lib/social-posts";
+import { POST_STATES, SOCIAL_CHANNELS, SOCIAL_KINDS, type PostState, type SocialBoard, type SocialChannel, type SocialPostDto } from "@/lib/social-posts";
 import { dayIsoInTz, timeInTz } from "@/lib/time/slots";
 import { cn } from "@/lib/utils";
 import { SocialConnectionCard } from "./social-connection";
+import { AdsPanel } from "./ads-panel";
 import { SocialPostDialog } from "./social-post-dialog";
 
 const URL_BASE = "/api/publicaciones";
@@ -36,11 +39,12 @@ const STATE_DOT: Record<PostState, string> = {
 };
 const CHANNEL_STATUS = { off: "", draft: "", waiting: "en espera", sending: "enviando", scheduled: "programada", published: "publicada", failed: "no salió" } as const;
 
-const title = (post: SocialPostDto) => post.body.split("\n")[0]?.trim() || post.productName || "Publicación sin texto";
+const title = (post: SocialPostDto) => post.body.split("\n")[0]?.trim() || post.productName || (post.kind === "post" ? "Publicación sin texto" : SOCIAL_KINDS[post.kind].label);
 const moment = (post: SocialPostDto) => post.scheduledAt ?? post.createdAt;
 
 export function SocialClient() {
-  const [board, setBoard] = useState<SocialBoard | null>(null);
+  const [board, setBoard] = useRemembered<SocialBoard | null>("publicaciones", null);
+  const [view, setView] = useState<"contenido" | "anuncios">("contenido");
   const [failed, setFailed] = useState(false);
   const [filter, setFilter] = useState<Filter>("todas");
   const [month, setMonth] = useState<string | null>(null);
@@ -53,7 +57,7 @@ export function SocialClient() {
       setBoard(await taskRequest<SocialBoard>(URL_BASE));
       setFailed(false);
     } catch { setFailed(true); }
-  }, []);
+  }, [setBoard]);
 
   // Mientras algo se está enviando se revisa seguido; si no, cada minuto.
   const sending = board?.posts.some((post) => post.state === "enviando") ?? false;
@@ -119,12 +123,20 @@ export function SocialClient() {
       <PageHeader
         module="Comercial"
         title="ADS"
-        description="Publica y programa contenido en tu página de Facebook y en tu Instagram"
+        description="Publicaciones, reels e historias de tu Facebook e Instagram, y los resultados de tus anuncios"
         actions={<AddButton full disabled={!board} onClick={() => setEditing("new")}>Crear publicación</AddButton>}
       />
       <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
         <div className="mx-auto max-w-5xl space-y-5">
-          {failed && !board ? <LoadError message="No se pudieron cargar las publicaciones." onRetry={() => void load()} /> : !board ? <p role="status" className="text-sm text-text-2">Cargando publicaciones…</p> : <>
+          {failed && !board ? <LoadError message="No se pudieron cargar las publicaciones." onRetry={() => void load()} /> : !board ? <Loading kind="cards" rows={4} label="Cargando publicaciones…" /> : <>
+            {board.canPublish ? (
+              <div role="group" aria-label="Qué ver" className="grid grid-cols-2 gap-1 rounded-xl border bg-card p-1 sm:w-fit">
+                {([["contenido", "Contenido"], ["anuncios", "Anuncios de paga"]] as const).map(([id, label]) => (
+                  <button key={id} type="button" data-ads-view={id} aria-pressed={view === id} onClick={() => setView(id)} className={cn("min-h-11 rounded-lg px-4 text-sm font-medium sm:min-h-9", view === id ? "bg-brand text-brand-fg" : "text-text-2 hover:text-foreground")}>{label}</button>
+                ))}
+              </div>
+            ) : null}
+            {view === "anuncios" && board.canPublish ? <AdsPanel /> : <>
             <SocialConnectionCard board={board} onChange={() => void load()} />
             <MonthGrid anchor={anchor} today={today} selected={day} posts={inFilter} dayOf={dayOf} timezone={timezone}
               onSelect={(value) => setDay(value === day ? null : value)} onMove={(delta) => { setMonth(addMonthsISO(anchor, delta)); setDay(null); }} onToday={() => { setMonth(null); setDay(today); }} />
@@ -147,10 +159,11 @@ export function SocialClient() {
                 {visible.map((post) => <PostCard key={post.id} post={post} board={board} busy={busy === post.id} onEdit={() => setEditing(post)} onReuse={() => void reuse(post)} onCancel={() => void cancel(post)} onRetry={() => void retry(post)} onRemove={() => void remove(post)} />)}
               </ul>
             ) : board.posts.length === 0 ? (
-              <EmptyState icon={Share2} title="Todavía no hay publicaciones" description="Elige una propiedad y te proponemos el texto y las fotos. Tú decides qué cambiar y cuándo sale." action={<AddButton onClick={() => setEditing("new")}>Preparar la primera</AddButton>} />
+              <EmptyState icon={Share2} title="Todavía no hay publicaciones" description="Una publicación con fotos, un reel o una historia. Si eliges una propiedad te proponemos el texto y las fotos; tú decides qué cambiar y cuándo sale." action={<AddButton onClick={() => setEditing("new")}>Preparar la primera</AddButton>} />
             ) : (
               <EmptyState icon={Share2} title={day ? "No hay publicaciones ese día" : "No hay nada en este filtro"} action={<Button size="sm" variant="outline" onClick={() => { setFilter("todas"); setDay(null); }}>Ver todas</Button>} />
             )}
+            </>}
           </>}
         </div>
       </div>
@@ -233,13 +246,16 @@ function PostCard({ post, board, busy, onEdit, onReuse, onCancel, onRetry, onRem
         {post.photos[0] ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={post.photos[0].url} alt="" loading="lazy" className="h-20 w-20 shrink-0 rounded-xl object-cover" />
+        ) : post.video ? (
+          <video src={`${post.video.url}#t=0.1`} muted playsInline preload="metadata" aria-hidden className="h-20 w-20 shrink-0 rounded-xl bg-overlay object-cover" />
         ) : (
-          <span className="grid h-20 w-20 shrink-0 place-items-center rounded-xl bg-brand text-brand-fg">{post.video ? <Video className="h-6 w-6" aria-hidden /> : <Share2 className="h-6 w-6" aria-hidden />}</span>
+          <span className="grid h-20 w-20 shrink-0 place-items-center rounded-xl bg-brand text-brand-fg"><Share2 className="h-6 w-6" aria-hidden /></span>
         )}
         <div className="min-w-0 flex-1">
           <p className="line-clamp-2 font-medium leading-snug [overflow-wrap:anywhere]">{title(post)}</p>
           <p className="mt-0.5 text-sm text-text-2">{label}</p>
           <div className="mt-2 flex flex-wrap gap-1.5">
+            {post.kind !== "post" ? <Badge variant="outline" data-kind={post.kind}>{post.kind === "reel" ? <Clapperboard className="h-3 w-3" aria-hidden /> : null}{SOCIAL_KINDS[post.kind].label}</Badge> : null}
             <Badge variant={STATE_BADGE[post.state]}>{POST_STATES[post.state]}</Badge>
             {channels.map((channel) => {
               const status = CHANNEL_STATUS[post.channels[channel].status];

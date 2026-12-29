@@ -1,4 +1,4 @@
-# ADS: publicaciones en Facebook e Instagram
+# ADS: publicaciones, reels, historias y anuncios
 
 Pantalla `/publicaciones` («ADS» en el menú). La dirección no lleva «ads» porque los bloqueadores de
 anuncios cortan esas rutas. Apagada por defecto: se enciende con `ads` en `FUNCIONES_NUEVAS`.
@@ -26,6 +26,19 @@ anuncios cortan esas rutas. Apagada por defecto: se enciende con `ads` en `FUNCI
 - Fotos: hasta 10, copiadas en JPEG a `MEDIA_DIR/{negocio}/social` con nombre al azar y públicas, porque Meta
   las descarga. Se borran con la publicación; las subidas sin usar, a las 24 horas.
 
+## Reels e historias
+
+- **Reel:** video vertical de 3 a 90 segundos y al menos 540 de ancho, con texto. Usa `video_reels` en Facebook.
+- **Historia:** una foto o un video de hasta 60 segundos, sin texto (Meta no lo admite por API). La foto se acomoda
+  a pantalla completa sin cortarla. En Instagram, solo cuentas profesionales de empresa.
+- El teléfono revisa duración, tamaño y orientación antes de subir. Programados, los manda el CRM a su hora.
+- Se anota el número del video antes de publicarlo: si la red se corta, se le pregunta a Meta en vez de repetir.
+
+## Anuncios de paga
+
+La pestaña «Anuncios de paga» (administración) enseña gasto y resultados por campaña de Meta Ads. Es de solo
+lectura: crear campañas y poner dinero se hace en el administrador de anuncios de Meta.
+
 ## Reutilizar, plantillas y resultados
 
 - **Usar de nuevo** copia texto, fotos y redes en un borrador aparte. Si la propiedad ya no se ofrece, queda
@@ -45,5 +58,5 @@ El texto propuesto sale de la ficha pública: nunca lleva propietario, comisión
 ## Código
 
 `src/lib/social-posts.ts` (reglas) · `src/server/social/`: `service` (guardar, cancelar, reintentar), `publish`
-(envío y reintentos), `graph` (Meta), `media` (fotos), `video` (video, con `src/lib/video-file.ts`), `worker` (cada 20 s). Tabla `social_post` (0190; 0191 agrega `instagram_body` y `video`).
+(envío y reintentos), `graph` (Meta), `media` (fotos), `video` (video, con `src/lib/video-file.ts`), `worker` (cada 20 s). Tabla `social_post` (0190; 0191 agrega `instagram_body` y `video`; 0193, `kind`).
 Aviso `post.failed`. Prueba: `pnpm test:e2e:ads` con `META_GRAPH_BASE_URL=http://127.0.0.1:4010`.

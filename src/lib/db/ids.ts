@@ -92,6 +92,7 @@ const prefixes = {
   productFlyer: "pfl",
   freeFlyer: "ffl",
   freeFlyerPhoto: "fph",
+  flyerLogo: "flg",
   spreadsheet: "sht",
   voiceTranscription: "vtr",
   advisorCatalogConfig: "accfg",

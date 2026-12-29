@@ -71,7 +71,7 @@ export async function getSocialBoard(session: SessionContext, now = new Date()):
   const posts = rows.map(({ row, author, product: item }): SocialPostDto => {
     const state = postState(statuses(row), row.scheduledAt, now);
     return {
-      id: row.id, body: row.body, instagramBody: row.instagramBody, link: row.link, productId: row.productId, productName: item?.name ?? null,
+      id: row.id, kind: row.kind, body: row.body, instagramBody: row.instagramBody, link: row.link, productId: row.productId, productName: item?.name ?? null,
       productGone: state !== "publicada" && item !== null && (!item.available || LANDING_HIDDEN_STATES.includes(item.estado)),
       photos: row.photos.map((file) => ({ file, url: socialPhotoUrl(organizationId, file) })),
       video: row.video ? { file: row.video, url: socialPhotoUrl(organizationId, row.video) } : null,
@@ -123,7 +123,7 @@ async function photoFiles(session: SessionContext, input: SocialPostInput): Prom
   if (input.video && !socialPhotoExists(session.organizationId, input.video)) throw new SocialError(422, "El video ya no está disponible. Súbelo de nuevo.");
   const ids = input.photos.flatMap((photo) => ("image" in photo ? [photo.image] : []));
   if (ids.length > 0 && !input.productId) throw new SocialError(422, "Esas fotos son de una propiedad que ya no está elegida.");
-  const copies = await copyProductPhotos(session.organizationId, input.productId ?? "", ids);
+  const copies = await copyProductPhotos(session.organizationId, input.productId ?? "", ids, input.kind);
   const copied = [...copies.values()].filter((file): file is string => file !== null);
   const files = input.photos.map((photo) => ("image" in photo ? copies.get(photo.image) ?? null : socialPhotoExists(session.organizationId, photo.file) ? photo.file : null));
   if (files.includes(null)) {
@@ -155,7 +155,7 @@ async function plan(session: SessionContext, input: SocialPostInput, now: Date):
 const channelsOf = (input: SocialPostInput, { status, scheduledAt, tryAt }: Awaited<ReturnType<typeof plan>>) => ({
   scheduledAt,
   facebookStatus: input.facebook ? status : "off" as const,
-  facebookTryAt: input.facebook ? tryAt : null,
+  facebookTryAt: input.facebook ? (input.kind === "post" && !input.video ? tryAt : scheduledAt ?? tryAt) : null,
   facebookAttempts: 0, facebookError: null, facebookPostId: null, facebookUrl: null,
   instagramStatus: input.instagram ? status : "off" as const,
   // Instagram no programa: el CRM la manda a su hora.
@@ -174,7 +174,7 @@ export async function createSocialPost(session: SessionContext, input: SocialPos
   const id = newId("socialPost");
   const [row] = await getDb().insert(p).values({
     id, organizationId, createdBy: session.userId, requestKey: input.requestKey, productId: input.productId,
-    body: input.body, instagramBody: input.instagramBody, link: input.link, photos: files, video: input.video, ...channelsOf(input, when), createdAt: now, updatedAt: now,
+    kind: input.kind, body: input.body, instagramBody: input.instagramBody, link: input.link, photos: files, video: input.video, ...channelsOf(input, when), createdAt: now, updatedAt: now,
   }).onConflictDoNothing().returning({ id: p.id });
   if (!row) {
     // Llegó dos veces a la vez: vale la primera.
@@ -203,7 +203,7 @@ export async function reuseSocialPost(session: SessionContext, id: string, reque
   const video = from.video ? await duplicateSocialVideo(organizationId, from.video) : null;
   const [row] = await getDb().insert(p).values({
     id: newId("socialPost"), organizationId, createdBy: session.userId, requestKey, productId: current?.id ?? null,
-    body: from.body, instagramBody: from.instagramBody, video, link: from.productId && !current ? null : from.link, photos,
+    kind: from.kind, body: from.body, instagramBody: from.instagramBody, video, link: from.productId && !current ? null : from.link, photos,
     facebookStatus: from.facebookStatus === "off" ? "off" : "draft", instagramStatus: from.instagramStatus === "off" ? "off" : "draft",
     createdAt: now, updatedAt: now,
   }).onConflictDoNothing().returning({ id: p.id });
@@ -251,7 +251,7 @@ export async function updateSocialPost(session: SessionContext, id: string, inpu
   try {
     await withdraw(session, id, now);
     updated = await getDb().update(p).set({
-      productId: input.productId, body: input.body, instagramBody: input.instagramBody, link: input.link, photos: files, video: input.video, ...channelsOf(input, when), updatedAt: now,
+      productId: input.productId, kind: input.kind, body: input.body, instagramBody: input.instagramBody, link: input.link, photos: files, video: input.video, ...channelsOf(input, when), updatedAt: now,
     }).where(and(reachable(session, id), ...idle)).returning({ id: p.id });
   } finally {
     if (updated.length === 0) await removeSocialPhotos(session.organizationId, copied);
@@ -324,7 +324,7 @@ export async function retrySocialPost(session: SessionContext, id: string, now =
       // Si la hora ya pasó, sale ahora.
       scheduledAt: ahead ?? (statuses(row).some((status) => status === "published" || status === "scheduled") ? row.scheduledAt : null),
       // Con número de Facebook ya existe allá: se confirma, no se manda otra.
-      ...(row.facebookStatus === "failed" ? { facebookStatus: row.facebookPostId ? "scheduled" : "waiting", facebookTryAt: now, facebookAttempts: 0, facebookError: null } : {}),
+      ...(row.facebookStatus === "failed" ? { facebookStatus: row.facebookPostId ? "scheduled" : "waiting", facebookTryAt: (row.kind !== "post" || row.video) && !row.facebookPostId ? ahead ?? now : now, facebookAttempts: 0, facebookError: null } : {}),
       ...(row.instagramStatus === "failed" ? { instagramStatus: "waiting", instagramTryAt: ahead ?? now, instagramAttempts: 0, instagramError: null } : {}),
       updatedAt: now,
     }).where(reachable(session, id));

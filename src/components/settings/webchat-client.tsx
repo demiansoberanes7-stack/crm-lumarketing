@@ -14,6 +14,7 @@ import {
   type WebchatSettings,
 } from "@/lib/webchat";
 import { confirmAction } from "@/components/ui/confirm";
+import { Loading } from "@/components/ui/loading";
 
 type Payload = { settings: WebchatSettings; snippet: string };
 
@@ -133,7 +134,7 @@ export function WebchatClient() {
   }
 
   if (loading) {
-    return <p className="text-sm text-text-3">Cargando…</p>;
+    return <Loading kind="form" rows={4} label="Cargando…" />;
   }
   if (loadFailed || !settings) {
     return <LoadError message="No se pudo leer la configuración del chat del sitio." onRetry={() => void refresh()} />;

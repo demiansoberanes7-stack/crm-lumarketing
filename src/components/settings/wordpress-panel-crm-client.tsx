@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Copy, Globe2, KeyRound, ShieldCheck } from "lucide-react";
 import { confirmAction } from "@/components/ui/confirm";
+import { Loading } from "@/components/ui/loading";
 
 type Integration = { id: string; publicId: string; name: string; siteUrl: string };
 type PanelKey = {
@@ -111,7 +112,7 @@ export function WordPressPanelCrmClient() {
     }
   }
 
-  if (!state) return <p className="text-sm text-text-3">Cargando WordPress Panel CRM…</p>;
+  if (!state) return <Loading kind="form" rows={4} label="Cargando WordPress Panel CRM…" />;
 
   return (
     <div className="space-y-5">
