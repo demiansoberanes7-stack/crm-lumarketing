@@ -8,7 +8,7 @@
 | Pantallas | 103 |
 | Direcciones de API | 403 |
 | Tablas declaradas en `schema.ts` | 188 |
-| Migraciones registradas | 184 (última: `0193_social_kinds`, `when` 1798700000050) |
+| Migraciones registradas | 185 (última: `0194_contact_closing`, `when` 1798700000051) |
 | Procesos de fondo | 25 |
 | Variables de entorno | 86 |
 

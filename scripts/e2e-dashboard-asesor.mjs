@@ -80,7 +80,7 @@ await db.begin(async (tx) => {
       const id = `${run}-${n}`;
       n += 1;
       const start = 25 - n * 1.7;
-      await tx`insert into contact ${tx({ id: `ct-${id}`, organization_id: org, wa_identity: `52664${run}${n}`, name: `Cliente ${n}`, assigned_user_id: uid, created_at: ago(start) })}`;
+      await tx`insert into contact ${tx({ id: `ct-${id}`, organization_id: org, wa_identity: `52664${run}${n}`, name: `Cliente ${n}`, assigned_user_id: uid, created_at: ago(start), closed_at: i === 0 && who !== null ? ago(start / 3) : null })}`;
       const closes = i === 0 && who !== null;
       const path = [...open.slice(0, 1 + (n % open.length)), ...(closes ? [won] : [])];
       await tx`insert into lead ${tx({ id: `ld-${id}`, organization_id: org, contact_id: `ct-${id}`, stage_id: path.at(-1).id, created_at: ago(start) })}`;

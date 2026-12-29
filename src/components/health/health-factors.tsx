@@ -53,7 +53,7 @@ export function HealthCard({ contactId }: { contactId: string }) {
   return (
     <details className="form-dialog-section mt-4" data-contact-health>
       <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 text-sm font-semibold"><span>Salud del cliente{health.score !== null && <strong className="ml-2 text-lg tabular-nums">{health.score}</strong>}</span><BandBadge band={health.band} /></summary>
-      <div className="mt-2">{health.score === null && <p className="mb-3 text-sm text-text-2">Todavía no hay suficiente historia para calificarlo.</p>}<HealthBreakdown health={health} /></div>
+      <div className="mt-2">{health.score === null && <p className="mb-3 text-sm text-text-2">Todavía no hay movimientos para calificarlo.</p>}<HealthBreakdown health={health} /></div>
     </details>
   );
 }

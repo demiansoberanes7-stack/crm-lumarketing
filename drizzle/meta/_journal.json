@@ -1289,6 +1289,13 @@
       "when": 1798700000050,
       "tag": "0193_social_kinds",
       "breakpoints": true
+    },
+    {
+      "idx": 185,
+      "version": "7",
+      "when": 1798700000051,
+      "tag": "0194_contact_closing",
+      "breakpoints": true
     }
   ]
 }

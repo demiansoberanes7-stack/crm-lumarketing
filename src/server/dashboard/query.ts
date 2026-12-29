@@ -15,6 +15,10 @@ const list = (query: SQL) => sql`coalesce((select jsonb_agg(item) from (${query}
 /** 60s in-memory cache per org+period to avoid re-running the heavy CTE on every visit */
 const CACHE_TTL_MS = 60_000;
 const dashboardCache = new Map<string, { data: DashboardData; expiresAt: number }>();
+/** Un cierre marcado se ve en el Dashboard al momento, sin esperar el minuto. */
+export function forgetDashboard(organizationId: string): void {
+  for (const key of dashboardCache.keys()) if (key.startsWith(`${organizationId}:`)) dashboardCache.delete(key);
+}
 
 export async function queryDashboard(
   orgId: string,
@@ -342,13 +346,11 @@ export async function queryDashboard(
           and pipeline_stage.organization_id = ${orgId}
         where ${scope(schema.lead)} and lead.archived_at is null and lead.created_at <= ${to} ${ownContact(sql`lead.contact_id`)}
       ),
+      -- Un cierre es el que alguien marcó en la ficha; ser cliente o llegar a la última etapa no basta.
       closed_leads as (
-        select lead_stage_event.lead_id, lead.contact_id, lead.created_at, min(lead_stage_event.occurred_at) as closed_at
-        from lead_stage_event
-        inner join lead on lead.id = lead_stage_event.lead_id and lead.organization_id = ${orgId}
-        where ${scope(schema.leadStageEvent)} and lead_stage_event.to_stage_kind = 'won'
-          and lead_stage_event.occurred_at between ${from} and ${to} and lead.archived_at is null ${ownContact(sql`lead.contact_id`)}
-        group by lead_stage_event.lead_id, lead.contact_id, lead.created_at
+        select contact.id as contact_id, contact.created_at, contact.closed_at from contact
+        where ${scope(schema.contact)} and contact.archived_at is null and contact.closed_at between ${from} and ${to}
+          ${access && !access.admin ? sql`and contact.assigned_user_id = ${access.userId}` : sql``}
       ),
       new_prospects as (
         select count(*) as n from pipeline_leads where pipeline = 'prospectos' and created_at between ${from} and ${to}

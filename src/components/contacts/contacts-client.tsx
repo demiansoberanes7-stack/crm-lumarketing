@@ -39,6 +39,7 @@ import { mediumLabel, normalizeMedium } from "@/lib/contact-medium";
 import { SOURCE_LABELS, SOURCE_VALUES } from "@/server/contact-source";
 import { cleanContractData, contractFieldsFromContact, type ContractData } from "@/lib/contract-client-data";
 import { camposPendientes, SECCIONES_CONTRATO } from "@/server/contratos/plantilla-corretaje";
+import { ClosingToggle } from "./closing-toggle";
 import { HealthCard } from "@/components/health/health-factors";
 import { ContactRecordFields } from "./contact-record-fields";
 import { ContractDataFields } from "./contract-data-fields";
@@ -704,6 +705,7 @@ function ContactDetailDialog({
         />
 
         <HealthCard contactId={contact.id} />
+        <ClosingToggle name={contact.name} closedAt={contact.closedAt ?? null} onChange={(closed) => save({ closed })} />
         <RecordSection icon={NotebookPen} title="Historial de notas" className="mt-4 space-y-3" data-contact-note-history>
           <div className="space-y-2">
             <label className="sr-only" htmlFor="contact-detail-new-note">Registrar nota en el historial</label>

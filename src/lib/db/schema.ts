@@ -321,6 +321,9 @@ export const contact = pgTable(
     mediumDetail: varchar("medium_detail", { length: 60 }),
     /** Se fija al ganar una oportunidad y sobrevive a su archivo o eliminación. */
     customerSince: timestamp("customer_since"),
+    /** Cierre marcado a mano en la ficha: es lo que cuentan el Dashboard y los reportes. */
+    closedAt: timestamp("closed_at"),
+    closedBy: varchar("closed_by", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
     /**
      * Tipo de contacto con nombre editable (Ajustes → Empresa) y pipeline propio.
      * Es solo una etiqueta: si ya es cliente lo dice `customer_since`.
@@ -351,6 +354,7 @@ export const contact = pgTable(
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
   (t) => [
+    index("contact_org_closed_idx").on(t.organizationId, t.closedAt).where(sql`${t.closedAt} is not null`),
     uniqueIndex("contact_org_channel_identity_uq").on(
       t.organizationId,
       t.channel,
