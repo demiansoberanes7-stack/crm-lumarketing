@@ -1296,6 +1296,13 @@
       "when": 1798700000051,
       "tag": "0194_contact_closing",
       "breakpoints": true
+    },
+    {
+      "idx": 187,
+      "version": "7",
+      "when": 1798700000053,
+      "tag": "0196_traceability",
+      "breakpoints": true
     }
   ]
 }

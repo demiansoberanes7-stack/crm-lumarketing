@@ -21,6 +21,7 @@ export function ShareInventory({ landing: initial, mine: initialMine = null, can
   const [number, setNumber] = useState(initial.whatsapp ? `+${initial.whatsapp}` : "");
   const [mine, setMine] = useState(initialMine);
   const [own, setOwn] = useState(initialMine?.whatsapp ? `+${initialMine.whatsapp}` : "");
+  const [analytics, setAnalytics] = useState(initial.analyticsId);
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -36,7 +37,7 @@ export function ShareInventory({ landing: initial, mine: initialMine = null, can
   if (!canManage && !landing.enabled) return null;
   const url = open ? new URL(mine?.short ?? landing.short, window.location.origin).href : "";
 
-  async function save(change: { enabled?: boolean; submissions?: boolean; whatsapp?: string }, problem: string) {
+  async function save(change: { enabled?: boolean; submissions?: boolean; whatsapp?: string; analyticsId?: string }, problem: string) {
     setSaving(true);
     setError("");
     setCopied(false);
@@ -51,7 +52,8 @@ export function ShareInventory({ landing: initial, mine: initialMine = null, can
       setLanding(body);
       if (body.mine) { setMine(body.mine); setOwn(body.mine.whatsapp ? `+${body.mine.whatsapp}` : ""); }
       if (change.whatsapp !== undefined) setNumber(body.whatsapp ? `+${body.whatsapp}` : "");
-    } else setError(response?.status === 422 && change.whatsapp !== undefined ? "Escribe el número con 10 dígitos, o con + y la lada del país." : problem);
+      if (change.analyticsId !== undefined) setAnalytics(body.analyticsId);
+    } else setError(response?.status === 422 && change.analyticsId !== undefined ? "Copia el ID de medición tal como sale en Google Analytics. Empieza con G-." : response?.status === 422 && change.whatsapp !== undefined ? "Escribe el número con 10 dígitos, o con + y la lada del país." : problem);
   }
   async function saveOwn(whatsapp: string) {
     setSaving(true);
@@ -147,6 +149,18 @@ export function ShareInventory({ landing: initial, mine: initialMine = null, can
                   <span className="text-muted-foreground">Agrega a tu página el botón «Publicar mi propiedad». Lo que manden queda en borrador hasta que administración lo apruebe.</span>
                 </span>
               </label>
+            )}
+            {landing.enabled && canManage && (
+              <form className="mt-4 border-t pt-4 text-sm" onSubmit={(event) => { event.preventDefault(); void save({ analyticsId: analytics }, "No se pudo guardar. Inténtalo de nuevo."); }}>
+                <label htmlFor="landing-analytics" className="block font-semibold">Google Analytics de la página</label>
+                <p className="mb-2 text-muted-foreground">
+                  {landing.analyticsId ? "Cada visita decide si se mide. Bórralo y guarda para dejar de medir." : "Pega el ID de medición. Está en Analytics, en Administrar, Flujos de datos. Cada visita decide si se mide."}
+                </p>
+                <div className="flex gap-2">
+                  <Input id="landing-analytics" autoComplete="off" maxLength={32} placeholder="G-XXXXXXXXXX" value={analytics} disabled={saving} onChange={(event) => { setAnalytics(event.target.value); setError(""); }} />
+                  <Button type="submit" className="shrink-0" disabled={saving || analytics.trim().toUpperCase() === landing.analyticsId}>Guardar ID</Button>
+                </div>
+              </form>
             )}
             {error && <p role="alert" className="mt-3 text-sm text-danger-text">{error}</p>}
             <div className="sheet-foot mt-5 flex flex-wrap justify-end gap-2">

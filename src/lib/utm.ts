@@ -7,6 +7,8 @@
  * se devuelven campos vacíos — no se rellena nada a mano.
  */
 
+import { CLICK_KEYS } from "@/lib/attribution";
+
 export type UtmParams = {
   utmSource: string | null;
   utmMedium: string | null;
@@ -43,6 +45,20 @@ export function parseUtmParams(rawUrl: string | null | undefined): UtmParams {
     utmContent: get("utm_content"),
     utmTerm: get("utm_term"),
   };
+}
+
+export type ClickId = { clickId: string; clickIdType: string };
+
+/** El identificador de clic de la dirección, si la plataforma puso alguno. */
+export function parseClickId(rawUrl: string | null | undefined): ClickId | null {
+  if (!rawUrl) return null;
+  let params: URLSearchParams;
+  try { params = new URL(rawUrl).searchParams; } catch { return null; }
+  for (const key of CLICK_KEYS) {
+    const value = params.get(key)?.trim();
+    if (value) return { clickId: value.slice(0, 255), clickIdType: key };
+  }
+  return null;
 }
 
 /** ¿La cadena trae algún `utm_*`? Para decidir si el toque los merece. */

@@ -214,11 +214,13 @@ export async function processEventsOnce(now = new Date(), onProcessed?: () => vo
     } catch (error) {
       if (!current) throw error;
       const attempts = current.attempts + 1;
+      const failure = (error instanceof Error ? error.message : String(error)).slice(0, 500);
       await db.update(schema.appEvent).set({
         attempts,
+        errorHistory: [...current.errorHistory ?? [], { at: now.toISOString(), error: failure }],
         status: attempts >= MAX_ATTEMPTS ? "failed" : "pending",
         runAt: new Date(now.getTime() + backoff(attempts)),
-        lastError: (error instanceof Error ? error.message : String(error)).slice(0, 500),
+        lastError: failure,
       }).where(and(eq(schema.appEvent.id, current.id), eq(schema.appEvent.status, "pending")));
       console.error(`[avisos] falló el evento ${current.type}:`, error instanceof Error ? error.message : error);
     }

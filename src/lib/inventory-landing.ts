@@ -10,7 +10,13 @@ import { formatMoneyCents } from "@/lib/money";
 export const LANDING_PAGE_SIZE = 24;
 
 /** Lo que el CRM necesita para el botón «Compartir inventario». */
-export type InventoryLanding = { enabled: boolean; path: string; /** La misma página con dirección corta. */ short: string; /** El público puede mandar propiedades para que se revisen. */ submissions: boolean; /** Número que abre el botón de WhatsApp, con lada de país. Vacío: sin botón. */ whatsapp: string };
+export type InventoryLanding = { enabled: boolean; path: string; /** La misma página con dirección corta. */ short: string; /** El público puede mandar propiedades para que se revisen. */ submissions: boolean; /** Número que abre el botón de WhatsApp, con lada de país. Vacío: sin botón. */ whatsapp: string; /** Google Analytics de la página (`G-…`). Vacío: no se mide. */ analyticsId: string };
+
+/** El ID de medición de Google Analytics, o vacío si no lo es. */
+export function measurementId(value: unknown): string {
+  const id = typeof value === "string" ? value.trim().toUpperCase() : "";
+  return /^G-[A-Z0-9]{4,20}$/.test(id) ? id : "";
+}
 
 /** El enlace propio de quien comparte. */
 export type MyLanding = { code: string; /** Dirección corta de su catálogo. */ short: string; /** Vacío: abre el del negocio. */ whatsapp: string };

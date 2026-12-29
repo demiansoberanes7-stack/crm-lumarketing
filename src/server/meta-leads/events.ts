@@ -1,4 +1,5 @@
 import { and, asc, desc, eq } from "drizzle-orm";
+import { isPermanent } from "@/server/meta-leads/permanent";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
@@ -107,17 +108,6 @@ export function buildFormLeadEvent(input: { eventName: string; occurredAt: Date;
       custom_data: { event_source: "crm", lead_event_source: "Zorro Tech CRM" },
     }],
   };
-}
-
-/**
- * Un rechazo de este evento en particular; lo demás (caída, permisos, límite) se
- * reintenta. El subcódigo 33 es «no veo ese conjunto de datos»: falla la conexión,
- * no el evento, y darlos por perdidos vaciaría la cola.
- */
-export function isPermanent(error: unknown): boolean {
-  if (!(error instanceof MetaApiError) || error.status !== 400 || error.code !== 100) return false;
-  const details = error.details as { error?: { error_subcode?: number } } | null;
-  return details?.error?.error_subcode !== 33;
 }
 
 /**

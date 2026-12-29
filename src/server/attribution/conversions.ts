@@ -1,9 +1,12 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, lte } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
 import type { StageKind } from "@/lib/types";
 import { sendBusinessMessagingEvent } from "@/lib/meta/capi";
+import { MetaApiError } from "@/lib/meta/client";
+import { isPermanent } from "@/server/meta-leads/permanent";
+import { recordEvent } from "@/server/notifications/events";
 import { getCredentialsByOrg } from "@/server/whatsapp/credentials";
 import { atribucionEnabled } from "@/server/attribution/flag";
 import { getCapiSettings } from "@/server/attribution/settings";
@@ -48,94 +51,90 @@ export async function emitConversion(
   customData?: Record<string, unknown>
 ): Promise<EmitOutcome> {
   try {
-    const db = getDb();
-
+    const E = schema.conversionEvent;
+    const now = new Date();
     // Dedup atómico: si ya existe ese evento para esta conversación, no-op.
-    const eventId = newId("conversionEvent");
-    await db
-      .insert(schema.conversionEvent)
-      .values({
-        id: eventId,
-        organizationId,
-        conversationId,
-        eventName,
-      })
-      .onConflictDoNothing({
-        target: [
-          schema.conversionEvent.organizationId,
-          schema.conversionEvent.conversationId,
-          schema.conversionEvent.eventName,
-        ],
-      });
-    const [event] = await db
-      .select()
-      .from(schema.conversionEvent)
-      .where(eq(schema.conversionEvent.id, eventId))
-      .limit(1);
-    if (!event) return "dedup";
-
-    const attribution = await getAttributionForConversation(
-      organizationId,
-      conversationId
-    );
-    const settings = await getCapiSettings(organizationId);
-    const credentials = await getCredentialsByOrg(organizationId);
-
-    if (!attribution?.ctwaClid || !settings || !credentials) {
-      await db
-        .update(schema.conversionEvent)
-        .set({
-          status: "skipped",
-          attributionId: attribution?.id ?? null,
-          error: !attribution?.ctwaClid ? NO_CLID_REASON : NOT_CONFIGURED_REASON,
-        })
-        .where(eq(schema.conversionEvent.id, event.id));
-      return "skipped";
-    }
-
-    try {
-      const ack = await sendBusinessMessagingEvent({
-        datasetId: settings.datasetId,
-        token: settings.token,
-        event: {
-          eventName,
-          eventTime: Math.floor(Date.now() / 1000),
-          ctwaClid: attribution.ctwaClid,
-          wabaId: credentials.wabaId,
-          customData,
-        },
-      });
-      await db
-        .update(schema.conversionEvent)
-        .set({
-          status: "sent",
-          attributionId: attribution.id,
-          sentAt: new Date(),
-          fbTraceId: ack.fbTraceId,
-          error: null,
-        })
-        .where(eq(schema.conversionEvent.id, event.id));
-      return "sent";
-    } catch (err) {
-      await db
-        .update(schema.conversionEvent)
-        .set({
-          status: "failed",
-          attributionId: attribution.id,
-          error: err instanceof Error ? err.message : String(err),
-        })
-        .where(eq(schema.conversionEvent.id, event.id));
-      console.warn(
-        `[capi] fallo al reportar ${eventName} de ${conversationId}: ${err}`
-      );
-      return "failed";
-    }
+    const [event] = await getDb()
+      .insert(E)
+      // Con hora de reintento desde que nace: si el servidor se apaga a media llamada, el barrido lo retoma.
+      .values({ id: newId("conversionEvent"), organizationId, conversationId, eventName, customData: customData ?? null, occurredAt: now, nextRunAt: new Date(now.getTime() + CLAIM_MS) })
+      .onConflictDoNothing({ target: [E.organizationId, E.conversationId, E.eventName] })
+      .returning();
+    return event ? await deliver(event) : "dedup";
   } catch (err) {
     // Best-effort absoluto: ni siquiera un fallo de la base puede tumbar a
     // quien nos llamó (mover un lead de etapa).
     console.warn(`[capi] emitConversion(${eventName}) falló: ${err}`);
     return "error";
   }
+}
+
+type EventRow = typeof schema.conversionEvent.$inferSelect;
+
+/** Mientras un proceso lo envía, nadie más lo toma. */
+const CLAIM_MS = 10 * 60_000;
+/** Meta rechaza lo que pasó hace más de 7 días; se deja un día de margen. */
+const MAX_AGE_MS = 6 * 86_400_000;
+const RETRY_MINUTES = [15, 60, 4 * 60, 12 * 60];
+
+/** Cuándo volver a intentar, o null si ya no tiene caso. Pura, para fijarla en una prueba. */
+export function nextAttempt(error: unknown, attempts: number, occurredAt: Date, now = new Date()): Date | null {
+  // Un `Error` común es nuestro o un 200 sin acuse: repetirlo da lo mismo.
+  if (!(error instanceof MetaApiError) || isPermanent(error)) return null;
+  const at = new Date(now.getTime() + (RETRY_MINUTES[attempts - 1] ?? 24 * 60) * 60_000);
+  return at.getTime() - occurredAt.getTime() < MAX_AGE_MS ? at : null;
+}
+
+async function deliver(event: EventRow): Promise<EmitOutcome> {
+  const { organizationId, conversationId, eventName } = event;
+  const E = schema.conversionEvent;
+  const save = (values: Partial<typeof E.$inferInsert>) =>
+    getDb().update(E).set({ nextRunAt: null, ...values }).where(scoped(E.organizationId, organizationId, eq(E.id, event.id)));
+  const [attribution, settings, credentials] = [
+    await getAttributionForConversation(organizationId, conversationId),
+    await getCapiSettings(organizationId),
+    await getCredentialsByOrg(organizationId),
+  ];
+  if (!attribution?.ctwaClid || !settings || !credentials) {
+    await save({ status: "skipped", attributionId: attribution?.id ?? null, error: !attribution?.ctwaClid ? NO_CLID_REASON : NOT_CONFIGURED_REASON });
+    return "skipped";
+  }
+  const occurredAt = event.occurredAt ?? event.createdAt;
+  const attempts = event.attempts + 1;
+  try {
+    const ack = await sendBusinessMessagingEvent({
+      datasetId: settings.datasetId,
+      token: settings.token,
+      event: {
+        eventId: event.id,
+        eventName,
+        eventTime: Math.floor(occurredAt.getTime() / 1000),
+        ctwaClid: attribution.ctwaClid,
+        wabaId: credentials.wabaId,
+        customData: event.customData ?? undefined,
+      },
+    });
+    await save({ status: "sent", attempts, attributionId: attribution.id, sentAt: new Date(), fbTraceId: ack.fbTraceId, error: null });
+    void recordEvent({ organizationId, type: "conversion.synced", subject: { type: "conversation", id: conversationId }, data: { event: eventName }, actorUserId: null, source: "meta", dedupeKey: `conversion:${event.id}:ok` });
+    return "sent";
+  } catch (err) {
+    const retryAt = nextAttempt(err, attempts, occurredAt);
+    await save({ status: "failed", attempts, nextRunAt: retryAt, attributionId: attribution.id, error: (err instanceof Error ? err.message : String(err)).slice(0, 500) });
+    if (!retryAt) void recordEvent({ organizationId, type: "conversion.failed", subject: { type: "conversation", id: conversationId }, data: { event: eventName }, actorUserId: null, source: "meta", dedupeKey: `conversion:${event.id}:error` });
+    console.warn(`[capi] fallo al reportar ${eventName} de ${conversationId}: ${err}`);
+    return "failed";
+  }
+}
+
+/** Reintenta lo que Meta no recibió. Tomar la fila y correr su hora es una sola escritura: dos procesos no la envían a la vez. */
+export async function retryConversions(now = new Date(), limit = 50): Promise<number> {
+  if (!atribucionEnabled()) return 0;
+  const E = schema.conversionEvent;
+  const db = getDb();
+  const due = db.select({ id: E.id }).from(E).where(lte(E.nextRunAt, now)).orderBy(asc(E.nextRunAt)).limit(limit);
+  const rows = await db.update(E).set({ nextRunAt: new Date(now.getTime() + CLAIM_MS) }).where(and(inArray(E.id, due), lte(E.nextRunAt, now))).returning();
+  for (const row of rows) await deliver(row).catch((error) => console.warn(`[capi] reintento de ${row.id}: ${error}`));
+  return rows.length;
 }
 
 /**
