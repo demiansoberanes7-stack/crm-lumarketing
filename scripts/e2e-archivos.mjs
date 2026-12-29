@@ -110,12 +110,17 @@ try {
     const orphan = join(MEDIA, ana.org, `med_huerfano_${run}`);
     writeFileSync(orphan, "sin registro");
     await import("node:fs/promises").then(({ utimes }) => utimes(orphan, new Date(0), new Date(0)));
+    // Como en instalaciones antiguas: la clave de quien ya se borró sigue escrita.
+    await sql`do $$ declare r record; begin for r in select conname from pg_constraint where conrelid = 'expediente_documento'::regclass and contype = 'f' and confrelid = '"user"'::regclass loop execute format('alter table expediente_documento drop constraint %I', r.conname); end loop; end $$`;
+    await sql`update expediente_documento set uploaded_by = 'persona-borrada' where id = ${ids[3]}`;
     const scan = await boss.json("/api/admin/storage", "POST", { action: "revisar" });
     const mine = scan.data.report.organizations.find((row) => row.id === ana.org);
     check("cuenta 3 copias de sobra en el negocio de Ana", mine.duplicates >= 3, mine);
     check("señala el archivo que nadie usa, sin borrarlo", mine.orphans === 1 && existsSync(orphan), mine);
     const [row] = await sql`select * from stored_file where organization_id = ${ana.org} and storage_path = ${`expedientes/${ids[0]}.pdf`}`;
     check("registra huella, tamaño, dueño y tipo", row.sha256 === sha(documentBytes) && Number(row.bytes) === documentBytes.length && row.owner_id === ana.id && row.mime_type === "application/pdf", row);
+    const [orphaned] = await sql`select owner_id, sha256 from stored_file where organization_id = ${ana.org} and storage_path = ${`expedientes/${ids[3]}.pdf`}`;
+    check("si quien lo subió ya no existe, se registra sin dueño", orphaned?.owner_id === null && orphaned.sha256 === sha(documentBytes), orphaned);
     const join1 = await boss.json("/api/admin/storage", "POST", { action: "unir" });
     check(`unir libera ${(join1.data.bytes / 1048576).toFixed(0)} MB`, join1.data.shared >= 3 && new Set(ids.map((id) => statSync(path(id)).ino)).size === 1, join1.data);
     check("el archivo igual de otro negocio sigue aparte", statSync(path(foreign, beto.org)).ino !== statSync(path(ids[0])).ino);
