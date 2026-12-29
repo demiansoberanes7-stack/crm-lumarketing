@@ -160,3 +160,12 @@ export function groupCommentsByPost(messages: MessageDto[]): CommentPostGroup[] 
 
   return [...groups.values()].sort((a, b) => lastActivity(a) - lastActivity(b));
 }
+
+const CAPTION_MAX = 500;
+
+/** La publicación solo da contexto: si su texto no cabe en la columna se recorta, sin partir un emoji. El comentario va completo. */
+export function captionForStorage(caption: string | null): string | null {
+  if (!caption) return null;
+  const letters = [...caption];
+  return letters.length <= CAPTION_MAX ? caption : `${letters.slice(0, CAPTION_MAX - 1).join("")}…`;
+}
