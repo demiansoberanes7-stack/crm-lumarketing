@@ -61,7 +61,7 @@ export function QuotesClient() {
     }
     setQuotes(data.quotes);
     setListFailed(false);
-  }, [activeTab]);
+  }, [activeTab, setQuotes]);
 
   useEffect(() => {
     void refetch();

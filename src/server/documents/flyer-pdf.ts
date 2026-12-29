@@ -31,7 +31,7 @@ async function cropPhoto(paths: string[], w: number, h: number, radius: number, 
 }
 
 /** Hoja carta con cuatro volantes y guías de corte. `photoFiles` da las rutas de cada foto, en orden de preferencia. */
-export async function flyerSheetPdf(flyers: readonly FlyerArt[], photoFiles: ReadonlyMap<string, string[]>, author: string): Promise<Uint8Array> {
+export async function flyerSheetPdf(flyers: readonly FlyerArt[], photoFiles: ReadonlyMap<string, string[]>, author: string, logoFiles: ReadonlyMap<string, Uint8Array> = new Map()): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   doc.setTitle("Volantes");
   doc.setAuthor(author);
@@ -52,6 +52,12 @@ export async function flyerSheetPdf(flyers: readonly FlyerArt[], photoFiles: Rea
     return pending;
   };
 
+  const logos = new Map<string, PDFImage>();
+  for (const [id, png] of logoFiles) {
+    const image = await doc.embedPng(png).catch(() => null);
+    if (image) logos.set(id, image);
+  }
+
   for (const [index, flyer] of flyers.entries()) {
     const px = (x: number) => ((index % 2) * FLYER_W + x) * K;
     const py = (y: number) => (SHEET_H - Math.floor(index / 2) * FLYER_H - y) * K;
@@ -71,6 +77,14 @@ export async function flyerSheetPdf(flyers: readonly FlyerArt[], photoFiles: Rea
         if (op.spacing) page.pushOperators(setCharacterSpacing(0));
       } else if (op.kind === "icon") {
         page.drawSvgPath(op.d, { x: px(op.x), y: py(op.y), scale: (op.size / 24) * K, borderColor: color(op.stroke), borderWidth: op.strokeWidth, borderLineCap: LineCapStyle.Round });
+      } else if (op.kind === "logo") {
+        const image = logos.get(op.logoId);
+        if (image) {
+          // La forma real manda: el logo nunca sale estirado.
+          const scale = Math.min(op.w / image.width, op.h / image.height);
+          const [w, h] = [image.width * scale, image.height * scale];
+          page.drawImage(image, { x: px(op.x + (op.w - w) / 2), y: py(op.y + (op.h + h) / 2), width: w * K, height: h * K });
+        }
       } else if (op.kind === "qr") {
         page.drawSvgPath(op.d, { x: px(op.x), y: py(op.y), scale: (op.size / op.modules) * K, color: rgb(0, 0, 0) });
       } else {

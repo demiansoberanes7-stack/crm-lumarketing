@@ -234,7 +234,7 @@ export function SuppliersClient({ canManageSuppliers }: { canManageSuppliers: bo
     const data = (await res.json()) as { suppliers: SupplierDto[] };
     setSuppliers(data.suppliers);
     setListFailed(false);
-  }, []);
+  }, [setSuppliers]);
 
   useEffect(() => {
     void refetch();

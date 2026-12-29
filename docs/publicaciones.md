@@ -1,4 +1,4 @@
-# ADS: publicaciones en Facebook e Instagram
+# ADS: publicaciones, reels, historias y anuncios
 
 Pantalla `/publicaciones` («ADS» en el menú). La dirección no lleva «ads» porque los bloqueadores de
 anuncios cortan esas rutas. Apagada por defecto: se enciende con `ads` en `FUNCIONES_NUEVAS`.
@@ -22,6 +22,21 @@ anuncios cortan esas rutas. Apagada por defecto: se enciende con `ads` en `FUNCI
 - Fotos: hasta 10, copiadas en JPEG a `MEDIA_DIR/{negocio}/social` con nombre al azar y públicas, porque Meta
   las descarga. Se borran con la publicación; las subidas sin usar, a las 24 horas.
 
+## Reels e historias
+
+- **Reel:** un video vertical MP4 o MOV de 3 a 90 segundos, mínimo 540 de ancho y hasta 100 MB, con texto.
+- **Historia:** una foto o un video de hasta 60 segundos, sin texto (Meta no lo admite). La foto se acomoda a 9:16
+  sin cortarla. En Instagram, historias por API solo en cuentas de empresa.
+- Las programadas las manda el CRM a su hora, también en Facebook. Si se corta la red al publicar un video, se le
+  pregunta a Meta si salió antes de repetir.
+- El teléfono revisa duración, tamaño y orientación antes de subir. El servidor mira la firma del archivo y lo guarda
+  por partes en `MEDIA_DIR/{negocio}/social`; se borra con la publicación.
+
+## Anuncios de paga
+
+La pestaña «Anuncios de paga» (administración) enseña gasto y resultados por campaña de Meta Ads. Es de solo lectura:
+crear campañas y poner dinero se hace en el administrador de anuncios de Meta.
+
 ## Permisos
 
 Un asesor prepara borradores con lo suyo. Administración publica, programa y cancela. Conectar es del propietario.
@@ -30,5 +45,5 @@ El texto propuesto sale de la ficha pública: nunca lleva propietario, comisión
 ## Código
 
 `src/lib/social-posts.ts` (reglas) · `src/server/social/`: `service` (guardar, cancelar, reintentar), `publish`
-(envío y reintentos), `graph` (Meta), `media` (fotos), `worker` (cada 20 s). Tabla `social_post` (0190).
+(envío y reintentos), `graph` (Meta), `media` (fotos), `worker` (cada 20 s). Tabla `social_post` (0190; `kind` y `video` en 0192).
 Aviso `post.failed`. Prueba: `pnpm test:e2e:ads` con `META_GRAPH_BASE_URL=http://127.0.0.1:4010`.

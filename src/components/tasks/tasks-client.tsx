@@ -38,7 +38,7 @@ export function TasksClient() {
       setTasks(data.tasks); setMembers(team.members); setProjectsList(projectData.projects); setError("");
     } catch (e) { setError(e instanceof Error ? e.message : "No se pudieron cargar las tareas"); }
     finally { setLoading(false); }
-  }, []);
+  }, [setTasks]);
   useEffect(() => { void load(); const refresh = () => { if (document.visibilityState === "visible") void load(); }; window.addEventListener("focus", refresh); window.addEventListener(FOLLOW_UP_SAVED, refresh); document.addEventListener("visibilitychange", refresh); return () => { window.removeEventListener("focus", refresh); window.removeEventListener(FOLLOW_UP_SAVED, refresh); document.removeEventListener("visibilitychange", refresh); }; }, [load]);
   const projects = projectsList.length
     ? projectsList.map((p) => [p.id, p.name] as const)

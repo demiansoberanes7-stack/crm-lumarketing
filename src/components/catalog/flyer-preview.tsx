@@ -14,6 +14,8 @@ function Op({ op, photoUrl, clipId }: { op: FlyerOp; photoUrl: (id: string) => s
       return <path d={op.d} transform={`translate(${op.x} ${op.y}) scale(${op.size / 24})`} fill="none" stroke={op.stroke} strokeWidth={op.strokeWidth} strokeLinecap="round" strokeLinejoin="round" />;
     case "qr":
       return <path d={op.d} transform={`translate(${op.x} ${op.y}) scale(${op.size / op.modules})`} fill="#000000" shapeRendering="crispEdges" />;
+    case "logo":
+      return <image href={`/api/volantes/logos/${op.logoId}`} data-flyer-logo={op.logoId} x={op.x} y={op.y} width={op.w} height={op.h} preserveAspectRatio="xMidYMid meet" />;
     case "photo":
       return <>
         <clipPath id={clipId}><rect x={op.x} y={op.y} width={op.w} height={op.h} rx={op.r} /></clipPath>

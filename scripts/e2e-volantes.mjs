@@ -211,6 +211,55 @@ must("otro negocio", await other("/api/auth/organization", "POST", { name: `Otro
 res = await other(`/api/volantes/photos/${flyer.designs[0].photo}`);
 check("otro negocio no abre la foto", res.status === 404, res);
 
+// ── Logo ──
+// Marca ancha con mucho margen vacío, como suelen subirse.
+const wide = await sharp(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="900" height="900"><rect width="900" height="900" fill="#fff"/><path d="M150 520 260 380l110 140z" fill="#d49a2a"/><text x="390" y="520" font-family="sans-serif" font-size="130" font-weight="700">ARVE</text></svg>')).png().toBuffer();
+const logoForm = (buffer, name = "logo.png") => { const form = new FormData(); form.set("file", new File([buffer], name, { type: "image/png" })); return form; };
+must("logo", await owner("/api/settings/business/logo", "POST", logoForm(wide)));
+await page.goto(`${BASE}/volantes`);
+await page.getByRole("button", { name: "Crear volante" }).click();
+await page.locator("[data-flyer-logo-field]").waitFor();
+const logos = () => preview().locator("[data-flyer-logo]");
+check("un volante nuevo trae el logo de la empresa en los cuatro", await logos().count() === 4 && await logos().first().getAttribute("data-flyer-logo") === "empresa" && !(await preview().textContent()).includes("Tu marca"));
+const size = await logos().first().evaluate((node) => ["width", "height"].map((key) => Number(node.getAttribute(key))));
+check("sale grande y sin el margen vacío del archivo", size[0] / size[1] > 3 && size[1] > 25, size);
+await shot("logo-empresa");
+for (const layout of ["portada", "lateral", "clasico"]) {
+  await page.locator(`[data-flyer-layout="${layout}"]`).click();
+  check(`el diseño ${layout} lleva el logo`, await logos().count() === 4);
+  await shot(`logo-${layout}`);
+  const pdf = await download(`logo-${layout}`);
+  check(`y su PDF también (${layout})`, pdf.includes("/Subtype /Image"));
+  await page.getByText(/PDF descargado/).waitFor();
+}
+await page.getByRole("button", { name: "Quitar logo" }).click();
+await page.locator("#flyer-brand").fill("Marca con letras");
+check("sin logo sale el texto de la marca", await logos().count() === 0 && (await preview().textContent()).includes("Marca con letras"));
+await page.locator("#flyer-brand").fill("");
+check("y sin texto no sale nada", !(await preview().textContent()).includes("Marca"));
+await page.locator("#flyer-logo").setInputFiles({ name: "otro.png", mimeType: "image/png", buffer: await sharp({ create: { width: 300, height: 300, channels: 3, background: "#aa2244" } }).composite([{ input: await image("#ffffff", 120, 120), left: 90, top: 90 }]).png().toBuffer() });
+await page.getByText("Logo agregado.").waitFor();
+check("se puede poner otro logo solo para volantes", /^flg_/.test(await logos().first().getAttribute("data-flyer-logo")));
+await shot("logo-propio");
+await page.locator("#flyer-name").fill("Con otro logo");
+await page.getByRole("button", { name: "Guardar", exact: true }).click();
+await page.getByText("Volante guardado.").waitFor();
+await page.reload();
+await page.getByRole("button", { name: "Abrir Con otro logo" }).click();
+check("al volver a abrir conserva ese logo", /^flg_/.test(await logos().first().getAttribute("data-flyer-logo")));
+const customId = await logos().first().getAttribute("data-flyer-logo");
+await page.getByRole("button", { name: "Usar el de la empresa" }).click();
+check("y se regresa al de la empresa con un toque", await logos().first().getAttribute("data-flyer-logo") === "empresa");
+await page.locator("#flyer-logo").setInputFiles({ name: "malo.png", mimeType: "image/png", buffer: Buffer.from("no es un logo") });
+check("explica cuando el archivo no sirve", await page.getByText("No se pudo leer el logo.").waitFor().then(() => true, () => false));
+res = await other(`/api/volantes/logos/${customId}`);
+check("otro negocio no abre ese logo", res.status === 404, res);
+await openProperty();
+check("el volante de una propiedad también trae el logo", await logos().count() === 4);
+await shot("logo-propiedad");
+await page.getByRole("button", { name: "Quitar logo" }).click();
+check("y ahí también se quita", await logos().count() === 0 && (await preview().textContent()).includes("LUMARK PROPIEDADES"));
+
 // ── Celular ──
 const phone = await browser.newContext({ ...devices["iPhone 13"], defaultBrowserType: undefined });
 await phone.addCookies(cookies);

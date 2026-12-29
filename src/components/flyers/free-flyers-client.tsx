@@ -15,10 +15,12 @@ import { AddButton } from "@/components/ui/add-button";
 import { Button } from "@/components/ui/button";
 import { FREE_FLYER_NAME_MAX, type SavedFreeFlyer } from "@/lib/flyer/free";
 import { freeArt } from "@/lib/flyer/layout";
+import type { FlyerLogo } from "@/lib/flyer/pen";
 import { matchesAllTerms } from "@/lib/search";
 
 export function FreeFlyersClient() {
   const [flyers, setFlyers] = useRemembered<SavedFreeFlyer[] | null>("volantes", null);
+  const [business, setBusiness] = useRemembered<{ name: string; logo: FlyerLogo | null }>("volantes-empresa", { name: "", logo: null });
   const [failed, setFailed] = useState(false);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
@@ -28,9 +30,13 @@ export function FreeFlyersClient() {
 
   const load = useCallback(async () => {
     setFailed(false);
-    try { setFlyers((await request<{ flyers: SavedFreeFlyer[] }>("/api/volantes")).flyers); }
+    try {
+      const data = await request<{ flyers: SavedFreeFlyer[]; business: { name: string; logo: FlyerLogo | null } }>("/api/volantes");
+      setBusiness(data.business);
+      setFlyers(data.flyers);
+    }
     catch { setFailed(true); }
-  }, []);
+  }, [setBusiness, setFlyers]);
   useEffect(() => { void load(); }, [load]);
 
   const filtered = useMemo(() => (flyers ?? []).filter((flyer) =>
@@ -56,7 +62,7 @@ export function FreeFlyersClient() {
 
   return <div className="flex h-full flex-col">
     <PageHeader module="Comercial · Publicidad" title="Volantes" description="Diseña volantes de cualquier tema con tus textos, colores y foto. El QR abre el WhatsApp que escribas."
-      actions={<AddButton onClick={() => setEditing("new")}>Crear volante</AddButton>} />
+      actions={<AddButton disabled={flyers === null} onClick={() => setEditing("new")}>Crear volante</AddButton>} />
     <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
       {error && <p role="alert" className="text-sm text-danger-text">{error}</p>}
       {failed ? <LoadError message="No se pudieron cargar los volantes." detail="Reintenta para ver los que tienes guardados." onRetry={() => void load()} />
@@ -66,7 +72,7 @@ export function FreeFlyersClient() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {filtered.map((flyer) => <article key={flyer.id} data-volante-id={flyer.id} className="overflow-hidden rounded-xl border bg-card">
               <button type="button" onClick={() => setEditing(flyer)} aria-label={`Abrir ${flyer.name}`} className="block w-full border-b bg-subtle p-4">
-                <FlyerPreview arts={flyer.designs.slice(0, 1).map(freeArt)} selected={0} only onSelect={() => undefined} photoUrl={freeFlyerPhotoUrl} className="mx-auto h-56 w-auto" />
+                <FlyerPreview arts={flyer.designs.slice(0, 1).map((design) => freeArt(design, business.logo))} selected={0} only onSelect={() => undefined} photoUrl={freeFlyerPhotoUrl} className="mx-auto h-56 w-auto" />
               </button>
               <div className="space-y-2 p-3">
                 <div><p className="truncate text-sm font-semibold">{flyer.name}</p><p className="text-xs text-muted-foreground">{new Date(flyer.updatedAt).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" })}</p></div>
@@ -79,6 +85,6 @@ export function FreeFlyersClient() {
           </div>
         </>}
     </div>
-    {editing && <FreeFlyerEditor initial={editing === "new" ? null : editing} onSaved={put} onClose={() => setEditing(null)} />}
+    {editing && <FreeFlyerEditor business={business} initial={editing === "new" ? null : editing} onSaved={put} onClose={() => setEditing(null)} />}
   </div>;
 }

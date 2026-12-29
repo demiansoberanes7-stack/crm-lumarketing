@@ -232,7 +232,7 @@ function BookingsBoard({ formOpen, setFormOpen, query, onFound, onFilter }: {
       setCalendarTasks([]);
     }
     setVersion((current) => current + 1);
-  }, [from, to, activityFilter]);
+  }, [from, to, activityFilter, setBookings, setUpcomingBookings, setCalendarTasks]);
 
   useEffect(() => {
     void refresh();

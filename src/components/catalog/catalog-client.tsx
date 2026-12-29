@@ -755,7 +755,7 @@ export function CatalogClient({
     setProducts(data.products);
     setListFailed(false);
     setListFailureDetail("");
-  }, []);
+  }, [setProducts]);
 
   useEffect(() => { void refetch(); }, [refetch]);
 

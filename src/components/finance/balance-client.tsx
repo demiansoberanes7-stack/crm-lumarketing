@@ -148,7 +148,7 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
       setFrom(bounds.from);
       setTo(bounds.to);
     }
-  }, [period]);
+  }, [period, setData, setGoals]);
 
   async function createGoal() {
     setSavingGoal(true);

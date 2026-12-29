@@ -40,7 +40,7 @@ export function SpreadsheetsClient() {
     setFailed(false);
     const result = await call<{ files: SpreadsheetSummary[] }>("/api/hojas");
     if (result.data) setFiles(result.data.files); else setFailed(true);
-  }, []);
+  }, [setFiles]);
   useEffect(() => { void load(); }, [load]);
 
   const filtered = useMemo(() => (files ?? []).filter((file) => matchesAllTerms(query, { text: [file.name, file.ownerName, ...file.sheets] })), [files, query]);

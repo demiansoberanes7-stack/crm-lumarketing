@@ -227,7 +227,7 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
       syncPipelineParam(key);
     });
     return () => { alive = false; };
-  }, []);
+  }, [setDefinitions]);
 
   // Leads filtrados por canal y fechas (client-side, preserva el DnD optimista)
   const filteredLeads = leads.filter((l) => {

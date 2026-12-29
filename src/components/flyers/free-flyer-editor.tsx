@@ -4,11 +4,13 @@ import { useMemo, useState } from "react";
 import { ImagePlus, Trash2 } from "lucide-react";
 import { FlyerEditorShell, FlyerField, request, useFlyerActions } from "@/components/catalog/flyer-editor-shell";
 import { FlyerLayoutPicker } from "@/components/catalog/flyer-layout-picker";
+import { FlyerLogoField } from "@/components/catalog/flyer-logo-field";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { FREE_FLYER_DEFAULT, FREE_FLYER_LIMITS, FREE_FLYER_NAME_MAX, type FreeFlyer, type SavedFreeFlyer } from "@/lib/flyer/free";
+import { FREE_FLYER_DEFAULT, FREE_FLYER_LIMITS, FREE_FLYER_NAME_MAX, freeFlyerLogo, type FreeFlyer, type SavedFreeFlyer } from "@/lib/flyer/free";
 import { freeArt } from "@/lib/flyer/layout";
 import { FLYER_MAX_FEATURES, FLYERS_PER_SHEET } from "@/lib/flyer/model";
+import type { FlyerLogo } from "@/lib/flyer/pen";
 import { whatsappLink } from "@/lib/whatsapp-link";
 
 type TextKey = Exclude<keyof typeof FREE_FLYER_LIMITS, "spec">;
@@ -17,21 +19,22 @@ type ColorKey = "c1" | "c2" | "background" | "ink";
 export const freeFlyerPhotoUrl = (id: string) => `/api/volantes/photos/${id}`;
 
 /** `initial` null abre un volante nuevo. */
-export function FreeFlyerEditor({ initial, onSaved, onClose }: {
+export function FreeFlyerEditor({ initial, business, onSaved, onClose }: {
   initial: SavedFreeFlyer | null;
+  business: { name: string; logo: FlyerLogo | null };
   onSaved: (flyer: SavedFreeFlyer) => void;
   onClose: () => void;
 }) {
   const [id, setId] = useState(initial?.id ?? null);
   const [name, setName] = useState(initial?.name ?? "");
-  const [designs, setDesigns] = useState<FreeFlyer[]>(() => initial?.designs ?? Array.from({ length: FLYERS_PER_SHEET }, () => FREE_FLYER_DEFAULT));
+  const [designs, setDesigns] = useState<FreeFlyer[]>(() => initial?.designs ?? Array.from({ length: FLYERS_PER_SHEET }, () => ({ ...FREE_FLYER_DEFAULT, logo: "auto", brand: business.name.slice(0, FREE_FLYER_LIMITS.brand) || FREE_FLYER_DEFAULT.brand })));
   const [selected, setSelected] = useState(0);
   // Una hoja guardada con volantes distintos no debe igualarse al primer cambio.
   const [sync, setSync] = useState(() => designs.every((design) => JSON.stringify(design) === JSON.stringify(designs[0])));
   const [dirty, setDirty] = useState(false);
   const actions = useFlyerActions();
   const { busy, run, setNotice } = actions;
-  const arts = useMemo(() => designs.map(freeArt), [designs]);
+  const arts = useMemo(() => designs.map((item) => freeArt(item, business.logo)), [designs, business.logo]);
   const design = designs[selected]!;
 
   function change(patch: (design: FreeFlyer) => Partial<FreeFlyer>) {
@@ -81,7 +84,8 @@ export function FreeFlyerEditor({ initial, onSaved, onClose }: {
     <section className="space-y-3">
       <h3 className={heading}>Marca y colores</h3>
       <div className={fields}>
-        {field("brand", "Marca")}{field("tag", "Leyenda (pastilla)")}
+        <FlyerLogoField value={freeFlyerLogo(design)} businessLogo={business.logo} busy={busy} run={run} onChange={(logo) => change(() => ({ logo }))} />
+        {field("brand", "Marca", { hint: arts[selected]!.logo ? "Sale si quitas el logo." : undefined })}{field("tag", "Leyenda (pastilla)")}
         {color("c1", "Color principal")}{color("c2", "Color de acento")}{color("background", "Color de fondo")}{color("ink", "Color de los textos")}
       </div>
     </section>

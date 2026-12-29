@@ -86,7 +86,7 @@ export function ProjectsClient() {
     // Cada pestaña se queja solo de su propia lectura: «Sin proyectos» y «Sin
     // proyectos archivados» siguen siendo estados vacíos reales, no un 500.
     setLoadFailed({ active: !activeRes?.ok, archived: !archivedRes?.ok });
-  }, []);
+  }, [setArchivedProjects, setProjects]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);

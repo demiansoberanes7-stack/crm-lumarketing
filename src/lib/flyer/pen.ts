@@ -25,6 +25,7 @@ export type FlyerOp =
   | { kind: "text"; x: number; y: number; text: string; size: number; bold: boolean; fill: string; spacing: number; width: number }
   | { kind: "icon"; x: number; y: number; size: number; d: string; stroke: string; strokeWidth: number }
   | { kind: "photo"; x: number; y: number; w: number; h: number; r: number; photoId: string; background: string }
+  | { kind: "logo"; x: number; y: number; w: number; h: number; logoId: string }
   | { kind: "qr"; x: number; y: number; size: number; modules: number; d: string };
 
 export type FlyerLayout = { ops: FlyerOp[]; clipped: Array<"title" | "feat" | "info"> };
@@ -55,7 +56,18 @@ export type FlyerArt = Record<(typeof TEXT_KEYS)[number], string> & {
   keepGallery: boolean;
   layout: FlyerLayoutId;
   qr: string;
+  /** Logo ya resuelto. Sin él se escribe la marca con letras. */
+  logo: FlyerLogo | null;
 };
+
+/** `light`: marca clara hecha para fondo oscuro; sobre blanco no se vería. */
+export type FlyerLogo = { id: string; ratio: number; light?: boolean };
+
+/** Tamaño del logo que cabe en la caja sin deformarse. */
+export function logoSize(logo: FlyerLogo, maxW: number, maxH: number) {
+  const h = Math.min(maxH, maxW / logo.ratio);
+  return { w: h * logo.ratio, h };
+}
 
 export type FlyerText = Record<(typeof TEXT_KEYS)[number], string>;
 

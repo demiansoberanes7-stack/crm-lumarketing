@@ -136,7 +136,7 @@ export function ExpedientesClient() {
     setCanSeeBalance(data.canSeeBalance === true);
     if (data.currency) setCurrency(data.currency);
     setError("");
-  }, []);
+  }, [setDossiers]);
 
   useEffect(() => {
     void (async () => {

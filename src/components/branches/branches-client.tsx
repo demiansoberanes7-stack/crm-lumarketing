@@ -414,7 +414,7 @@ export function BranchesClient() {
     setBranches(data.branches);
     setListFailed(false);
     setLoadingBranches(false);
-  }, []);
+  }, [setBranches]);
 
   const refetchProducts = useCallback(async () => {
     const res = await fetch("/api/catalog?limit=500").catch(() => null);

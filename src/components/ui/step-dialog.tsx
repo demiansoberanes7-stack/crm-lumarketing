@@ -56,6 +56,9 @@ export function StepDialog({ title, steps, submitLabel = "Guardar", busy, error,
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // Un aviso nuevo (un archivo que no sirve, el servidor) no queda tapado por el de «te falta».
+  useEffect(() => { if (error) setMissing(""); }, [error]);
+
   function advance(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
@@ -72,7 +75,8 @@ export function StepDialog({ title, steps, submitLabel = "Guardar", busy, error,
     else (onBack ?? onClose)();
   }
 
-  const problem = missing || error;
+  // Al completar lo que faltaba, el aviso se quita solo.
+  const problem = (missing && steps[index]?.check?.()) || error;
   return (
     <div className="sheet-overlay fixed inset-0 z-50 flex items-end justify-center bg-overlay sm:items-center sm:p-4">
       <form

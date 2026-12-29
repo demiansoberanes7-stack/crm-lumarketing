@@ -2,6 +2,7 @@ import { combineBathrooms } from "@/lib/catalog/bathrooms";
 import { financingLabel } from "@/lib/catalog/financing";
 import { whatsappLink } from "@/lib/whatsapp-link";
 import { z } from "zod";
+import type { FlyerLogo } from "./pen";
 import type { FichaDesign } from "@/lib/business-settings";
 import type { ProductImageDto } from "@/lib/catalog/dto";
 
@@ -46,11 +47,26 @@ export const FLYER_LAYOUTS = [
 export type FlyerLayoutId = (typeof FLYER_LAYOUTS)[number]["id"];
 export const flyerLayoutSchema = z.enum(FLYER_LAYOUTS.map((item) => item.id) as [FlyerLayoutId, ...FlyerLayoutId[]]);
 
+/**
+ * Logo del volante: el de la empresa (`auto`), ninguno, o uno subido aparte.
+ * Los volantes guardados sin este dato usan el de la empresa.
+ */
+export const flyerLogoSchema = z.union([z.literal("auto"), z.literal("none"), z.object({
+  id: z.string().regex(/^flg_[\w-]{1,60}$/, "Logo inválido"), ratio: z.number().min(0.05).max(20), light: z.boolean().optional(),
+}).strict()]);
+export type FlyerLogoChoice = z.infer<typeof flyerLogoSchema>;
+export const BUSINESS_LOGO_ID = "empresa";
+
+export function resolveLogo(choice: FlyerLogoChoice, business: FlyerLogo | null): FlyerLogo | null {
+  return choice === "auto" ? business : choice === "none" ? null : choice;
+}
+
 /** Lo que guarda una plantilla: la marca, no los datos de una propiedad. */
 export const flyerStyleSchema = z.object({
   brand: text(FLYER_LIMITS.brand),
   tag: text(FLYER_LIMITS.tag),
   layout: flyerLayoutSchema.optional(),
+  logo: flyerLogoSchema.optional(),
   c1: hex,
   c2: hex,
   pl: text(FLYER_LIMITS.pl),
@@ -119,6 +135,7 @@ export type FlyerSetup = {
   baseStyle: FlyerStyle;
   visibility: FlyerVisibility;
   businessPhone: string;
+  businessLogo: FlyerLogo | null;
   templates: FlyerTemplate[];
   advisors: FlyerAdvisor[];
   saved: SavedFlyer[];

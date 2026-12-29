@@ -6,9 +6,9 @@
 | Qué | Cuántas |
 | --- | --- |
 | Pantallas | 101 |
-| Direcciones de API | 388 |
+| Direcciones de API | 391 |
 | Tablas declaradas en `schema.ts` | 188 |
-| Migraciones registradas | 181 (última: `0190_social_posts`, `when` 1798700000047) |
+| Migraciones registradas | 183 (última: `0192_social_kinds`, `when` 1798700000049) |
 | Procesos de fondo | 23 |
 | Variables de entorno | 87 |
 
@@ -650,6 +650,7 @@
 | `/api/publicaciones/fotos` | POST | Propio de la ruta |
 | `/api/publicaciones/propiedades` | GET | Propio de la ruta |
 | `/api/publicaciones/propiedades/[id]` | GET | Propio de la ruta |
+| `/api/publicaciones/videos` | POST | Propio de la ruta |
 
 ### /api/quotes
 
@@ -828,6 +829,8 @@
 | --- | --- | --- |
 | `/api/volantes` | GET, POST | `catalog:access` |
 | `/api/volantes/[id]` | PUT, DELETE | `catalog:access` |
+| `/api/volantes/logos` | POST | `catalog:access` |
+| `/api/volantes/logos/[id]` | GET | `catalog:access` |
 | `/api/volantes/pdf` | POST | `catalog:access` |
 | `/api/volantes/photos` | POST | `catalog:access` |
 | `/api/volantes/photos/[id]` | GET | `catalog:access` |

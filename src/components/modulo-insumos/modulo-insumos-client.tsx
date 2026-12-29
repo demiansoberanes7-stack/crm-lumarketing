@@ -199,7 +199,7 @@ export function ModuloInsumosClient({ canDeleteInstructions }: { canDeleteInstru
     } finally {
       setLoading(false);
     }
-  }, [selectedInstructionId]);
+  }, [selectedInstructionId, setInstructions, setMaterials, setProducts]);
 
   useEffect(() => { void refresh(); }, [refresh]);
 
