@@ -33,7 +33,7 @@ describe("administración del equipo", () => {
     expect(team).toContain('type="email"');
     expect(team).toContain('onChange={(e) => setEmail(e.target.value)}');
     expect(team).toContain('placeholder="nombre@empresa.com"');
-    expect(team).toContain("JSON.stringify({ name, email, password: tempPassword, role })");
+    expect(team).toContain("JSON.stringify({ name, email, password: tempPassword, role,");
     expect(route).toContain('email: z.string().trim().email()');
   });
 

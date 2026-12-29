@@ -48,6 +48,8 @@ const TABLES = [
   { key: "serviceOrders", label: "Órdenes de Servicio", count: 0 },
   { key: "serviceOrderEvents", label: "Historial de Órdenes", count: 0 },
   { key: "rentalContracts", label: "Contratos de Renta", count: 0 },
+  { key: "closings", label: "Cierres", count: 0 },
+  { key: "advisorApplications", label: "Solicitudes para ser asesor", count: 0 },
   { key: "propertyOffers", label: "Ofertas de Propiedad", count: 0 },
   { key: "propertyOfferEvents", label: "Historial de Ofertas", count: 0 },
   { key: "contractDocuments", label: "Contratos Generados", count: 0 },

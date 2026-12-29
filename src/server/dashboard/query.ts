@@ -1,3 +1,4 @@
+import { reachedUs } from "@/server/prospects";
 import { sql, type SQL } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { schema } from "@/lib/db";
@@ -7,6 +8,7 @@ import { scoped } from "@/lib/db/tenant";
 import { dashboardRange, type DashboardData } from "./metrics";
 import { zonedDateInput } from "@/lib/dates";
 import { percentageOrNull } from "./attention-metrics";
+import { closedDeals } from "@/server/closings/deals";
 import { ensurePropertyOffersSchema } from "@/server/offers/schema";
 import { ensurePipelineSchema } from "@/server/leads/pipeline-schema";
 
@@ -347,7 +349,7 @@ async function readDashboard(
       ),
       ct as (
         select id, source, created_at, customer_since, assigned_user_id from contact where ${scope(schema.contact)} ${access && !access.admin ? sql`and assigned_user_id = ${access.userId}` : sql``}
-          and archived_at is null and created_at <= ${to}
+          and archived_at is null and created_at <= ${to} and ${reachedUs()}
       ),
       -- La tarjeta "Clientes" cuenta la cartera persistente, no a cada
       -- remitente que la bandeja dio de alta. ct se conserva para el embudo, que sí
@@ -365,11 +367,11 @@ async function readDashboard(
           and pipeline_stage.organization_id = ${orgId}
         where ${scope(schema.lead)} and lead.archived_at is null and lead.created_at <= ${to} ${ownContact(sql`lead.contact_id`)}
       ),
-      -- Un cierre es el que alguien marcó en la ficha; ser cliente o llegar a la última etapa no basta.
+      -- Uno por operación registrada; ser cliente o llegar a la última etapa no basta.
       closed_leads as (
-        select contact.id as contact_id, contact.created_at, contact.closed_at from contact
-        where ${scope(schema.contact)} and contact.archived_at is null and contact.closed_at between ${from} and ${to}
-          ${access && !access.admin ? sql`and contact.assigned_user_id = ${access.userId}` : sql``}
+        select d.contact_id, contact.created_at, d.closed_at, d.advisor_id from ${closedDeals(orgId)} d join contact on contact.id = d.contact_id
+        where d.closed_at between ${from} and ${to}
+          ${access && !access.admin ? sql`and d.advisor_id = ${access.userId}` : sql``}
       ),
       new_prospects as (
         select count(*) as n from pipeline_leads where pipeline = 'prospectos' and created_at between ${from} and ${to}
@@ -435,8 +437,8 @@ async function readDashboard(
           (select count(*)::int from pipeline_leads inner join contact on contact.id = pipeline_leads.contact_id
             where pipeline_leads.kind in ('open', 'qualified') and contact.assigned_user_id is not distinct from advisor_rows.id) as active,
           (select count(*)::int from period_bookings where status <> 'cancelada' and user_id is not distinct from advisor_rows.id) as appointments,
-          (select count(*)::int from closed_leads inner join contact on contact.id = closed_leads.contact_id
-            where contact.assigned_user_id is not distinct from advisor_rows.id) as won
+          (select count(*)::int from closed_leads
+            where closed_leads.advisor_id is not distinct from advisor_rows.id) as won
         from advisor_rows where true ${managersOnly}
       ),
       months as (select to_char(m, 'YYYY-MM') as month from generate_series(date_trunc('month', ${from}), ${to}, interval '1 month') m),

@@ -10,7 +10,7 @@ import { formatMoneyCents } from "@/lib/money";
 export const LANDING_PAGE_SIZE = 24;
 
 /** Lo que el CRM necesita para el botón «Compartir inventario». */
-export type InventoryLanding = { enabled: boolean; path: string; /** La misma página con dirección corta. */ short: string; /** El público puede mandar propiedades para que se revisen. */ submissions: boolean; /** Número que abre el botón de WhatsApp, con lada de país. Vacío: sin botón. */ whatsapp: string; /** Google Analytics de la página (`G-…`). Vacío: no se mide. */ analyticsId: string };
+export type InventoryLanding = { enabled: boolean; path: string; /** La misma página con dirección corta. */ short: string; /** El público puede mandar propiedades para que se revisen. */ submissions: boolean; /** El público puede pedir ser asesor. */ recruits: boolean; /** WhatsApp de la marca, con lada de país: se usa si el asesor no guardó el suyo. Vacío: sin botón. */ whatsapp: string; /** Google Analytics de la página (`G-…`). Vacío: no se mide. */ analyticsId: string };
 
 /** El ID de medición de Google Analytics, o vacío si no lo es. */
 export function measurementId(value: unknown): string {
@@ -135,7 +135,7 @@ export function propertyPage(input: {
     return { url: null, note: "Sin enlace: esta propiedad no está publicada en tu página." };
   }
   const path = withAdvisor(input.short, input.assigned ? null : advisor?.code ?? null);
-  const general = landing.whatsapp ? "los mensajes llegan al WhatsApp general." : "la página no muestra botón de WhatsApp.";
+  const general = landing.whatsapp ? "los mensajes llegan al WhatsApp de la marca." : "la página no muestra botón de WhatsApp.";
   return {
     url: new URL(path, input.origin).href,
     note: landingWhatsapp(advisor?.whatsapp)

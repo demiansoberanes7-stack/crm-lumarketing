@@ -22,6 +22,7 @@ const RECORDS: Array<[RegExp, PgTable]> = [
   [/^bookings\/([^/]+)$/, schema.booking],
   [/^catalog\/([^/]+)$/, schema.catalogProduct],
   [/^ofertas\/([^/]+)$/, schema.propertyOffer],
+  [/^cierres\/([^/]+)$/, schema.closing],
   [/^expedientes\/([^/]+)$/, schema.expediente],
   [/^contratos\/([^/]+)$/, schema.contractDocument],
   [/^rentas\/contratos\/([^/]+)$/, schema.rentalContract],

@@ -4,7 +4,7 @@ import { unlink } from "node:fs/promises";
 import { gte, lte, and, eq } from "drizzle-orm";
 import { parseBody, withOwner } from "@/lib/api";
 import { getDb } from "@/lib/db";
-import { buildCleanupPlan, CleanupSnapshotTooLargeError, CrossOrganizationCascadeError, insertCleanupBackup, recalculateCharges, sealLegacyCleanupBackups, TABLE_MAP } from "@/server/data-cleanup";
+import { buildCleanupPlan, ContactHasClosingsError, CleanupSnapshotTooLargeError, CrossOrganizationCascadeError, insertCleanupBackup, recalculateCharges, sealLegacyCleanupBackups, TABLE_MAP } from "@/server/data-cleanup";
 import { allowLongStatements } from "@/server/statement-timeout";
 import { buildCleanupFileArchive, CleanupAttachmentError } from "@/server/data-cleanup-files";
 import { requireVerifiedBackupBeforeCleanup } from "@/server/backups/service";
@@ -36,7 +36,7 @@ const DELETE_ORDER = [
   "caltodoTasks", "mediaAssets", "agentTestRuns", "automationExecutions",
   "inboundWebhookEvents", "bookings", "expenses", "adCreatives", "adSets",
   "conversionEvents", "adAttributions", "contractDocuments", "marketplaceOrders",
-  "quotes", "projects", "propertyOffers", "contacts", "mcpAuthorizationCodes", "mcpAccessTokens",
+  "quotes", "projects", "closings", "propertyOffers", "contacts", "mcpAuthorizationCodes", "mcpAccessTokens",
   "mcpActionAudit",
   "serviceCosts", "supplierServices", "suppliers", "catalogProducts", "branches", "campaigns",
   "attributionEvents", "activityEvents", "googleAdsMetrics",
@@ -119,6 +119,7 @@ export const POST = withOwner(async (session, req: Request) => {
         return { snapshot, fileArchive, backupId };
       });
     } catch (error) {
+      if (error instanceof ContactHasClosingsError) return Response.json({ error: { code: "has_closings", message: error.message } }, { status: 409 });
       if (error instanceof CrossOrganizationCascadeError) {
         return Response.json(
           { error: { code: "cross_organization_cascade", message: error.message } },

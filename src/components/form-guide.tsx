@@ -27,6 +27,14 @@ const BAR = 56;
 const EXIT_DELAY = 200;
 /** Lo que tarda el teclado del iPhone en terminar de subir, con margen. */
 const SETTLE_DELAY = 450;
+/** La opción se ve elegida un momento antes de deslizarse a la pregunta que sigue. */
+const ADVANCE_DELAY = 260;
+/** Una pregunta de un toque: al contestarla, la siguiente sube sola. */
+const ONE_TAP = "[data-choice-next]";
+/** Lo escucha el campo que se deja: el buscador de contactos guarda su lista. */
+export const GUIDE_LEAVE = "guide-leave";
+/** Lo manda un campo que ya quedó contestado. */
+export const GUIDE_NEXT = "guide-next";
 
 /** Formulario al que pertenece un campo, o `null` si se escribe suelto (chat, buscadores). */
 export function guideScope(element: Element | null): HTMLElement | null {
@@ -41,7 +49,9 @@ function stopsIn(scope: HTMLElement): HTMLElement[] {
       element.getClientRects().length > 0 &&
       !element.matches(":disabled, [readonly]") &&
       // Plegados en «Más opciones»: tienen medidas, pero no se pueden enfocar.
-      !element.closest("[data-no-guide], details:not([open])")
+      !element.closest("[data-no-guide], details:not([open])") &&
+      // Lo que va dentro de una pregunta con opciones es parte de ella, no otra parada.
+      !element.parentElement?.closest(CHOICES)
   );
 }
 
@@ -62,6 +72,10 @@ function ownText(node: Element | null | undefined): string {
 
 /** El nombre visible del campo; los formularios no lo asocian todos igual. */
 function labelOf(field: HTMLElement): string {
+  if (field.matches(CHOICES)) {
+    const own = field.getAttribute("aria-label") || ownText(field.querySelector("legend, label, [data-question]"));
+    if (own) return own;
+  }
   const labels = (field as HTMLInputElement).labels;
   return (
     ownText(labels?.[0]) ||
@@ -89,6 +103,16 @@ function blockOf(field: HTMLElement): HTMLElement {
   return block && block.offsetHeight <= field.offsetHeight + 90 ? block : field;
 }
 
+/** Pone el foco en una parada sin que la pantalla brinque; de una pregunta con opciones, en la elegida. */
+function focusStop(target: HTMLElement, stepping: { current: boolean }): void {
+  const focusable = target.matches(CHOICES)
+    ? (target.querySelector<HTMLElement>('[aria-pressed="true"]') ?? target.querySelector<HTMLElement>("button, input"))
+    : target;
+  stepping.current = true;
+  if (focusable) focusSoftly(focusable);
+  stepping.current = false;
+}
+
 type Guide = { index: number; total: number; label: string };
 
 export function FormGuide() {
@@ -97,6 +121,7 @@ export function FormGuide() {
   const session = useRef<{ scope: HTMLElement; scroller: HTMLElement | null; field: HTMLElement } | null>(null);
   const exitTimer = useRef<number | undefined>(undefined);
   const settleTimer = useRef<number | undefined>(undefined);
+  const advanceTimer = useRef<number | undefined>(undefined);
   /** El foco lo mueve la barra, no un dedo sobre el formulario. */
   const stepping = useRef(false);
   /** Alto libre arriba del teclado; se recuerda para acomodar ANTES de que suba. */
@@ -110,7 +135,7 @@ export function FormGuide() {
     setBarTop(start);
     const view = window.visualViewport;
     const shift = view?.offsetTop ?? 0;
-    const typed = active.field.matches(TYPED);
+    const typed = active.field.matches(TYPED) || Boolean(active.field.querySelector(":focus")?.matches(TYPED));
     const foot = active.scope.querySelector(".sheet-foot, .form-dialog-footer")?.getBoundingClientRect().top ?? window.innerHeight;
     const bottom = Math.min(foot, shift + (typed ? (freeHeight.current ?? window.innerHeight / 2) : window.innerHeight)) - 12;
     const block = blockOf(active.field);
@@ -176,17 +201,13 @@ export function FormGuide() {
     if (!active) return;
     const stops = stopsIn(active.scope);
     const target = stops[stops.indexOf(active.field) + step];
+    active.field.dispatchEvent(new CustomEvent(GUIDE_LEAVE, { bubbles: true }));
     if (!target) {
       (document.activeElement as HTMLElement | null)?.blur();
       exit();
       return;
     }
-    const focusable = target.matches(CHOICES)
-      ? (target.querySelector<HTMLElement>('[aria-pressed="true"]') ?? target.querySelector<HTMLElement>("button"))
-      : target;
-    stepping.current = true;
-    if (focusable) focusSoftly(focusable);
-    stepping.current = false;
+    focusStop(target, stepping);
   }, [exit]);
 
   useEffect(() => {
@@ -219,12 +240,15 @@ export function FormGuide() {
       window.clearTimeout(exitTimer.current);
       // El ✓ del teclado cierra el campo sin tocar la página: se pasa al siguiente.
       const target = event.target as HTMLElement;
-      const checked = !event.relatedTarget && target === leaving.field && target.isConnected && target.matches(TYPED)
+      const checked = !event.relatedTarget && leaving.field.contains(target) && target.isConnected && target.matches(TYPED)
         && document.visibilityState === "visible" && document.hasFocus() && performance.now() - handled > 600;
       if (checked) {
+        // A la pregunta que sigue, sea de escribir o de elegir: saltarse las de elegir
+        // dejaba el día y la hora sin contestar y obligaba a regresar a buscarlos.
         const stops = stopsIn(leaving.scope);
-        const next = stops.slice(stops.indexOf(target) + 1).find((stop) => stop.matches(TYPED));
-        if (next) { stepping.current = true; focusSoftly(next); stepping.current = false; if (document.activeElement === next) return; }
+        const next = stops[stops.indexOf(leaving.field) + 1];
+        target.dispatchEvent(new CustomEvent(GUIDE_LEAVE, { bubbles: true }));
+        if (next) { focusStop(next, stepping); if (next.contains(document.activeElement)) return; }
       }
       exitTimer.current = window.setTimeout(() => {
         const focused = document.activeElement;
@@ -242,6 +266,30 @@ export function FormGuide() {
       event.preventDefault();
       go(1);
     };
+    /** Contestada una pregunta de un toque, sube la que sigue. No abre el teclado: eso lo decide quien llena. */
+    const onChoice = (event: MouseEvent) => {
+      const button = (event.target as Element | null)?.closest?.<HTMLElement>("button[aria-pressed]");
+      const group = button?.closest<HTMLElement>(ONE_TAP);
+      const scope = group?.closest<HTMLElement>(SCOPE);
+      if (!button || !group || !scope || !window.matchMedia(PHONE).matches) return;
+      const fields = group.querySelectorAll("input").length;
+      window.clearTimeout(advanceTimer.current);
+      advanceTimer.current = window.setTimeout(() => {
+        // «Otra» abre un campo ahí mismo: esa pregunta todavía no termina.
+        if (!group.isConnected || button.getAttribute("aria-pressed") !== "true" || group.querySelectorAll("input").length > fields) return;
+        const stops = stopsIn(scope);
+        const next = stops[stops.indexOf(group) + 1];
+        const scroller = scrollerOf(group);
+        if (!next || !scroller) return;
+        const from = Math.max(startOf(scope, scroller), scroller.getBoundingClientRect().top);
+        // Queda en el mismo lugar cada vez, con la respuesta anterior todavía a la vista. Nunca regresa.
+        const move = blockOf(next).getBoundingClientRect().top - from - (window.innerHeight - from) * 0.28;
+        if (move > 24) glideTo(scroller, scroller.scrollTop + move);
+      }, ADVANCE_DELAY);
+    };
+    const onAnswered = (event: Event) => {
+      if (session.current?.field.contains(event.target as Node) || (event.target as Element).contains(session.current?.field ?? null)) go(1);
+    };
     const onViewport = () => {
       const view = keyboardViewport();
       if (!view) return;
@@ -256,6 +304,8 @@ export function FormGuide() {
       if (active && !(active.scope.isConnected && active.field.isConnected)) exit();
     });
     removed.observe(document.body, { childList: true, subtree: true });
+    document.addEventListener("click", onChoice, true);
+    document.addEventListener(GUIDE_NEXT, onAnswered);
     document.addEventListener("input", onInput);
     document.addEventListener("focusin", onFocusIn);
     document.addEventListener("focusout", onFocusOut);
@@ -267,6 +317,9 @@ export function FormGuide() {
       removed.disconnect();
       window.clearTimeout(exitTimer.current);
       window.clearTimeout(settleTimer.current);
+      window.clearTimeout(advanceTimer.current);
+      document.removeEventListener("click", onChoice, true);
+      document.removeEventListener(GUIDE_NEXT, onAnswered);
       document.removeEventListener("input", onInput);
       document.removeEventListener("focusin", onFocusIn);
       document.removeEventListener("focusout", onFocusOut);
@@ -304,7 +357,7 @@ export function FormGuide() {
       </p>
       <button
         type="button"
-        onClick={() => { (document.activeElement as HTMLElement | null)?.blur(); exit(); }}
+        onClick={() => { session.current?.field.dispatchEvent(new CustomEvent(GUIDE_LEAVE, { bubbles: true })); (document.activeElement as HTMLElement | null)?.blur(); exit(); }}
         className="h-11 shrink-0 px-3 text-sm font-semibold text-brand"
       >
         Listo

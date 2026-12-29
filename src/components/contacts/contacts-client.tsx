@@ -5,6 +5,7 @@ import { recall, remember } from "@/lib/remembered";
 import {
   Users,
   CalendarClock,
+  Check,
   Download,
   MessageSquareText,
   MoreHorizontal,
@@ -40,7 +41,7 @@ import { mediumLabel, normalizeMedium } from "@/lib/contact-medium";
 import { SOURCE_LABELS, SOURCE_VALUES } from "@/server/contact-source";
 import { cleanContractData, contractFieldsFromContact, type ContractData } from "@/lib/contract-client-data";
 import { camposPendientes, SECCIONES_CONTRATO } from "@/server/contratos/plantilla-corretaje";
-import { ClosingToggle } from "./closing-toggle";
+import { ClosingsCard } from "@/components/closings/closings-card";
 import { JourneyCard } from "./journey-card";
 import { HealthCard } from "@/components/health/health-factors";
 import { ContactRecordFields } from "./contact-record-fields";
@@ -232,8 +233,50 @@ export function ContactsClient({ role, estado, health = false }: { role: string;
     void refetch();
   }
 
+  // ── Elegir varios ──
+  const [picked, setPicked] = useState<Set<string> | null>(null);
+  const [removing, setRemoving] = useState(false);
+  useEffect(() => { setPicked((current) => (current ? new Set() : current)); }, [query]);
+  const toggle = (id: string) => setPicked((current) => { const next = new Set(current); if (!next.delete(id)) next.add(id); return next; });
+
+  /** Todos los que cumplen la búsqueda, también los que aún no se han cargado. */
+  async function pickAll() {
+    setRemoving(true);
+    const ids = new Set<string>();
+    let cursor: string | null = null;
+    do {
+      const params: URLSearchParams = new URLSearchParams({ limit: "200", estado, ...(query.trim() ? { q: query.trim() } : {}), ...(cursor ? { cursor } : {}) });
+      const res: Response | null = await fetch(`/api/contacts?${params}`).catch(() => null);
+      const data: { contacts: { id: string }[]; nextCursor?: string | null } | null = res?.ok ? await res.json() : null;
+      if (!data) { setRemoving(false); await showProblem("No se pudieron elegir todos", "Revisa tu conexión e intenta de nuevo."); return; }
+      data.contacts.forEach((contact) => ids.add(contact.id));
+      cursor = data.nextCursor ?? null;
+    } while (cursor);
+    setPicked(ids);
+    setRemoving(false);
+  }
+
+  async function removePicked() {
+    const ids = [...(picked ?? [])];
+    const many = ids.length === 1 ? `1 ${copy.singular}` : `${ids.length.toLocaleString("es-MX")} ${copy.plural}`;
+    if (!ids.length || !(await confirmAction({ title: `¿Eliminar ${many}?`, description: "Salen de la lista y de las cifras. Sus conversaciones siguen en la Bandeja, y si vuelven a escribir, regresan.", confirmLabel: `Eliminar ${many}`, tone: "danger" }))) return;
+    setRemoving(true);
+    let failed = false;
+    for (let offset = 0; offset < ids.length && !failed; offset += 200) {
+      const batch = ids.slice(offset, offset + 200);
+      const res = await fetch("/api/contacts", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ ids: batch }) }).catch(() => null);
+      if (res?.ok) setPicked((current) => new Set([...(current ?? [])].filter((id) => !batch.includes(id))));
+      else failed = true;
+    }
+    setRemoving(false);
+    if (failed) await showProblem("No se pudieron eliminar todos", "Los que faltan siguen elegidos. Revisa tu conexión e intenta de nuevo.");
+    else setPicked(null);
+    void refetch();
+  }
+
   const rowsRef = useRef<HTMLDivElement>(null);
   useSwipeRows(rowsRef, (id) => {
+    if (picked) return;
     const contact = contacts.find((item) => item.id === id);
     if (contact) setViewing(contact);
   });
@@ -289,7 +332,9 @@ export function ContactsClient({ role, estado, health = false }: { role: string;
           placeholder={copy.search}
           resultCount={contacts.length}
           plain
-          aside={health ? <Link href="/contacts/salud" className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4 md:hidden">Salud de clientes</Link> : null}
+          aside={estado === "prospecto" && isAdmin && contacts.length > 0 ? (
+            <button type="button" className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4 md:min-h-9" onClick={() => setPicked(picked ? null : new Set())}>{picked ? "Cancelar" : "Seleccionar"}</button>
+          ) : health ? <Link href="/contacts/salud" className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4 md:hidden">Salud de clientes</Link> : null}
         />
       </PageHeader>
 
@@ -340,11 +385,14 @@ export function ContactsClient({ role, estado, health = false }: { role: string;
                   <SwipeHint />
                   <button
                     type="button"
-                    aria-label={`Ver ficha de ${c.name}`}
-                    onClick={() => setViewing(c)}
+                    aria-label={picked ? `Elegir a ${c.name}` : `Ver ficha de ${c.name}`}
+                    aria-pressed={picked ? picked.has(c.id) : undefined}
+                    onClick={() => (picked ? toggle(c.id) : setViewing(c))}
                     className="flex min-h-[72px] min-w-0 flex-1 items-center gap-3 py-3 pl-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:pl-4"
                   >
-                    <ContactAvatar name={c.name} seed={c.id} />
+                    {picked ? (
+                      <span aria-hidden className={`grid h-6 w-6 shrink-0 place-items-center rounded-md border-2 ${picked.has(c.id) ? "border-brand bg-brand text-brand-fg" : "border-border-strong bg-card"}`}>{picked.has(c.id) && <Check className="h-4 w-4" strokeWidth={3} />}</span>
+                    ) : <ContactAvatar name={c.name} seed={c.id} />}
                     <span className="min-w-0 flex-1 lg:max-w-[340px]">
                       <span className="line-clamp-2 text-[15px] font-semibold leading-snug" title={c.name}>{c.name}</span>
                       <span className="block truncate text-[13px] text-text-2">{[c.phone ? formatPhone(c.phone) : null, email].filter(Boolean).join(" · ") || "Sin teléfono ni correo"}</span>
@@ -365,13 +413,13 @@ export function ContactsClient({ role, estado, health = false }: { role: string;
                       <span className="block truncate">{c.assignedUserName ?? "Sin responsable"}</span>
                     </span>
                   </button>
-                  {c.estado === "prospecto" && (
+                  {c.estado === "prospecto" && !picked && (
                     <Button type="button" size="sm" variant="outline" className="hidden lg:inline-flex" data-convert-contact disabled={converting !== null} onClick={() => void convertToCustomer(c)}>
                       <UserCheck className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
                       {converting === c.id ? "Convirtiendo…" : "Convertir a cliente"}
                     </Button>
                   )}
-                  <Link href={`/inbox?contact=${c.id}`} aria-label="Abrir conversación" title="Abrir conversación" className="hidden h-11 w-11 shrink-0 place-items-center rounded-lg text-text-2 hover:bg-accent sm:grid">
+                  {!picked && <><Link href={`/inbox?contact=${c.id}`} aria-label="Abrir conversación" title="Abrir conversación" className="hidden h-11 w-11 shrink-0 place-items-center rounded-lg text-text-2 hover:bg-accent sm:grid">
                     <MessageSquareText className="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden />
                   </Link>
                   <div className="relative shrink-0" onClick={(e) => e.stopPropagation()}>
@@ -434,7 +482,7 @@ export function ContactsClient({ role, estado, health = false }: { role: string;
                         </button>}
                       </div>
                     )}
-                  </div>
+                  </div></>}
                 </li>
               );
             })}
@@ -458,6 +506,13 @@ export function ContactsClient({ role, estado, health = false }: { role: string;
           </div>
         )}
       </div>
+      {picked && (
+        <div role="toolbar" aria-label="Elegidos" className="flex shrink-0 flex-wrap items-center gap-2 border-t bg-card px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 sm:px-6">
+          <p role="status" className="min-w-0 flex-1 text-sm font-semibold tabular-nums">{picked.size === 0 ? "Toca a quien quieras elegir" : `${picked.size.toLocaleString("es-MX")} ${picked.size === 1 ? "elegido" : "elegidos"}`}</p>
+          <Button variant="outline" className="h-11" disabled={removing} onClick={() => (picked.size > 0 && picked.size >= contacts.length && !nextCursor ? setPicked(new Set()) : void pickAll())}>{picked.size > 0 && picked.size >= contacts.length && !nextCursor ? "Ninguno" : "Todos"}</Button>
+          <Button variant="destructive" className="h-11" disabled={removing || picked.size === 0} onClick={() => void removePicked()}>{removing ? "Espera…" : "Eliminar"}</Button>
+        </div>
+      )}
 
       {editing && (
         <EditDialog
@@ -675,12 +730,9 @@ function ContactDetailDialog({
     <InspectorPanel open onClose={onClose} title={`Ficha de ${contact.name}`} swipeToClose={!newNote.trim() && noteImages.length === 0}>
       <section className="flex min-h-0 flex-1 flex-col" aria-label={`Ficha de ${contact.name}`}>
         <header className="form-dialog-header">
-          <div className="flex min-w-0 items-center gap-3">
-            <ContactAvatar name={contact.name} seed={contact.id} size="lg" />
-            <div className="min-w-0">
-              <h2 className="form-dialog-title truncate">{contact.name}</h2>
-              <p className="text-sm text-muted-foreground">Ficha del {contact.estado === "cliente" ? "cliente" : "prospecto"}</p>
-            </div>
+          <div className="min-w-0">
+            <h2 className="form-dialog-title truncate">{contact.name}</h2>
+            <p className="text-sm text-muted-foreground">Ficha del {contact.estado === "cliente" ? "cliente" : "prospecto"}</p>
           </div>
           <button type="button" aria-label="Cerrar ficha" onClick={onClose} className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground">
             <X className="h-5 w-5" />
@@ -707,7 +759,7 @@ function ContactDetailDialog({
         />
 
         <HealthCard contactId={contact.id} />
-        <ClosingToggle name={contact.name} closedAt={contact.closedAt ?? null} onChange={(closed) => save({ closed })} />
+        <ClosingsCard contactId={contact.id} name={contact.name} advisorUserId={contact.assignedUserId ?? null} closedAt={contact.closedAt ?? null} onUnmark={() => save({ closed: false })} onChanged={() => void loadDetail().then(setDetail).catch(() => undefined)} />
         <JourneyCard contactId={contact.id} />
         <RecordSection icon={NotebookPen} title="Historial de notas" className="mt-4 space-y-3" data-contact-note-history>
           <div className="space-y-2">

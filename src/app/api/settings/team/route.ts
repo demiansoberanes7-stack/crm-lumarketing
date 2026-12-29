@@ -1,4 +1,5 @@
 import { notifySoon } from "@/server/notifications/events";
+import { resolveApplication } from "@/server/catalog/advisor-applications";
 import { planBlock } from "@/server/saas/access";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -58,6 +59,8 @@ const createSchema = z.object({
   email: z.string().trim().email(),
   password: z.string().min(8).max(128),
   role: z.enum(["member", "admin"]).default("member"),
+  /** La solicitud de la página pública que se acepta al crear la cuenta. */
+  applicationId: z.string().min(1).max(255).optional(),
 });
 
 /** Alta de cuenta de equipo (owner/admin): email + contraseña temporal (FR-061). */
@@ -107,6 +110,7 @@ export const POST = withAdmin(async (session, req: Request) => {
       role: body.data.role,
     })
     .onConflictDoNothing();
+  if (body.data.applicationId) await resolveApplication(session.organizationId, body.data.applicationId, "aceptada", session.userId);
   notifySoon(session.organizationId, "team.joined");
 
   return Response.json({ ok: true }, { status: 201 });

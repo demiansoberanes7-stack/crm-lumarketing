@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { KeyRound, ShieldCheck, UserPlus, Trash2 } from "lucide-react";
+import { AdvisorApplications } from "./advisor-applications";
 import { ContactAvatar } from "@/components/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,9 @@ type Member = {
 };
 
 export function TeamClient() {
+  /** Solicitud que se está convirtiendo en cuenta. */
+  const [application, setApplication] = useState<{ id: string; email: string } | null>(null);
+  const [version, setVersion] = useState(0);
   const [members, setMembers] = useState<Member[]>([]);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -118,7 +122,7 @@ export function TeamClient() {
     const res = await fetch("/api/settings/team", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name, email, password: tempPassword, role }),
+      body: JSON.stringify({ name, email, password: tempPassword, role, ...(application ? { applicationId: application.id } : {}) }),
     }).catch(() => null);
     setSaving(false);
     if (!res?.ok) {
@@ -129,6 +133,8 @@ export function TeamClient() {
       return;
     }
     setCreated({ email, password: tempPassword });
+    setApplication(null);
+    setVersion((current) => current + 1);
     setName("");
     setEmail("");
     setTempPassword("");
@@ -158,6 +164,12 @@ export function TeamClient() {
 
   return (
     <div className="max-w-2xl space-y-6">
+      <AdvisorApplications version={version} onAccept={(item) => {
+        setApplication({ id: item.id, email: item.email });
+        setName(item.name); setEmail(item.email); setRole("member"); setTempPassword(randomPassword()); setCreated(null); setError(null);
+        const field = document.getElementById("team-name");
+        field?.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      }} />
       <Card>
         <CardHeader>
           <CardTitle>Agregar persona al equipo</CardTitle>

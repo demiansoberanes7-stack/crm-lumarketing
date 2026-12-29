@@ -43,6 +43,9 @@ export type Channel =
    */
   | "webchat";
 
+/** Públicos: comentar o reseñar no es escribirle al negocio. */
+export const PUBLIC_CHANNELS: readonly Channel[] = ["comments", "google_business"];
+
 /**
  * Orden en que los canales se presentan al operador. WhatsApp primero: es el
  * canal que toda instancia tiene encendido.

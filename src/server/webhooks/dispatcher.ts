@@ -46,6 +46,7 @@ export type WebhookEvent =
   | "quote.sent"
   | "quote.accepted"
   | "quote.rejected"
+  | "closing.created"
   | "charge.created"
   | "payment.created"
   | "expense.created"
