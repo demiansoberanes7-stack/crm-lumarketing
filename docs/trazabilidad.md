@@ -129,8 +129,7 @@ propietario y administradores.
 **Fichas repetidas.** Se proponen parejas con el mismo teléfono (últimos diez
 dígitos) o el mismo correo. El nombre no es una señal. Alguien decide: «Es la
 misma persona» une su recorrido de campañas y las cuenta como un solo prospecto,
-sin borrar ni mezclar fichas; «Son
-distintas» deja de proponerlas. Queda en `contact_match` con quién y cuándo.
+sin borrar ni mezclar fichas; «Son distintas» deja de proponerlas. Queda en `contact_match` con quién y cuándo.
 
 ## Permisos
 
@@ -175,6 +174,7 @@ línea pide un token de desarrollador aprobado y una acción de conversión. El
 ## Migración y regreso
 
 `drizzle/0196_traceability.sql` solo agrega columnas, índices y la tabla
-`contact_match`, y llena fechas y ligas que ya se podían saber. No borra ni
-cambia datos. La versión anterior del CRM funciona con ella aplicada, así que
+`contact_match`, y llena fechas y ligas que ya se podían saber. El titular del
+anuncio, que estaba guardado como nombre de campaña, pasa a su propio campo. No
+borra registros. La versión anterior del CRM funciona con ella aplicada, así que
 para regresar basta publicar la versión anterior.
