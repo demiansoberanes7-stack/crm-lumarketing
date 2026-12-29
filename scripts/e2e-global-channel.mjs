@@ -206,6 +206,35 @@ try {
   const clicks = (await site("/admin", { auth: credentials })).json.instances.flatMap((i) => i.properties);
   check("cuenta los toques", clicks.find((p) => p.id === b1)?.clicks === 2);
 
+  console.log("Contacto y redes desde Ajustes");
+  await page.reload();
+  await page.getByRole("button", { name: "Contacto y redes" }).click();
+  await page.locator("#site-whatsapp").fill("443 555 0101");
+  await page.getByLabel("Enlace de Instagram").fill("instagram.com/negocio");
+  await page.getByRole("button", { name: "Agregar red" }).click();
+  await page.locator("[data-social]").last().locator("input").nth(0).fill("TikTok");
+  await page.locator("[data-social]").last().locator("input").nth(1).fill("javascript:alert(1)");
+  const saveContact = page.getByRole("button", { name: "Guardar contacto y redes" });
+  await saveContact.click();
+  await page.getByRole("alert").filter({ hasText: "dirección completa de cada red" }).waitFor();
+  check("un enlace inválido se explica y no guarda nada", (await site()).json.whatsapp === "524431112233");
+  await page.locator("[data-social]").last().locator("input").nth(1).fill("https://www.tiktok.com/@negocio");
+  await saveContact.click();
+  await page.getByText("Guardado. La web lo muestra").waitFor();
+  const configured = (await site()).json;
+  check("el WhatsApp escrito manda sobre el conectado", configured.whatsapp === "524435550101" && configured.settings.contacto.whatsapp === "https://wa.me/524435550101", configured.settings);
+  check("la web recibe las redes escritas en Ajustes",
+    configured.settings.redes.some((r) => r.url === "https://instagram.com/negocio") && configured.settings.redes.some((r) => r.nombre === "TikTok"), configured.settings.redes);
+  if (process.env.SCREENSHOT_DIR) {
+    await page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/contacto-y-redes.png`, fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole("region", { name: /Contacto y redes/ }).screenshot({ path: `${process.env.SCREENSHOT_DIR}/contacto-y-redes-celular.png` });
+    await page.setViewportSize({ width: 1440, height: 1100 });
+  }
+  const siteApi = `${PANEL}/${channelId}/site`;
+  check("miembro y otra instancia no cambian el contacto",
+    (await member.call(siteApi, "PUT", { redes: [] })).status === 403 && (await second.call(siteApi, "PUT", { redes: [] })).status === 403);
+
   console.log("Solicitudes");
   const post = (body, path = "/clients") => channel(path, credentials, { method: "POST", body });
   const contacts = async (session) => (await session.call("/api/contacts")).json?.contacts ?? [];
@@ -266,6 +295,7 @@ try {
   await page.locator('[data-channel-status="revocado"]').waitFor();
   check("revocado: 403", (await channel("/global-channel/inventory", { key, password: newPassword })).status === 403);
   check("revocado: el sitio deja de estar conectado", (await site()).status === 403);
+  check("revocado no cambia su contacto", (await owner.call(`${PANEL}/${channelId}/site`, "PUT", { redes: [] })).status === 409);
   check("revocado no se reactiva", (await owner.call(`${PANEL}/${channelId}`, "PATCH", { action: "reactivar" })).status === 409);
   check("sin errores en el navegador", consoleErrors.length === 0, consoleErrors);
 

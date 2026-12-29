@@ -16,7 +16,7 @@ negocios a propósito, y una excepción sin límites escritos acaba copiándose.
 2. **Una sola lectura cruzada**, en `src/server/global-channel/inventory.ts`.
    Entrega el inventario publicado y asesores con portal activo, con una lista
    cerrada de campos. Propietario, costos y notas internas no salen.
-3. **La principal atiende la web.** El clic en una propiedad abre su WhatsApp y
+3. **La principal atiende la web.** El clic en una propiedad abre su WhatsApp (o el elegido en «Contacto y redes») y
    los formularios crean al cliente en ella. La nota dice de qué instancia es la
    propiedad. No hay escrituras en otras instancias.
 4. **Quién administra**: propietario o administrador con la instancia principal
@@ -35,6 +35,10 @@ negocios a propósito, y una excepción sin límites escritos acaba copiándose.
    administrador. `Origin` se puede falsificar fuera de un navegador, así que
    esa superficie solo entrega lo que ya es público.
 9. **Contacto, redes y servicios del sitio** viven en `global_channel.settings`.
+   Se editan en Ajustes › Conexiones › Monitoreo web › «Contacto y redes» o en el
+   panel del sitio. El WhatsApp escrito ahí manda sobre el conectado en la
+   instancia principal, también en las propiedades. Un dato vacío no se guarda y
+   el sitio conserva el suyo.
    Una solicitud pública nunca cambia la ficha de un cliente existente: queda
    como nota.
 
