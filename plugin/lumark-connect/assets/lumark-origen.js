@@ -23,9 +23,9 @@
   var memoria = null;
 
   // En navegación privada o dentro de un marco el almacenamiento puede no existir.
-  function guardar(tipo, clave, valor) { try { window[tipo].setItem(clave, valor); } catch (error) { /* sigue en memoria */ } }
-  function leer(tipo, clave) { try { return window[tipo].getItem(clave); } catch (error) { return null; } }
-  function borrar(tipo, clave) { try { window[tipo].removeItem(clave); } catch (error) { /* nada que borrar */ } }
+  function guardar(tipo, clave, valor) { try { window[tipo].setItem(clave, valor); } catch { /* sigue en memoria */ } }
+  function leer(tipo, clave) { try { return window[tipo].getItem(clave); } catch { return null; } }
+  function borrar(tipo, clave) { try { window[tipo].removeItem(clave); } catch { /* nada que borrar */ } }
 
   function deLaDireccion() {
     var params = new URLSearchParams(window.location.search);
@@ -56,7 +56,7 @@
       var largo = JSON.parse(leer("localStorage", KEY) || "null");
       if (largo && largo.vence > Date.now()) return largo.datos;
       borrar("localStorage", KEY);
-    } catch (error) { /* guardado dañado: como si no hubiera */ }
+    } catch { /* guardado dañado: como si no hubiera */ }
     return null;
   }
 
