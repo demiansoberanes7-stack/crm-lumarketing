@@ -88,6 +88,11 @@ const server = createServer((req, res) => {
       if (ads[1] === "3000000003") return denied("CUSTOMER_NOT_ENABLED");
       if (query.includes("FROM customer_client")) return json(200, { results: [{ customerClient: { id: "1000000001", descriptiveName: "Agencia", manager: true } }, { customerClient: { id: "2000000002", descriptiveName: "Casas del Mar", currencyCode: "MXN" } }] });
       if (login !== "1000000001" || ads[1] !== "2000000002") return denied("USER_PERMISSION_DENIED");
+      if (query.includes("segments.date,")) {
+        google.dailyQuery = query;
+        const daily = (date, cost) => ({ campaign: { id: "11", name: "Preventa", status: "ENABLED" }, customer: { currencyCode: "MXN" }, segments: { date }, metrics: { costMicros: String(cost * 1e6), impressions: "9", clicks: "3", conversions: 0.5 } });
+        return json(200, { results: google.daily.map(([date, cost]) => daily(date, cost)) });
+      }
       const row = (id, name, status, cost, impressions) => ({ campaign: { id, name, status }, customer: { currencyCode: "MXN" }, metrics: { costMicros: String(cost * 1e6), impressions: String(impressions), clicks: "10", conversions: 1, conversionsValue: 0 } });
       // Dos páginas: el total tiene que sumar las dos.
       return JSON.parse(Buffer.concat(chunks).toString()).pageToken
@@ -242,11 +247,28 @@ try {
   check("una cuenta ajena se rechaza", (await owner.call("/api/google/resources", "POST", { service: "ads", id: "9999999999" })).status === 422);
   await page.reload();
   const adsCard = page.locator('[data-google-service="ads"]');
+  const ago = (days) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+  const costs = async () => (await sql`select date_start::text as day, spend_cents::float8 as cents from campaign_insight where organization_id = ${owner.org} and platform = 'google_ads' order by date_start`).map((row) => `${row.day}:${row.cents}`).join(" ");
+  const until = async (expected) => { for (let n = 0; n < 40 && (await costs()) !== expected; n++) await page.waitForTimeout(250); return (await costs()) === expected; };
+  google.daily = [[ago(30), 10], [ago(3), 20.25], [ago(2), 5]];
   await adsCard.getByLabel("Elige qué ver").selectOption({ label: "Casas del Mar (MXN)" });
   await adsCard.getByText("Conectado", { exact: true }).waitFor();
   const spent = await dash();
   check("el Dashboard suma todas las páginas y lo que gastó una campaña quitada", spent.status === "connected" && spent.metrics.totals.spend === 125050 && spent.metrics.campaigns.length === 2, spent);
   check("consulta por la administradora y sin developer token", google.ads.login === "1000000001" && google.ads.customer === "2000000002" && google.ads.token === undefined, google.ads);
+  check("al elegir la cuenta guarda el costo de cada día", await until(`${ago(30)}:1000 ${ago(3)}:2025 ${ago(2)}:500`), await costs());
+  google.daily = [[ago(3), 21]];
+  await owner.must("/api/google/resources", "POST", { service: "ads", id: "1000000001:2000000002" });
+  check("releer la semana corrige, no duplica y conserva lo anterior", await until(`${ago(30)}:1000 ${ago(3)}:2100`), await costs());
+  const traced = async (period) => (await owner.must(`/api/trazabilidad?period=${period}`));
+  const invested = (report) => report.byCampaign.filter((row) => row.platform === "google_ads").reduce((total, row) => total + (row.spendCents ?? 0), 0);
+  const tracedNow = await traced("7d");
+  check("«Del anuncio a la venta» muestra la misma inversión, sin contarla dos veces", invested(tracedNow) === 125050, tracedNow.byCampaign);
+  google.adsError = "USER_PERMISSION_DENIED";
+  const tracedSaved = await traced("90d");
+  check("si Google no contesta se usa lo guardado y se avisa", invested(tracedSaved) === 3100 && tracedSaved.spendState.google === "error", [tracedSaved.byCampaign, tracedSaved.spendState]);
+  google.adsError = "";
+  check("lo de Google no aparece como campaña de Meta", !JSON.stringify((await owner.must("/api/ads/campaigns?period=90d"))).includes("Preventa"));
   await adsCard.getByText("Ver cifras").click();
   await adsCard.getByText("1,250.50", { exact: true }).waitFor();
   check("la tarjeta de Google Ads cabe en el teléfono", await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

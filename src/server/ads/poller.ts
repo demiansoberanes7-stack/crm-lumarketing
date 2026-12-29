@@ -1,4 +1,5 @@
 import { listOrganizationsWithMetaAds, syncMetaAdsInsights } from "@/server/ads/sync";
+import { syncDueGoogleAds } from "@/server/ads/google-sync";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { retryConversions } from "@/server/attribution/conversions";
@@ -54,6 +55,7 @@ export async function runMetaAdsWorkerOnce(): Promise<void> {
         console.error("[ads] sync falló para", organizationId, err);
       }
     }
+    await syncDueGoogleAds().catch((error) => console.error("[google-ads] barrido falló:", error));
     await retryConversions();
     for (const { id } of await getDb().selectDistinct({ id: schema.quote.organizationId }).from(schema.quote).where(eq(schema.quote.status, "accepted"))) await reconcileSales(id);
   } catch (err) {

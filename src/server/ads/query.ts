@@ -1,4 +1,4 @@
-import { desc, gte } from "drizzle-orm";
+import { desc, gte, eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { getIntegration } from "@/server/integrations";
@@ -194,7 +194,7 @@ export async function getMetaCampaigns(
   const rows = await db
     .select()
     .from(schema.campaignInsight)
-    .where(scoped(schema.campaignInsight.organizationId, organizationId, gte(schema.campaignInsight.dateStart, from)))
+    .where(scoped(schema.campaignInsight.organizationId, organizationId, eq(schema.campaignInsight.platform, "meta_ads"), gte(schema.campaignInsight.dateStart, from)))
     .orderBy(desc(schema.campaignInsight.dateStart));
 
   // Agrupar por campaña (externalId): sumar componentes, conservar el nombre

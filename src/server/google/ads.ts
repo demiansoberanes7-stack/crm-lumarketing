@@ -54,6 +54,7 @@ export async function adsAccounts(target: GoogleTarget): Promise<GoogleResource[
 export type AdsCampaignRow = {
   campaign?: { id?: string; name?: string; status?: string };
   customer?: { currencyCode?: string };
+  segments?: { date?: string };
   metrics?: { impressions?: string; clicks?: string; costMicros?: string; conversions?: number; conversionsValue?: number };
 };
 /** Una campaña quitada cuenta si gastó en el periodo; sin cifras, solo estorba. */
@@ -61,3 +62,6 @@ export const inUse = (row: AdsCampaignRow) => row.campaign?.status !== "REMOVED"
 /** Campañas con sus cifras del periodo. */
 export const campaignQuery = (startDate: string, endDate: string) =>
   `SELECT campaign.id, campaign.name, campaign.status, customer.currency_code, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value FROM campaign WHERE segments.date BETWEEN '${startDate}' AND '${endDate}'`;
+/** Lo mismo, separado por día de la cuenta. Google omite los días sin actividad. */
+export const dailyCampaignQuery = (startDate: string, endDate: string) =>
+  campaignQuery(startDate, endDate).replace("SELECT ", "SELECT segments.date, ");
