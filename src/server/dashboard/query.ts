@@ -120,6 +120,9 @@ async function readDashboard(
       po as (
         select status, current_amount_cents, currency, created_at from property_offer
         where organization_id = ${orgId} and created_at <= ${to}
+          -- Igual que la lista de Ofertas: sin cliente o sin propiedad no es una negociación viva.
+          and exists (select 1 from contact where contact.id = property_offer.contact_id and contact.organization_id = ${orgId})
+          and exists (select 1 from catalog_product where catalog_product.id = property_offer.property_id and catalog_product.organization_id = ${orgId})
           ${ownContact(sql`property_offer.contact_id`)}
       ),
       c as (
@@ -169,7 +172,7 @@ async function readDashboard(
       ),
       svc as (
         select service, cost_cents from service_cost
-        where ${scope(schema.serviceCost)} and (effective_to is null or effective_to >= ${from}) ${managersOnly}
+        where ${scope(schema.serviceCost)} and (effective_from is null or effective_from <= ${to}) and (effective_to is null or effective_to >= ${from}) ${managersOnly}
       ),
       auto_err as (
         select count(*) as n from automation_execution
