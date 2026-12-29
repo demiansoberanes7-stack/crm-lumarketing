@@ -5,11 +5,11 @@
 
 | Qué | Cuántas |
 | --- | --- |
-| Pantallas | 101 |
-| Direcciones de API | 388 |
+| Pantallas | 103 |
+| Direcciones de API | 394 |
 | Tablas declaradas en `schema.ts` | 188 |
 | Migraciones registradas | 181 (última: `0190_social_posts`, `when` 1798700000047) |
-| Procesos de fondo | 23 |
+| Procesos de fondo | 24 |
 | Variables de entorno | 87 |
 
 ## Pantallas
@@ -49,6 +49,7 @@
 | `/inteligencia` | `src/app/(app)/inteligencia/page.tsx` |
 | `/inventario/[slug]` | `src/app/inventario/[slug]/page.tsx` |
 | `/inventario/[slug]/[id]` | `src/app/inventario/[slug]/[id]/page.tsx` |
+| `/inventario/[slug]/asesor` | `src/app/inventario/[slug]/asesor/page.tsx` |
 | `/inventario/[slug]/publicar` | `src/app/inventario/[slug]/publicar/page.tsx` |
 | `/l/[slug]` | `src/app/l/[slug]/page.tsx` |
 | `/l/[slug]/[advisorSlug]` | `src/app/l/[slug]/[advisorSlug]/page.tsx` |
@@ -99,6 +100,7 @@
 | `/settings/pipelines` | `src/app/(app)/settings/pipelines/page.tsx` |
 | `/settings/plan` | `src/app/(app)/settings/plan/page.tsx` |
 | `/settings/portales` | `src/app/(app)/settings/portales/page.tsx` |
+| `/settings/reparto` | `src/app/(app)/settings/reparto/page.tsx` |
 | `/settings/roles` | `src/app/(app)/settings/roles/page.tsx` |
 | `/settings/saas` | `src/app/(app)/settings/saas/page.tsx` |
 | `/settings/security` | `src/app/(app)/settings/security/page.tsx` |
@@ -127,6 +129,8 @@
 | Dirección | Métodos | Acceso |
 | --- | --- | --- |
 | `/api/account/password` | POST | Sesión |
+| `/api/account/perfil-asesor` | GET, PUT | Sesión |
+| `/api/account/perfil-asesor/foto` | POST | Sesión |
 
 ### /api/admin
 
@@ -355,6 +359,7 @@
 | Dirección | Métodos | Acceso |
 | --- | --- | --- |
 | `/api/dashboard` | GET | Sesión |
+| `/api/dashboard/captacion` | GET | Sesión |
 | `/api/dashboard/catalogo` | GET | Sesión |
 | `/api/dashboard/errors` | GET | Administración |
 | `/api/dashboard/ops` | GET | Sesión |
@@ -634,6 +639,7 @@
 | --- | --- | --- |
 | `/api/public/avance/[token]` | POST | Propio de la ruta |
 | `/api/public/deliveries/[token]` | POST | Propio de la ruta |
+| `/api/public/inventario/[slug]/asesor` | POST | Propio de la ruta |
 | `/api/public/inventario/[slug]/foto/[id]` | GET | Propio de la ruta |
 | `/api/public/inventario/[slug]/logo` | GET | Propio de la ruta |
 | `/api/public/inventario/[slug]/propiedades` | POST | Propio de la ruta |
@@ -779,6 +785,8 @@
 | `/api/settings/notifications/rules/[id]` | PUT, PATCH, DELETE | Administración |
 | `/api/settings/notifications/rules/preview` | POST | Administración |
 | `/api/settings/organizations` | GET, POST | Sesión |
+| `/api/settings/reparto` | GET, PUT | Administración |
+| `/api/settings/reparto/repartir` | POST | Administración |
 | `/api/settings/saas` | GET | Propio de la ruta |
 | `/api/settings/saas/businesses/[id]` | PUT | Propio de la ruta |
 | `/api/settings/saas/businesses/[id]/payments` | POST | Propio de la ruta |
@@ -1061,6 +1069,7 @@ Arrancan con la aplicación desde `src/instrumentation.ts`.
 - worker de Google Business
 - worker de Meta Ads
 - formularios de Meta
+- reparto de prospectos
 - worker de comentarios
 - worker de Mercado Libre
 - worker de correo

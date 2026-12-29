@@ -14,6 +14,15 @@ export const SEGMENT_FIELDS = [
   "assignedUserId",
   "archived",
   "isDraft",
+  "operacion",
+  "tipoInmueble",
+  "zona",
+  "presupuesto",
+  "formaPago",
+  "tipoCredito",
+  "plazo",
+  "campana",
+  "visited",
 ] as const;
 export type SegmentField = (typeof SEGMENT_FIELDS)[number];
 
@@ -59,6 +68,18 @@ export type SegmentRow = {
   assignedUserId: string | null;
   archived: boolean;
   isDraft: boolean;
+  /** Lo que contestó; sin dato, null. */
+  operacion?: string | null;
+  tipoInmueble?: string | null;
+  zona?: string | null;
+  /** En centavos, como el monto. */
+  presupuesto?: number | null;
+  formaPago?: string | null;
+  tipoCredito?: string | null;
+  plazo?: string | null;
+  campana?: string | null;
+  /** Ya tuvo una cita realizada. */
+  visited?: boolean;
 };
 
 const normalize = (value: unknown): string =>

@@ -8,6 +8,7 @@ import { recordFormTouch } from "@/server/attribution/touch";
 import { upsertFicha } from "@/server/bot/ficha";
 import { createContact } from "@/server/contacts";
 import { createLeadForContact } from "@/server/inbox/lead-activity";
+import { applyRulePriority, distributeContact } from "@/server/distribution/assign";
 import { queueFormLeadEvents, sendFormLeadEvents } from "@/server/meta-leads/events";
 import { listForms, readFormLeads, readPageToken, type MetaForm, type MetaLead } from "@/server/meta-leads/graph";
 import { getMetaAccess, getMetaLeadsConfig } from "@/server/meta-leads/settings";
@@ -227,6 +228,11 @@ async function importLead(organizationId: string, row: FormLeadRow): Promise<str
     source: "web",
     createdBy: null,
   });
+  // Una prueba de Meta no se le carga a nadie.
+  if (!row.isTest) {
+    if (!known) await applyRulePriority(organizationId, contactId, parsed.ficha);
+    await distributeContact(organizationId, contactId, "formularios");
+  }
   await recordFormTouch({ organizationId, contactId, source: network, campaignName: row.campaignName, occurredAt: row.submittedAt });
   return contactId;
 }

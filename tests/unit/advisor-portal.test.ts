@@ -100,12 +100,14 @@ describe("advisor portal public links", () => {
 
   it("liga la subida y vista previa de fotos al asesor seleccionado", () => {
     const upload = readFileSync(new URL("../../src/app/api/settings/advisor-portals/media/route.ts", import.meta.url), "utf8");
+    const storage = readFileSync(new URL("../../src/server/advisor-portal/photo.ts", import.meta.url), "utf8");
     const configs = readFileSync(new URL("../../src/app/api/settings/advisor-catalog/configs/route.ts", import.meta.url), "utf8");
     const editor = readFileSync(new URL("../../src/components/settings/advisor-portals-client.tsx", import.meta.url), "utf8");
     expect(upload).toContain('const userId = form.get("userId")');
     expect(upload).toContain("validateProjectMember(session.organizationId, userId)");
-    expect(upload).toContain('`advisor/${ownerKey}/${filename}`');
-    expect(upload).toContain("url: `/api/media/public/${session.organizationId}/${relativePath}`");
+    expect(upload).toContain("saveAdvisorImage(session.organizationId, userId, kind");
+    expect(storage).toContain('`advisor/${ownerKey}/${filename}`');
+    expect(storage).toContain("url: `/api/media/public/${organizationId}/${path}`");
     expect(configs).toContain("photoUrl: portal.photoPath ?");
     expect(editor).toContain('formData.set("userId", targetUserId)');
     expect(editor).toContain("photoPath: data.path!, photoUrl: data.url ?? null");

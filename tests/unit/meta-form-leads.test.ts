@@ -19,7 +19,7 @@ describe("respuestas de un formulario de Meta", () => {
     expect(lead.note).toContain("¿Qué zona te interesa?: Del Valle, Roma");
     expect(lead.note).toContain("Campaña: Verano");
     expect(lead.note).toContain("Plataforma: Instagram");
-    expect(lead.ficha).toEqual({ email: "ana@correo.mx", campaña: "Verano", formulario: "Casas Norte" });
+    expect(lead.ficha).toEqual({ email: "ana@correo.mx", zona_interes: "Del Valle, Roma", campaña: "Verano", anuncio: "Video 1", formulario: "Casas Norte" });
   });
 
   it("une nombre y apellido, y completa 10 dígitos con 52", () => {

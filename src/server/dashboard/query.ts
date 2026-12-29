@@ -148,13 +148,13 @@ export async function queryDashboard(
       ),
       attr as (
         select distinct contact_id from attribution_event
-        where ${scope(schema.attributionEvent)} and campaign_id is not null
+        where ${scope(schema.attributionEvent)} and (campaign_id is not null or attribution_type = 'anuncio')
           and contact_id is not null and occurred_at between ${from} and ${to}
           ${ownContact(sql`attribution_event.contact_id`)}
       ),
       attr_conv as (
         select distinct conversation_id from attribution_event
-        where ${scope(schema.attributionEvent)} and campaign_id is not null
+        where ${scope(schema.attributionEvent)} and (campaign_id is not null or attribution_type = 'anuncio')
           and conversation_id is not null and occurred_at between ${from} and ${to}
           ${ownContact(sql`(select conversation.contact_id from conversation where conversation.id = attribution_event.conversation_id)`)}
       ),

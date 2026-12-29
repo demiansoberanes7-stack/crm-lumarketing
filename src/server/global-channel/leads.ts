@@ -6,6 +6,7 @@ import { leadFicha, leadNote, type ChannelLead } from "@/lib/global-channel/lead
 import { upsertFicha } from "@/server/bot/ficha";
 import { createContact } from "@/server/contacts";
 import { createLeadForContact } from "@/server/inbox/lead-activity";
+import { distributeContact } from "@/server/distribution/assign";
 import type { ChannelContext } from "./authorize";
 import { findChannelProperty } from "./inventory";
 
@@ -143,5 +144,6 @@ async function saveContact(
     source: "web",
     createdBy: null,
   });
+  await distributeContact(organizationId, contactId, "web");
   return { ok: true };
 }
