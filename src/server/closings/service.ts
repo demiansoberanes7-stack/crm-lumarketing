@@ -144,5 +144,11 @@ export async function voidClosing(organizationId: string, actorUserId: string | 
 export async function setContactClosed(organizationId: string, actorUserId: string | null, contactId: string, closed: boolean): Promise<void> {
   const current = await listClosings(organizationId, contactId);
   if (closed && current.length === 0) await createClosing(organizationId, actorUserId, { contactId });
-  if (!closed) for (const item of current) await voidClosing(organizationId, actorUserId, item.id);
+  if (closed) return;
+  for (const item of current) await voidClosing(organizationId, actorUserId, item.id);
+  // Marcado por una cotización aceptada, sin cierre propio: solo se quita la marca.
+  if (current.length === 0) {
+    await getDb().update(schema.contact).set({ closedAt: null, closedBy: null, updatedAt: new Date() }).where(scoped(schema.contact.organizationId, organizationId, eq(schema.contact.id, contactId)));
+    await refresh(organizationId);
+  }
 }

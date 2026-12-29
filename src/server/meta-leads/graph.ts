@@ -12,6 +12,9 @@ export type MetaLead = {
   submittedAt: Date;
   campaignId: string | null;
   campaignName: string | null;
+  adSetId: string | null;
+  adSetName: string | null;
+  adId: string | null;
   adName: string | null;
   platform: string | null;
   answers: MetaAnswer[];
@@ -92,6 +95,9 @@ type RawLead = {
   created_time: string;
   campaign_id?: string;
   campaign_name?: string;
+  adset_id?: string;
+  adset_name?: string;
+  ad_id?: string;
   ad_name?: string;
   platform?: string;
   field_data?: { name?: string; values?: unknown[] }[];
@@ -103,6 +109,9 @@ function toLead(row: RawLead): MetaLead {
     submittedAt: new Date(row.created_time),
     campaignId: row.campaign_id ?? null,
     campaignName: row.campaign_name ?? null,
+    adSetId: row.adset_id ?? null,
+    adSetName: row.adset_name ?? null,
+    adId: row.ad_id ?? null,
     adName: row.ad_name ?? null,
     platform: row.platform ?? null,
     answers: (row.field_data ?? []).map((field) => ({
@@ -126,7 +135,7 @@ export async function readFormLeads(
     filtering: JSON.stringify([{ field: "time_created", operator: "GREATER_THAN", value: Math.floor(since.getTime() / 1000) }]),
   }, pageToken, (rows) => onPage(rows.map(toLead)));
   try {
-    await read(`${LEAD_FIELDS},campaign_id,campaign_name,ad_name,platform`);
+    await read(`${LEAD_FIELDS},campaign_id,campaign_name,adset_id,adset_name,ad_id,ad_name,platform`);
   } catch (error) {
     // Sin permiso sobre los anuncios se pierde la campaña, no el prospecto.
     if (!rejectedFields(error)) throw error;

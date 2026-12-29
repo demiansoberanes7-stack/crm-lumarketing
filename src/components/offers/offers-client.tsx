@@ -1,5 +1,6 @@
 "use client";
 
+import { RegisterClosing } from "@/components/closings/closings-card";
 import { EmptyState } from "@/components/ui/empty-state";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
@@ -325,6 +326,7 @@ function OfferDetailDialog({ offer, contactTypeLabels, onClose, onChanged }: { o
           <p>Última oferta: <strong>{formatMoneyCents(offer.currentAmountCents, offer.currency)}</strong></p>
           <a className="inline-flex items-center gap-2 font-semibold underline" href={`/api/ofertas/${offer.id}/pdf`}><Download className="h-4 w-4" /> Descargar seguimiento PDF</a>
         </div>
+        {offer.status === "aceptada" && <RegisterClosing contactId={offer.contactId} contactName={offer.contactName} onSaved={onChanged} prefill={{ offerId: offer.id, productId: offer.propertyId, amountCents: offer.currentAmountCents, currency: offer.currency, advisorUserId: offer.advisorUserId }} />}
         <section className="space-y-3">
           <h3 className="text-sm font-semibold">Historial cronológico</h3>
           {offer.events?.length ? <ol className="space-y-3">

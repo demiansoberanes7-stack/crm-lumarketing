@@ -181,6 +181,14 @@ export async function createPayment(
   return created.id;
 }
 
+/** El proveedor del catálogo que se llama igual. Con dos iguales no se elige ninguno. */
+async function supplierByName(organizationId: string, name: string | undefined): Promise<string | null> {
+  if (!name?.trim()) return null;
+  const rows = await getDb().select({ id: schema.supplier.id }).from(schema.supplier)
+    .where(scoped(schema.supplier.organizationId, organizationId, sql`lower(btrim(${schema.supplier.name})) = ${name.trim().toLowerCase()}`)).limit(2);
+  return rows.length === 1 ? rows[0]!.id : null;
+}
+
 /** Registrar un gasto */
 export async function createExpense(
   organizationId: string,
@@ -202,6 +210,7 @@ export async function createExpense(
 ): Promise<string> {
   const db = getDb();
   const id = newId("expense");
+  const supplierId = await supplierByName(organizationId, input.proveedor);
 
   await db.insert(schema.expense).values({
     id,
@@ -212,6 +221,7 @@ export async function createExpense(
     descripcion: input.descripcion,
     categoria: input.categoria,
     proveedor: input.proveedor ?? null,
+    supplierId,
     monto: input.monto,
     currency: input.currency ?? "MXN",
     metodo: input.metodo,

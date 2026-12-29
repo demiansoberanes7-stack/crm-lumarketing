@@ -5,6 +5,8 @@ import Link from "next/link";
 import { NumberInput } from "@/components/ui/number-input";
 import { QUESTIONS, visibleQuestions, type Answers, type QuestionId, type QuestionSettings } from "@/lib/lead-questions";
 import type { PublicAdvisor } from "@/server/advisor-portal/profile";
+import { recallTracking } from "@/lib/landing-tracking";
+import { trackLanding } from "../landing-analytics";
 import styles from "../inventory.module.css";
 
 type Props = {
@@ -43,12 +45,14 @@ export function AttentionForm({ slug, businessName, askAds, backPath, questions,
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({
         requestId: requestId.current, name: text("name"), phone: text("phone"), email: text("email").trim(), consent: data.get("consent") === "si", adsConsent: data.get("adsConsent") === "si", website: text("website"),
-        answers: Object.fromEntries(shown.flatMap((id) => (answers[id] ? [[id, answers[id]]] : []))), propertyId: property?.id ?? "", advisor, code, campaign, origin,
+        answers: Object.fromEntries(shown.flatMap((id) => (answers[id] ? [[id, answers[id]]] : []))), propertyId: property?.id ?? "", advisor, code, campaign, origin, tracking: recallTracking(slug),
       }),
     }).catch(() => null);
     const result = await response?.json().catch(() => null) as { error?: { message?: string; fields?: Record<string, string> } } | null;
     setSending(false);
     if (response?.ok) {
+      // La clave del envío, sin datos de la persona: es la misma que guarda el CRM.
+      trackLanding("generate_lead", { solicitud_id: requestId.current, item_id: property?.id ?? "" });
       setSent(true);
       window.scrollTo({ top: 0 });
       return;

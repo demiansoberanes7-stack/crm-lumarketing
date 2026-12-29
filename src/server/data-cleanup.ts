@@ -2,7 +2,7 @@ import { getDb, schema } from "@/lib/db";
 import { encryptSecret } from "@/lib/crypto";
 import { newId } from "@/lib/db/ids";
 import type { CleanupFileArchive } from "@/server/data-cleanup-files";
-import { and, eq, getTableColumns, gte, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { and, eq, getTableColumns, gte, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { getTableConfig } from "drizzle-orm/pg-core";
 import { scoped } from "@/lib/db/tenant";
 
@@ -52,6 +52,7 @@ export const TABLE_MAP: Record<string, TableEntry> = {
   serviceOrders: { table: schema.serviceOrder, orgColumn: schema.serviceOrder.organizationId, dateColumn: schema.serviceOrder.createdAt },
   serviceOrderEvents: { table: schema.serviceOrderEvent, orgColumn: schema.serviceOrderEvent.organizationId, dateColumn: schema.serviceOrderEvent.createdAt },
   rentalContracts: { table: schema.rentalContract, orgColumn: schema.rentalContract.organizationId, dateColumn: schema.rentalContract.createdAt },
+  closings: { table: schema.closing, orgColumn: schema.closing.organizationId, dateColumn: schema.closing.createdAt },
   propertyOffers: { table: schema.propertyOffer, orgColumn: schema.propertyOffer.organizationId, dateColumn: schema.propertyOffer.createdAt },
   propertyOfferEvents: { table: schema.propertyOfferEvent, orgColumn: schema.propertyOfferEvent.organizationId, dateColumn: schema.propertyOfferEvent.createdAt },
   contractDocuments: { table: schema.contractDocument, orgColumn: schema.contractDocument.organizationId, dateColumn: schema.contractDocument.createdAt },
@@ -140,6 +141,13 @@ for (const child of schemaTables) {
       parentColumnKeys: parentColumnKeys as string[],
     });
     cascadeRelations.set(parent.key, relations);
+  }
+}
+
+export class ContactHasClosingsError extends Error {
+  constructor() {
+    super("Hay clientes con cierres registrados y no se pueden borrar. Archívalos, o incluye también «Cierres».");
+    this.name = "ContactHasClosingsError";
   }
 }
 
@@ -316,6 +324,15 @@ export async function expandCleanupSelection(tx: any, organizationId: string, se
         }
       }
     }
+  }
+
+  // Un cierre dice a quién se le vendió: su cliente no se borra mientras el cierre siga.
+  const contactIds = [...(rowsByTable.get("contacts")?.keys() ?? [])];
+  const closingIds = rowsByTable.get("closings");
+  for (let offset = 0; offset < contactIds.length; offset += 500) {
+    const kept = await tx.select({ id: schema.closing.id }).from(schema.closing)
+      .where(scoped(schema.closing.organizationId, organizationId, inArray(schema.closing.contactId, contactIds.slice(offset, offset + 500)))) as { id: string }[];
+    if (kept.some((row) => !closingIds?.has(row.id))) throw new ContactHasClosingsError();
   }
 
   const records = Object.fromEntries(

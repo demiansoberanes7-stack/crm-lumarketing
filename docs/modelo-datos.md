@@ -61,7 +61,7 @@ erDiagram
 ## Cómo se evita mezclar negocios
 
 - Toda consulta filtra con `scoped()`.
-- Desde la `0196`, 31 relaciones comprueban además que el registro al que apuntan sea **del mismo
+- Desde la `0197`, 31 relaciones comprueban además que el registro al que apuntan sea **del mismo
   negocio**: `(organization_id, contact_id)` hacia `contact (organization_id, id)`. Se revisan al
   cerrar la transacción. Viven solo en la migración, porque Drizzle no sabe escribir reglas
   aplazadas. Una tabla nueva del ciclo comercial o de dinero debe agregar la suya.

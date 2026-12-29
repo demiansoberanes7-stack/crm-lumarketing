@@ -1,5 +1,7 @@
 import { dashboardRange } from "@/server/dashboard/metrics";
+import { linkTouches, saveAdTree } from "@/server/attribution/ad-tree";
 import { getIntegration } from "@/server/integrations";
+import { recordSync } from "@/server/sync-state";
 
 type GoogleAdsCredentials = {
   customerId?: unknown;
@@ -185,6 +187,12 @@ export async function getGoogleAdsDashboard(
       metrics: await readLive(credentials, period),
     };
     cache.set(key, { result, expiresAt: Date.now() + CACHE_TTL_MS });
+    // El nombre y el número de cada campaña quedan guardados: con ellos se reconoce la de un formulario o un clic.
+    const { campaigns, currency } = result.metrics!;
+    await saveAdTree(organizationId, "google_ads", campaigns.map((row) => ({ campaign: { id: row.id, name: row.name }, adSet: { id: null, name: null }, ad: { id: null, name: null } })))
+      .then(() => linkTouches(organizationId))
+      .catch((error: unknown) => console.warn("[google-ads] no se guardaron las campañas:", error instanceof Error ? error.message : error));
+    await recordSync(organizationId, "google_ads", { records: campaigns.length, currency });
     return result;
   } catch (error) {
     const result: GoogleAdsDashboardResult = {
@@ -193,6 +201,7 @@ export async function getGoogleAdsDashboard(
       metrics: null,
     };
     cache.set(key, { result, expiresAt: Date.now() + 60_000 });
+    await recordSync(organizationId, "google_ads", { error: result.message });
     return result;
   }
 }

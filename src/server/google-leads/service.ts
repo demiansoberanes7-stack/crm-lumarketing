@@ -4,6 +4,7 @@ import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { parseGoogleLead, type GoogleLead } from "@/lib/google-form-lead";
 import { deleteIntegration, getIntegration, saveIntegration } from "@/server/integrations";
+import { recordSync } from "@/server/sync-state";
 import { admitFormLead } from "@/server/leads/form-lead";
 
 /** Google Ads entrega cada formulario en esta dirección; la clave demuestra que es el anunciante. */
@@ -21,7 +22,7 @@ export async function googleLeadsView(organizationId: string): Promise<GoogleLea
   const [config, [seen]] = await Promise.all([
     readConfig(organizationId),
     getDb().select({ received: sql<number>`count(*)::int`, lastAt: sql<string | null>`to_char(max(${E.occurredAt}), 'YYYY-MM-DD"T"HH24:MI:SS"Z"')` }).from(E)
-      .where(scoped(E.organizationId, organizationId, eq(E.source, "google"), eq(E.medium, "formulario"))),
+      .where(scoped(E.organizationId, organizationId, eq(E.source, "google"), eq(E.medium, "formulario"), eq(E.touchType, "last"))),
   ]);
   return { connected: Boolean(config), last4: config?.key.slice(-4) ?? null, createdAt: config?.createdAt ?? null, testedAt: config?.testedAt ?? null, received: seen?.received ?? 0, lastAt: seen?.lastAt ?? null };
 }
@@ -58,7 +59,12 @@ export async function receiveGoogleLead(organizationId: string, input: GoogleLea
     const [done] = await getDb().select({ id: N.id }).from(N).where(scoped(N.organizationId, organizationId, eq(N.id, noteId))).limit(1);
     if (done) return "ok";
     const { lead, campaignName, submittedAt } = parseGoogleLead(input);
-    await admitFormLead(organizationId, { lead, campaignName, submittedAt, medium: "otro", mediumDetail: "Google Ads", source: "google", channel: "google_ads", distribute: true, noteId });
+    await admitFormLead(organizationId, { lead, campaignName, submittedAt, medium: "otro", mediumDetail: "Google Ads", source: "google", channel: "google_ads", distribute: true, noteId,
+      facts: {
+        campaignExternalId: input.campaign_id ?? null, adSetExternalId: input.adgroup_id ?? null, adExternalId: input.creative_id ?? null,
+        formExternalId: input.form_id ?? null, leadExternalId: input.lead_id, clickId: input.gcl_id ?? null,
+      } });
+    await recordSync(organizationId, "google_leads", { records: 1 });
     return "ok";
   } finally {
     inFlight.delete(noteId);

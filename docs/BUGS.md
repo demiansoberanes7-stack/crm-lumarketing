@@ -20,12 +20,14 @@ abiertos. Esos se siguen en el manual privado del proyecto.
 | `pnpm db:generate` falla | Las migraciones se escriben a mano. Ver el [manual](MANUAL.md#crear-una-migración) | Media |
 | Una propiedad oculta a mano vuelve a aparecer disponible si pasa de vendida a disponible | Solo ocurre por API, no desde la pantalla | Baja |
 | `e2e-selftest` marca que `/settings/ads` no existe, y `e2e-responsive-layout` que el menú móvil no abre | Dos recorridos fallan en `main` sin relación con cambios nuevos | Baja |
+| Quien abre la página de inventario desde un anuncio y solo pulsa WhatsApp llega sin campaña | Se sabe al llenar la solicitud, no con ese botón. Ver [trazabilidad](trazabilidad.md) | Baja |
 | Código sin uso: paquetes de Temporal y carpeta `postiz-audit` | Peso y mantenimiento de más | Baja |
 
 ### Esperan una cuenta o decisión del dueño
 
 | Pendiente | Qué provoca mientras tanto |
 | --- | --- |
+| Conectar Meta Ads y Google Ads | No hay inversión, costo por cliente ni retorno; las ventas y su origen sí se ven |
 | Conectar Google para los respaldos | La copia automática está lista, pero apagada |
 | Crear la conexión de la web de propiedades y publicar su propuesta | Sus formularios no llegan al CRM |
 | Encender `HEALTH_URL` en GitHub | Nadie recibe aviso si el CRM se cae |
@@ -56,11 +58,11 @@ Funcionan con simuladores. Falta usarlos con la cuenta o el aparato de verdad.
 | El Dashboard y Reportes sumaban ofertas cuyo cliente o propiedad ya se había borrado | 166 |
 | El costo vigente de un producto tomaba uno vencido | 166 |
 | Comercial y Dashboard sumaban costos fuera de su vigencia | 166 |
-| Pagar una deuda en dólares se sumaba como pesos | 167 |
-| Una cotización copiaba el precio de un producto en dólares como si fuera en pesos | 167 |
-| Borrar un crédito borraba los ingresos ya cobrados y dejaba sus documentos | 167 |
-| Limpieza de datos borraba pagos sin recalcular su cobro | 167 |
-| Un contacto podía quedar con dos oportunidades principales, o sin ninguna al archivar la suya | 167 |
+| Pagar una deuda en dólares se sumaba como pesos | 169 |
+| Una cotización copiaba el precio de un producto en dólares como si fuera en pesos | 169 |
+| Borrar un crédito borraba los ingresos ya cobrados y dejaba sus documentos | 169 |
+| Limpieza de datos borraba pagos sin recalcular su cobro | 169 |
+| Un contacto podía quedar con dos oportunidades principales, o sin ninguna al archivar la suya | 169 |
 
 ## Corregidos el 26 de diciembre de 2026
 

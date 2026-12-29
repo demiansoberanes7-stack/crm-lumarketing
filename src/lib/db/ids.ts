@@ -75,6 +75,7 @@ const prefixes = {
   adCreative: "acr",
   offer: "ofr",
   attributionEvent: "aev",
+  contactMatch: "cmt",
   activityEvent: "act",
   serviceCost: "scst",
   syncState: "syn",

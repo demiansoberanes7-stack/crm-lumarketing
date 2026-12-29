@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { parseBody, withOwner } from "@/lib/api";
 import { getDb } from "@/lib/db";
-import { buildCleanupPlan, CrossOrganizationCascadeError, TABLE_MAP } from "@/server/data-cleanup";
+import { buildCleanupPlan, ContactHasClosingsError, CrossOrganizationCascadeError, TABLE_MAP } from "@/server/data-cleanup";
 
 export const dynamic = "force-dynamic";
 
@@ -52,6 +52,7 @@ export const POST = withOwner(async (session, req: Request) => {
       totalCount: plan.totalCount,
     });
   } catch (error) {
+    if (error instanceof ContactHasClosingsError) return Response.json({ error: { code: "has_closings", message: error.message } }, { status: 409 });
     if (error instanceof CrossOrganizationCascadeError) {
       return Response.json(
         { error: { code: "cross_organization_cascade", message: error.message } },

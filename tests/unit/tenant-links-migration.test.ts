@@ -5,8 +5,8 @@ import { describe, expect, it } from "vitest";
  * Las llaves entre negocios viven solo en la migración, porque Drizzle no escribe
  * reglas aplazadas. Aquí se comprueba que el dinero y el ciclo comercial sigan cubiertos.
  */
-describe("llaves entre negocios (0196)", () => {
-  const text = readFileSync("drizzle/0196_tenant_links.sql", "utf8");
+describe("llaves entre negocios (0197)", () => {
+  const text = readFileSync("drizzle/0197_tenant_links.sql", "utf8");
   it.each([
     ["payment", "charge_id"], ["payment", "contact_id"], ["charge", "contact_id"], ["charge", "quote_id"], ["quote", "contact_id"],
     ["lead", "contact_id"], ["property_offer", "property_id"], ["conversation", "contact_id"], ["message", "conversation_id"], ["expense", "project_id"],

@@ -42,7 +42,7 @@ INSERT INTO "closing" ("id", "organization_id", "contact_id", "advisor_user_id",
 UPDATE "property_offer" o SET "lead_id" = l."id" FROM (SELECT "organization_id", "contact_id", min("id") AS "id" FROM "lead" GROUP BY 1, 2 HAVING count(*) = 1) l
 	WHERE o."lead_id" IS NULL AND l."organization_id" = o."organization_id" AND l."contact_id" = o."contact_id"
 		AND EXISTS (SELECT 1 FROM "catalog_product" p WHERE p."id" = o."property_id" AND p."organization_id" = o."organization_id");--> statement-breakpoint
--- Nadie apunta a otro negocio (ver 0196). Un cliente con cierres no se puede borrar: se archiva.
+-- Nadie apunta a otro negocio (ver 0197). Un cliente con cierres no se puede borrar: se archiva.
 DO $$
 DECLARE
 	r record;
