@@ -90,7 +90,8 @@ type Use = { ownerId: string | null; mimeType: string | null };
 async function usedPaths(organizationId: string): Promise<Map<string, Use>> {
   const db = getDb();
   const own = <T extends { organizationId: Parameters<typeof scoped>[0] }>(table: T, extra?: Parameters<typeof scoped>[2]) => scoped(table.organizationId, organizationId, extra);
-  const [chat, images, quoted, documents, notes, portals] = await Promise.all([
+  const [people, chat, images, quoted, documents, notes, portals] = await Promise.all([
+    db.select({ id: s.user.id }).from(s.user),
     db.select({ path: s.mediaAsset.storagePath, id: s.mediaAsset.id, mimeType: s.mediaAsset.mimeType }).from(s.mediaAsset).where(own(s.mediaAsset, isNotNull(s.mediaAsset.storagePath))),
     db.select({ path: s.productImage.storagePath, ficha: s.productImage.fichaStoragePath, ownerId: s.productImage.uploadedBy, mimeType: s.productImage.mimeType }).from(s.productImage).where(own(s.productImage)),
     db.selectDistinct({ path: s.quoteItem.imageStoragePath }).from(s.quoteItem).where(own(s.quoteItem, isNotNull(s.quoteItem.imageStoragePath))),
@@ -105,6 +106,10 @@ async function usedPaths(organizationId: string): Promise<Map<string, Use>> {
   for (const row of images) { add(row.ficha, { ownerId: row.ownerId, mimeType: "image/jpeg" }); add(row.path, row); }
   for (const row of [...documents, ...notes]) add(row.path, row);
   for (const row of portals) { add(row.photo, row); add(row.logo, row); }
+  // Quien subió el archivo pudo borrarse después, y hay tablas antiguas que
+  // conservan su clave. El archivo se registra igual, sin dueño.
+  const present = new Set(people.map((person) => person.id));
+  for (const use of used.values()) if (use.ownerId && !present.has(use.ownerId)) use.ownerId = null;
   return used;
 }
 
