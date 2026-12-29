@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { ADVISOR_SETTINGS_MODULES, DEVICE_OPTIONS, EMPTY_NAV_PREFERENCES, ROLE_VISIBILITY_OPTIONS, navSectionsFor, type NavDevice, type NavPreferences, type NavRoleVisibility } from "@/config/nav";
 import { CHANNEL_LABEL, INBOX_TABS, type Channel, type InboxTab } from "@/lib/channels";
+import { MAIL_SIGNAL } from "@/components/use-unread-count";
 import { confirmAction } from "@/components/ui/confirm";
 
 export function ModulesSettingsClient({ agenda, ads, availableChannels }: { agenda: boolean; ads: boolean; availableChannels: Channel[] }) {
@@ -113,6 +114,7 @@ export function ModulesSettingsClient({ agenda, ads, availableChannels }: { agen
       return;
     }
     setSaved(true);
+    window.dispatchEvent(new Event(MAIL_SIGNAL));
     router.refresh();
   }
 

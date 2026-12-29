@@ -55,6 +55,10 @@ Funcionan con simuladores. Falta usarlos con la cuenta o el aparato de verdad.
 
 | Bug | Propuesta |
 | --- | --- |
+| Un comentario en una publicación con más de 500 caracteres nunca llegaba a la Bandeja | 173 |
+| El menú, la campana y el Dashboard contaban mensajes de canales ocultos en Ajustes | 172 |
+| Importar comentarios viejos retrocedía la fecha de la conversación | 172 |
+| El aviso «Correo nuevo en el buzón» nunca se disparaba | 175 |
 | El Dashboard y Reportes sumaban ofertas cuyo cliente o propiedad ya se había borrado | 166 |
 | El costo vigente de un producto tomaba uno vencido | 166 |
 | Comercial y Dashboard sumaban costos fuera de su vigencia | 166 |

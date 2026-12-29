@@ -2,6 +2,7 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import { requireAdvisorSettingsModule, withAuth } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
+import { visibleInbox } from "@/server/nav-preferences";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +17,8 @@ export const dynamic = "force-dynamic";
 export const GET = withAuth(async (session) => {
   // Quien no abre el buzón no debe ver un contador que no puede atender.
   if (await requireAdvisorSettingsModule(session, "/settings/email")) return Response.json({ unread: 0 });
+  // Con el correo oculto, la Bandeja no tiene por dónde abrirlo.
+  if (!(await visibleInbox(session.organizationId)).email) return Response.json({ unread: 0 });
   const [row] = await getDb()
     .select({ count: sql<number>`count(*)::int` })
     .from(schema.emailMessage)
