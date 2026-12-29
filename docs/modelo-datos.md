@@ -1,6 +1,6 @@
 # Modelo de datos
 
-Actualizado el 28 de diciembre de 2026 sobre el commit `f63599dc`, con la migración `0197`.
+Actualizado el 28 de diciembre de 2026 con la migración `0199`.
 La lista completa de tablas está en la [referencia técnica](REFERENCIA.md#tablas). Aquí se
 explica cómo se conectan las del ciclo comercial y qué límites tienen.
 
@@ -8,8 +8,8 @@ explica cómo se conectan las del ciclo comercial y qué límites tienen.
 
 | Número | Qué cuenta |
 | --- | --- |
-| 188 | Declaradas en `src/lib/db/schema.ts`. Son las que lista la referencia |
-| 197 | Creadas por las migraciones |
+| 191 | Declaradas en `src/lib/db/schema.ts`. Son las que lista la referencia |
+| 200 | Creadas por las migraciones |
 
 Las 9 de diferencia se usan con SQL directo: `diagnostic_event`, `integration_secret`,
 `whatsapp_settings`, `whatsapp_address` (sin uso) y las 5 `modulo_insumos_*`.
@@ -26,6 +26,9 @@ erDiagram
   pipeline_stage ||--o{ lead : "stage_id"
   catalog_product ||--o{ property_offer : "property_id"
   catalog_product |o--o{ quote_item : "product_id"
+  lead |o--o{ quote : "lead_id"
+  contact |o--o{ expediente : "contact_id"
+  contact ||--o{ attribution_event : "contact_id"
   quote ||--o{ quote_item : "quote_id"
   quote |o--o| charge : "quote_id, único por negocio"
   rental_contract |o--o{ charge : "rental_contract_id"
@@ -36,9 +39,13 @@ erDiagram
 ```
 
 - Una persona puede tener varias oportunidades (`lead`). `is_primary` marca la principal.
-- La cotización y la oferta cuelgan del contacto. **No** apuntan a la oportunidad.
+- La cotización cuelga del contacto y, si tiene una, de su oportunidad (`lead_id`). `accepted_at`
+  es la fecha de la venta. La oferta solo cuelga del contacto.
 - El cierre es `contact.closed_at`: cabe uno por contacto y no guarda propiedad ni monto.
-- `expediente` no apunta a contacto, propiedad ni proyecto.
+- `expediente` puede apuntar a un contacto (`contact_id`) y guarda `closed_at`. No apunta a propiedad
+  ni proyecto.
+- `attribution_event` guarda de qué campaña llegó cada contacto y `contact_match`, si dos fichas son la
+  misma persona. Ver [trazabilidad](trazabilidad.md).
 - Un expediente recibe un solo ingreso, a propósito: es la ganancia de la negociación cerrada.
 - Una cotización aceptada crea proyecto, orden de servicio y cobro en la misma operación.
   Una oferta aceptada solo cambia su estado.
