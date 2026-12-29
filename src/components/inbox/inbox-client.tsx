@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChevronLeft, PanelRight, Trash2 } from "lucide-react";
 import { cn, formatPhone } from "@/lib/utils";
-import { ContactAvatar } from "@/components/avatar";
 import type { ConversationCountsDto, ConversationDto, MessageDto } from "@/lib/types";
 import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
 import { insertByTime } from "@/lib/message-order";
@@ -648,12 +647,6 @@ export function InboxClient({
                 <ChevronLeft className="h-5 w-5" strokeWidth={1.8} />
               </button>
               <div className="flex min-w-0 flex-1 items-center gap-2 md:gap-3 md:p-1">
-                <ContactAvatar
-                  name={selected.contact.name}
-                  seed={selected.contact.id}
-                  size="md"
-                  className="max-md:h-7 max-md:w-7 max-md:text-[10px]"
-                />
                 <div className="min-w-0">
                   <p className="flex min-w-0 items-center gap-1.5 text-sm font-bold leading-tight md:text-[15px] tracking-tight">
                     {multiChannel && <ChannelBadge channel={selected.channel} />}

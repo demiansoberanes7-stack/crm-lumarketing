@@ -732,7 +732,7 @@ function ContactDetailDialog({
         <header className="form-dialog-header">
           <div className="min-w-0">
             <h2 className="form-dialog-title truncate">{contact.name}</h2>
-            <p className="text-sm text-muted-foreground">Ficha del {contact.estado === "cliente" ? "cliente" : "prospecto"}</p>
+            <p className="text-sm text-muted-foreground max-md:text-xs">Ficha del {contact.estado === "cliente" ? "cliente" : "prospecto"}</p>
           </div>
           <button type="button" aria-label="Cerrar ficha" onClick={onClose} className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground">
             <X className="h-5 w-5" />

@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { AddButton } from "@/components/ui/add-button";
 import { InlineField, patchRecord } from "@/components/ui/inline-field";
 import { Button } from "@/components/ui/button";
+import { FormDialog } from "@/components/finance/form-dialog";
 import { confirmAction } from "@/components/ui/confirm";
 
 type Service = {
@@ -45,13 +46,6 @@ function pesosToCents(value: string): number | null {
 
 function money(cents: number, currency: string): string {
   return new Intl.NumberFormat("es-MX", { style: "currency", currency }).format(cents / 100);
-}
-
-/** Lo que se lee en la lista: el costo o, para quien no lo puede ver, el precio sugerido. */
-function amountShown(service: Service): string {
-  if (service.costCents == null) return money(service.suggestedPriceCents, service.currency);
-  const cost = money(service.costCents, service.currency);
-  return service.kind === "insumo" ? `${cost} por ${unitName(service.unit)}` : cost;
 }
 
 export function SupplierServicesPanel({ supplierId, canManage }: { supplierId: string; canManage: boolean }) {
@@ -157,11 +151,11 @@ export function SupplierServicesPanel({ supplierId, canManage }: { supplierId: s
     <RecordSection
       icon={Package} title="Qué nos vende" aria-label="Qué nos vende" data-supplier-services
       aside={loading ? <span className="text-xs text-muted-foreground">Cargando…</span>
-        : canManage && !formOpen && <AddButton variant="outline" className="min-h-11 md:min-h-8" onClick={() => { resetForm(); setFormOpen(true); }}>Servicio o insumo</AddButton>}
+        : canManage && <AddButton variant="outline" className="min-h-11 md:min-h-8" onClick={() => { resetForm(); setFormOpen(true); }}>Servicio o insumo</AddButton>}
     >
 
       {!loading && services.length === 0 ? (
-        !formOpen && <p className="rounded-[14px] border border-dashed bg-card p-4 text-sm text-muted-foreground">Aún no hay nada. Agrega un servicio que revendes o un insumo que le compras.</p>
+        <p className="rounded-[14px] border border-dashed bg-card p-4 text-sm text-muted-foreground">Aún no hay nada. Agrega un servicio que revendes o un insumo que le compras.</p>
       ) : (
         <ul className="divide-y overflow-hidden rounded-xl border bg-card">
           {services.map((service) => {
@@ -169,10 +163,12 @@ export function SupplierServicesPanel({ supplierId, canManage }: { supplierId: s
             return (
               <li key={service.id} data-supplier-offer={service.title}>
                 <button type="button" aria-expanded={open} onClick={() => setOpenId(open ? null : service.id)}
-                  className={cn("flex min-h-12 w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring max-md:text-base", !service.active && "opacity-60")}>
+                  className={cn("flex min-h-12 w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring", !service.active && "opacity-60")}>
                   <span className="min-w-0 break-words font-semibold">{service.title}{!service.active && <span className="sr-only"> (inactivo)</span>}</span>
                   <span className="shrink-0 text-right tabular-nums">
-                    <span className="block">{amountShown(service)}</span>
+                    {service.kind === "insumo"
+                      ? <span className="block text-xs text-text-2">Insumo</span>
+                      : <span className="block"><span className="sr-only">Costo de venta </span>{money(service.suggestedPriceCents, service.currency)}</span>}
                     {canManage && service.kind !== "insumo" && service.profitCents != null && <span className="block text-xs text-text-2">Ganamos <strong className="text-success-text">{money(service.profitCents, service.currency)}</strong></span>}
                   </span>
                 </button>
@@ -186,36 +182,33 @@ export function SupplierServicesPanel({ supplierId, canManage }: { supplierId: s
                     {(canManage || service.description) && (
                       <InlineField label="Descripción" kind="area" value={service.description ?? ""} display={service.description || "Agregar descripción"} limit={4000} valueClassName="text-text-2" onSave={canManage ? (description) => saveField(service, { description: description || null }) : undefined} />
                     )}
-                    {service.kind === "insumo" && service.costCents != null ? (
-                      <div className="mt-2 border-t pt-2">
-                        <InlineField label={`Costo por ${unitName(service.unit)}`} kind="money" value={(service.costCents / 100).toFixed(2)} display={`${money(service.costCents, service.currency)} por ${unitName(service.unit)}`} required valueClassName="font-bold" onSave={canManage ? async (value) => {
-                          const costCents = pesosToCents(value);
-                          if (costCents == null) throw new Error("Escribe un costo válido.");
-                          await saveField(service, { costCents });
-                        } : undefined} />
-                        <Link href="/modulo-insumos" className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4 md:min-h-8">Ver en Insumos</Link>
-                      </div>
-                    ) : canManage && service.costCents != null && service.profitCents != null && service.profitPercentBps != null ? (
-                      <>
-                        <div className="mt-2 grid grid-cols-2 gap-3 border-t pt-2">
-                          <InlineField label="Nos cuesta" kind="money" value={(service.costCents / 100).toFixed(2)} display={money(service.costCents, service.currency)} required onSave={async (value) => {
+                    {service.kind === "insumo" ? (
+                      <Link href="/modulo-insumos" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4 md:min-h-8">Ver en Insumos</Link>
+                    ) : (
+                      <dl className="mt-2 grid grid-cols-2 gap-2 border-t pt-3 text-center tabular-nums">
+                        <Amount label="Costo de venta" value={money(service.suggestedPriceCents, service.currency)} />
+                        {canManage && service.profitCents != null && <Amount label="Ganamos" value={money(service.profitCents, service.currency)} strong />}
+                      </dl>
+                    )}
+                    {/* Lo que cobra el proveedor no se muestra; se corrige aquí porque de él sale el costo de venta. */}
+                    {canManage && service.costCents != null && (
+                      <details className="mt-2 rounded-lg border" data-supplier-price>
+                        <summary className="flex min-h-11 cursor-pointer items-center px-3 text-sm font-semibold">Cambiar precio</summary>
+                        <div className="grid grid-cols-2 gap-3 border-t px-3 py-2">
+                          <InlineField label={service.kind === "insumo" ? `Costo por ${unitName(service.unit)}` : "Nos cuesta"} kind="money" value={(service.costCents / 100).toFixed(2)} display={money(service.costCents, service.currency)} required onSave={async (value) => {
                             const costCents = pesosToCents(value);
                             if (costCents == null) throw new Error("Escribe un costo válido.");
                             await saveField(service, { costCents });
                           }} />
-                          <InlineField label="Ganancia (%)" value={String(service.profitPercentBps / 100)} display={`${(service.profitPercentBps / 100).toLocaleString("es-MX")}%`} required onSave={async (value) => {
-                            const percent = Number(value.replace("%", "").replace(",", "."));
-                            if (!Number.isFinite(percent) || percent < 0 || percent > 1000) throw new Error("Escribe un porcentaje entre 0 y 1000.");
-                            await saveField(service, { profitPercentBps: Math.round(percent * 100) });
-                          }} />
+                          {service.kind !== "insumo" && service.profitPercentBps != null && (
+                            <InlineField label="Ganancia (%)" value={String(service.profitPercentBps / 100)} display={`${(service.profitPercentBps / 100).toLocaleString("es-MX")}%`} required onSave={async (value) => {
+                              const percent = Number(value.replace("%", "").replace(",", "."));
+                              if (!Number.isFinite(percent) || percent < 0 || percent > 1000) throw new Error("Escribe un porcentaje entre 0 y 1000.");
+                              await saveField(service, { profitPercentBps: Math.round(percent * 100) });
+                            }} />
+                          )}
                         </div>
-                        <dl className="mt-2 grid grid-cols-2 gap-2 text-center tabular-nums">
-                          <Amount label="Ganamos" value={money(service.profitCents, service.currency)} strong />
-                          <Amount label="Lo vendemos" value={money(service.suggestedPriceCents, service.currency)} />
-                        </dl>
-                      </>
-                    ) : (
-                      <p className="mt-2 text-sm">Precio sugerido <strong className="tabular-nums">{money(service.suggestedPriceCents, service.currency)}</strong></p>
+                      </details>
                     )}
                     {canManage && (
                       <div className="mt-2 flex flex-wrap justify-end gap-1">
@@ -231,8 +224,15 @@ export function SupplierServicesPanel({ supplierId, canManage }: { supplierId: s
         </ul>
       )}
       {canManage && formOpen && (
-        <div className="mt-4 rounded-lg border bg-card p-3">
-          <div role="group" aria-label="Qué vende" data-choice-field className="mb-3 grid grid-cols-2 gap-2">
+        <FormDialog
+          title="Agregar servicio o insumo"
+          submitLabel={form.kind === "insumo" ? "Guardar insumo" : "Guardar servicio"}
+          busy={saving}
+          error={error ?? ""}
+          onSubmit={() => void save()}
+          onClose={resetForm}
+        >
+          <div role="group" aria-label="Qué vende" data-choice-field className="grid grid-cols-2 gap-2">
             {([["servicio", "Servicio", "Lo revendemos"], ["insumo", "Insumo", "Se lo compramos"]] as const).map(([kind, label, hint]) => (
               <button key={kind} type="button" aria-pressed={form.kind === kind} onClick={() => setForm({ ...form, kind })}
                 className={cn("min-h-12 rounded-lg border px-3 py-1.5 text-left text-sm font-semibold", form.kind === kind ? "border-foreground bg-foreground text-background" : "border-border-strong bg-card")}>
@@ -263,14 +263,10 @@ export function SupplierServicesPanel({ supplierId, canManage }: { supplierId: s
               </label>
             )}
           </div>
-          <p className="mt-2 text-sm text-text-2">{form.kind === "insumo" ? "También aparecerá en el módulo Insumos, con este costo. Los asesores no lo ven." : "La ganancia se calcula sobre el costo; el asesor solo verá el precio sugerido."}</p>
-          <div className="mt-3 flex justify-end gap-2">
-            <Button size="sm" variant="outline" onClick={resetForm}>Cancelar</Button>
-            <Button size="sm" disabled={saving} onClick={() => void save()}>{saving ? "Guardando…" : form.kind === "insumo" ? "Guardar insumo" : "Guardar servicio"}</Button>
-          </div>
-        </div>
+          <p className="text-sm text-text-2">{form.kind === "insumo" ? "También aparecerá en el módulo Insumos, con este costo. Los asesores no lo ven." : "La ganancia se calcula sobre el costo; el asesor solo verá el precio sugerido."}</p>
+        </FormDialog>
       )}
-      {error && <p className="mt-2 text-xs text-destructive" role="alert">{error}</p>}
+      {error && !formOpen && <p className="mt-2 text-xs text-destructive" role="alert">{error}</p>}
     </RecordSection>
   );
 }
