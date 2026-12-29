@@ -77,6 +77,23 @@ const server = createServer((req, res) => {
     if (url.pathname.endsWith(":runReport")) return json(200, { rows: [{ dimensionValues: [{ value: "google / organic" }], metricValues: Array.from({ length: 7 }, (_, i) => ({ value: String(100 + i) })) }] });
     if (url.pathname.endsWith("/webmasters/v3/sites")) return json(200, { siteEntry: [{ siteUrl: "sc-domain:casas.test", permissionLevel: "siteOwner" }, { siteUrl: "https://ajeno.test/", permissionLevel: "siteUnverifiedUser" }] });
     if (url.pathname.endsWith("/searchAnalytics/query")) return json(200, { rows: [{ keys: ["casas en renta"], clicks: 12, impressions: 340, ctr: 0.035, position: 8.4 }] });
+    if (url.pathname.endsWith("/v26/customers:listAccessibleCustomers")) return json(200, { resourceNames: ["customers/1000000001", "customers/3000000003"] });
+    const ads = url.pathname.match(/\/ads\/v26\/customers\/(\d+)\/googleAds:search$/);
+    if (ads) {
+      const { query } = JSON.parse(Buffer.concat(chunks).toString());
+      const login = req.headers["login-customer-id"];
+      google.ads = { customer: ads[1], login, token: req.headers["developer-token"] };
+      const denied = (code) => json(403, { error: { status: "PERMISSION_DENIED", details: [{ errors: [{ errorCode: { authorizationError: code } }] }] } });
+      if (google.adsError) return denied(google.adsError);
+      if (ads[1] === "3000000003") return denied("CUSTOMER_NOT_ENABLED");
+      if (query.includes("FROM customer_client")) return json(200, { results: [{ customerClient: { id: "1000000001", descriptiveName: "Agencia", manager: true } }, { customerClient: { id: "2000000002", descriptiveName: "Casas del Mar", currencyCode: "MXN" } }] });
+      if (login !== "1000000001" || ads[1] !== "2000000002") return denied("USER_PERMISSION_DENIED");
+      const row = (id, name, status, cost, impressions) => ({ campaign: { id, name, status }, customer: { currencyCode: "MXN" }, metrics: { costMicros: String(cost * 1e6), impressions: String(impressions), clicks: "10", conversions: 1, conversionsValue: 0 } });
+      // Dos páginas: el total tiene que sumar las dos.
+      return JSON.parse(Buffer.concat(chunks).toString()).pageToken
+        ? json(200, { results: [row("12", "Quitada con gasto", "REMOVED", 50, 100), row("13", "Quitada sin uso", "REMOVED", 0, 0)] })
+        : json(200, { results: [row("11", "Preventa", "ENABLED", 1200.5, 4000)], nextPageToken: "dos" });
+    }
     json(404, { error: { status: "NOT_FOUND" } });
   });
 });
@@ -213,6 +230,36 @@ try {
   await owner.must("/api/google/resources", "POST", { service: "search-console", id: "sc-domain:casas.test" });
   const search = (await owner.must("/api/google/report?service=search-console&days=7")).report;
   check("Search Console trae clics y consultas", search.totals[0].value === 12 && search.tables[0].rows[0].name === "casas en renta", search);
+
+  // Google Ads con el mismo botón, a través de una cuenta de administrador.
+  const adsAdded = await authorize(owner, "ads", first.id);
+  check("Google Ads se agrega a la misma cuenta", outcome(adsAdded.done.location) === "ok" && google.consents.at(-1).scope.includes("auth/adwords"), adsAdded.done.location);
+  const dash = async () => (await owner.must("/api/analytics/dashboard?period=7d")).googleAds;
+  const pending = await dash();
+  check("sin elegir cuenta no dice conectado", pending.status === "configured" && pending.message.includes("Elige"), pending);
+  const accounts = (await owner.must("/api/google/resources?service=ads")).resources;
+  check("lista las cuentas con anuncios; una cancelada no estorba", accounts.length === 1 && accounts[0].id === "1000000001:2000000002" && accounts[0].name === "Casas del Mar (MXN)" && accounts[0].group === "Agencia", accounts);
+  check("una cuenta ajena se rechaza", (await owner.call("/api/google/resources", "POST", { service: "ads", id: "9999999999" })).status === 422);
+  await page.reload();
+  const adsCard = page.locator('[data-google-service="ads"]');
+  await adsCard.getByLabel("Elige qué ver").selectOption({ label: "Casas del Mar (MXN)" });
+  await adsCard.getByText("Conectado", { exact: true }).waitFor();
+  const spent = await dash();
+  check("el Dashboard suma todas las páginas y lo que gastó una campaña quitada", spent.status === "connected" && spent.metrics.totals.spend === 125050 && spent.metrics.campaigns.length === 2, spent);
+  check("consulta por la administradora y sin developer token", google.ads.login === "1000000001" && google.ads.customer === "2000000002" && google.ads.token === undefined, google.ads);
+  await adsCard.getByText("Ver cifras").click();
+  await adsCard.getByText("1,250.50", { exact: true }).waitFor();
+  check("la tarjeta de Google Ads cabe en el teléfono", await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  if (SHOTS) await adsCard.screenshot({ path: `${SHOTS}/google-ads.png` });
+  const states = await owner.must("/api/settings/connections-status");
+  check("Conexiones muestra la cuenta de Google Ads y no la mezcla con Analytics", states.status.google_ads === "connected" && states.google_ads_customer.startsWith("Casas del Mar") && !states.ga4_property.includes("Casas del Mar"), states);
+  google.adsError = "CLOUD_PROJECT_NOT_APPROVED_FOR_PRODUCTION";
+  const testOnly = await owner.call("/api/google/report?service=ads");
+  check("acceso de prueba: dice qué pedir en Google Cloud", testOnly.status === 409 && testOnly.json.error.message.includes("Explorer"), testOnly.json);
+  google.adsError = "";
+  check("otro negocio no ve mi cuenta de anuncios", (await other.call("/api/google/resources?service=ads")).status === 409);
+  await owner.must("/api/google/disconnect", "POST", { service: "ads" });
+  check("al quitar Google Ads siguen Analytics y Search Console", (await owner.must("/api/google/connections")).services.length === 2 && (await dash()).status === "disconnected");
 
   check("el regreso de Google sirve una sola vez", outcome((await owner.call(added.back.replace(BASE, ""))).location) !== "ok" || false, added.back);
   const stolen = await authorize(owner, "analytics", null, other);

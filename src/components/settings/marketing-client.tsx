@@ -340,6 +340,7 @@ export function MarketingClient() {
           </h3>
           <StatusBadge status={tests.google_ads} />
         </div>
+        <p className="text-sm">Lo más fácil es <Link href="/settings/google-datos" className="font-semibold underline underline-offset-4">conectar tu cuenta con un botón</Link>. Estos datos son para hacerlo a mano.</p>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
