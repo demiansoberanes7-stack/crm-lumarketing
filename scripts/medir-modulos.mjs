@@ -90,7 +90,8 @@ for (let round = 0; round < 2; round++) for (const path of MODULES) {
     // Cuánto hay dibujado en cada cuadro, ya en la pantalla nueva.
     const sample = () => {
       if (run !== window.__vuelta) return;
-      if (location.pathname === path) window.__tamano.push([performance.now() - from, main.querySelectorAll("*").length]);
+      const waiting = main.querySelector('[aria-busy="true"], .animate-pulse, [data-loading]') !== null || /Cargando(?! más)/.test(main.textContent);
+      if (location.pathname === path && !waiting) window.__tamano.push([performance.now() - from, main.querySelectorAll("*").length]);
       requestAnimationFrame(sample);
     };
     requestAnimationFrame(sample);

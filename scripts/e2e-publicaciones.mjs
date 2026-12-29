@@ -319,6 +319,7 @@ try {
   check("una falla avisa en la campana", /No salió la publicación/.test(notice?.title ?? ""), notice);
 
   // ── Reels e historias ──
+  {
   const folder = mkdtempSync(join(tmpdir(), "ads-"));
   const film = (name, size, seconds, extra = []) => {
     const out = join(folder, name);
@@ -398,6 +399,7 @@ try {
   await page.locator('[data-ads-view="contenido"]').click();
   for (const id of [plannedReel, badReel, cutReel, storyId, reel.id]) await owner.api(`/api/publicaciones/${id}`, "DELETE");
   check("al eliminar se borra también su video", (await fetch(`${BASE}${reel.video.url}`)).status === 404, film5);
+  }
 
   // ── Cambiar y cancelar lo programado ──
   const planId = await create({ body: `Plan ${run}`, ...soon(48) });
@@ -552,7 +554,7 @@ try {
   check("la vista previa enseña el texto de Instagram", await shown(dialog.getByText("En Instagram dirá")));
   await dialog.getByRole("button", { name: "Publicar ahora" }).click();
   const tour = await until(async () => (await board()).posts.find((post) => post.body === `Recorrido para Facebook ${run}`), (post) => post?.state === "publicada" || post?.state === "error", 90_000);
-  const reel = [...containers.values()].find((item) => item.media_type === "REELS");
+  const reel = [...containers.values()].findLast((item) => item.media_type === "REELS");
   check("el video sale en las dos redes, cada una con su texto", tour?.state === "publicada" && [...videos.values()][0]?.description === `Recorrido para Facebook ${run}` && reel?.caption === `Recorrido para Instagram ${run}` && reel.published === 1 && videos.size === 1, { tour, reel });
   check("guarda el enlace de Facebook completo", /^https:\/\/www\.facebook\.com\/reel\//.test(tour?.channels.facebook.url ?? ""), tour?.channels);
   const part = await fetch(BASE + tour.video.url, { headers: { range: "bytes=0-3" } });
