@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { BarChart3, CalendarDays, Search } from "lucide-react";
+import { BarChart3, CalendarDays, Megaphone, Search } from "lucide-react";
 import { GoogleFileForm, PropertyNumberForm } from "@/components/settings/google-file-form";
 import { LoadError } from "@/components/load-error";
 import { request, when } from "@/components/notifications/api";
@@ -13,7 +13,7 @@ import { GOOGLE_SERVICE_KEYS, GOOGLE_SERVICES, type GoogleConnectionView, type G
 import type { GoogleReport } from "@/server/google/services";
 import { Loading } from "@/components/ui/loading";
 
-const ICONS = { analytics: BarChart3, "search-console": Search } as const;
+const ICONS = { analytics: BarChart3, "search-console": Search, ads: Megaphone } as const;
 type Overview = { connections: GoogleConnectionView[]; services: GoogleServiceView[] };
 const selectClass = "mt-1 h-11 w-full rounded-md border bg-background px-3 text-sm";
 
@@ -30,7 +30,7 @@ export function GoogleServices({ ready, result }: { ready: boolean; result: { ok
   useEffect(() => { if (result) window.history.replaceState({}, "", window.location.pathname); }, [result]);
   return (
     <div className="space-y-4">
-      <header><h2 className="text-xl font-semibold">Google</h2><p className="text-sm text-text-2">Conecta tu cuenta y mira tus cifras aquí. El CRM solo puede leerlas.</p></header>
+      <header><h2 className="text-xl font-semibold">Google</h2><p className="text-sm text-text-2">Conecta tu cuenta y mira tus cifras aquí. El CRM solo las consulta; no cambia nada en tus cuentas.</p></header>
       {result && <p role={result.ok ? "status" : "alert"} className={result.ok ? "rounded-md border border-success-soft bg-success-tint p-3 text-sm text-success-text" : "rounded-md border border-danger-soft bg-danger-tint p-3 text-sm text-danger-text"}>{result.text}</p>}
       {!ready && <p className="rounded-md border border-warning-soft bg-warning-tint p-3 text-sm text-warning-text">Para usar el botón «Conectar» falta registrar la aplicación de Google. Lo hace una sola vez quien opera el sistema. Google Analytics también se puede conectar con un archivo JSON.</p>}
       {error && <LoadError message={error} onRetry={() => void load()} />}
@@ -133,7 +133,7 @@ function ServiceCard({ service, ready, data, reload }: { service: GoogleService;
   );
 }
 
-const show = (value: number, kind: GoogleReport["totals"][number]["kind"]) => kind === "number" ? value.toLocaleString("en-US") : value.toLocaleString("en-US", { maximumFractionDigits: 1 });
+const show = (value: number, kind: GoogleReport["totals"][number]["kind"]) => kind === "money" ? value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : kind === "number" ? value.toLocaleString("en-US") : value.toLocaleString("en-US", { maximumFractionDigits: 1 });
 function Report({ service }: { service: GoogleService }) {
   const [days, setDays] = useState(28);
   const [report, setReport] = useState<GoogleReport | null>(null);

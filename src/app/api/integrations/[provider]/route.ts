@@ -15,7 +15,6 @@ export const dynamic = "force-dynamic";
 const PROVIDER_SCHEMAS = {
   google_ads: z.object({
     customerId: z.string().max(64),
-    developerToken: z.string().max(4096),
     clientId: z.string().max(512),
     clientSecret: z.string().max(1024),
     /** Opcional: pegado tras autorizar una vez con scope adwords (patrón Calendar). */
@@ -61,9 +60,9 @@ export const GET = withOwner(
       delete credentials.serviceAccountJson;
       credentials.serviceAccountConfigured = configured;
     } else if (provider === "google_ads") {
-      credentials.developerTokenLast4 = last4(credentials.developerToken);
       credentials.clientSecretLast4 = last4(credentials.clientSecret);
       credentials.refreshTokenSet = last4(credentials.refreshToken).length > 0;
+      // Google lo retiró en septiembre de 2026; si quedó uno guardado, no sale.
       delete credentials.developerToken;
       delete credentials.clientSecret;
       delete credentials.refreshToken;

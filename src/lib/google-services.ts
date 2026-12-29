@@ -14,6 +14,14 @@ export const GOOGLE_SERVICES = {
     access: "lectura", resource: "Sitio",
     apis: ["Google Search Console API"],
   },
+  ads: {
+    label: "Google Ads",
+    // Google no ofrece un permiso de solo lectura para Ads: se dice antes de que lo vea en su pantalla.
+    description: "Cuánto inviertes y qué trae cada campaña. Google mostrará un permiso para administrar; el CRM solo consulta.",
+    scopes: ["https://www.googleapis.com/auth/adwords"],
+    access: "consulta", resource: "Cuenta",
+    apis: ["Google Ads API"],
+  },
 } as const;
 export type GoogleService = keyof typeof GOOGLE_SERVICES;
 export const GOOGLE_SERVICE_KEYS = Object.keys(GOOGLE_SERVICES) as GoogleService[];
@@ -28,7 +36,7 @@ export const missingScopes = (granted: string, service: GoogleService): string[]
 };
 
 export type GoogleConnectionStatus = "connected" | "needs_reauth" | "revoked" | "error";
-export type GoogleFailure = "needs_reauth" | "scope" | "forbidden" | "api_disabled" | "quota" | "temporary" | "config" | "not_found";
+export type GoogleFailure = "needs_reauth" | "scope" | "forbidden" | "api_disabled" | "quota" | "temporary" | "config" | "not_found" | "ads_access";
 
 /** Qué debe hacer la persona, sin detalles técnicos. */
 export const GOOGLE_FAILURES: Record<GoogleFailure, string> = {
@@ -39,6 +47,7 @@ export const GOOGLE_FAILURES: Record<GoogleFailure, string> = {
   quota: "Se alcanzó el límite de consultas de Google. Intenta más tarde.",
   temporary: "Google no respondió. Intenta otra vez en un momento.",
   config: "Falta configurar Google en el sistema.",
+  ads_access: "Tu proyecto de Google Cloud solo tiene acceso de prueba a Google Ads. Pide el acceso «Explorer» en la página de Google Ads API de ese proyecto.",
   not_found: "Ese recurso ya no existe o cambió de nombre. Elige otro.",
 };
 /** Lo mismo cuando se conectó con el archivo JSON: ahí no hay cuenta que reconectar, sino clave y acceso por revisar. */
@@ -50,15 +59,16 @@ const FILE_FAILURES: Partial<Record<GoogleFailure, string>> = {
 export const failureText = (failure: GoogleFailure, file: boolean): string => (file && FILE_FAILURES[failure]) || GOOGLE_FAILURES[failure];
 export const isRetryable = (failure: GoogleFailure) => failure === "temporary";
 
-type ErrorBody = { error?: string | { message?: string; status?: string; errors?: { reason?: string }[]; details?: { reason?: string }[] } } | null;
+type ErrorBody = { error?: string | { message?: string; status?: string; errors?: { reason?: string }[]; details?: { reason?: string; errors?: { errorCode?: Record<string, string> }[] }[] } } | null;
 export function classifyGoogleError(status: number, body: ErrorBody): GoogleFailure {
   const error = body?.error;
   if (typeof error === "string") {
     if (error === "invalid_grant") return "needs_reauth";
     if (error === "invalid_client" || error === "unauthorized_client") return "config";
   }
-  const reasons = typeof error === "object" && error ? [error.status, ...(error.errors ?? []).map((item) => item.reason), ...(error.details ?? []).map((item) => item.reason)].filter(Boolean).join(" ") : "";
+  const reasons = typeof error === "object" && error ? [error.status, ...(error.errors ?? []).map((item) => item.reason), ...(error.details ?? []).flatMap((item) => [item.reason, ...(item.errors ?? []).flatMap((each) => Object.values(each.errorCode ?? {}))])].filter(Boolean).join(" ") : "";
   if (/SERVICE_DISABLED|accessNotConfigured/i.test(reasons)) return "api_disabled";
+  if (/CLOUD_PROJECT_NOT_APPROVED_FOR_PRODUCTION/.test(reasons)) return "ads_access";
   if (status === 429 || /RESOURCE_EXHAUSTED|rateLimitExceeded|quotaExceeded|RATE_LIMIT/i.test(reasons)) return "quota";
   if (/ACCESS_TOKEN_SCOPE_INSUFFICIENT|insufficientPermissions/i.test(reasons)) return "scope";
   if (status === 401) return "needs_reauth";

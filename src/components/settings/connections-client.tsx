@@ -79,7 +79,7 @@ const DATA_CONNECTIONS = [
     key: "google_ads",
     name: "Google Ads",
     href: "/settings/marketing",
-    detail: "Cuenta de cliente con developer token para leer campañas y costos de Google Ads.",
+    detail: "Cuenta de cliente para leer campañas y costos de Google Ads.",
     activationSetting: null,
     hint: null,
     account: (s: ConnectionsStatus) => s.google_ads_customer ? `Cliente ${s.google_ads_customer}` : null,

@@ -155,7 +155,7 @@ export const POST = withOwner(async (session, req: Request) => {
       result = operation.provider === "meta_ads"
         ? await testMetaAdsConnection({ accessToken: text("accessToken"), adAccountId: text("adAccountId") })
         : operation.provider === "google_ads"
-          ? await testGoogleAdsConnection({ customerId: text("customerId"), developerToken: text("developerToken"), clientId: text("clientId"), clientSecret: text("clientSecret"), refreshToken: text("refreshToken") })
+          ? await testGoogleAdsConnection({ customerId: text("customerId"), clientId: text("clientId"), clientSecret: text("clientSecret"), refreshToken: text("refreshToken") })
           : await testGa4ConnectionState({ propertyId: text("propertyId"), serviceAccountJson: text("serviceAccountJson") });
     } catch {
       result = { status: "error", message: "La prueba de integración no pudo completarse." };

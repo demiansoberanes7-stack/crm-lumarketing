@@ -1,4 +1,5 @@
 import type { GoogleResource, GoogleService } from "@/lib/google-services";
+import { adsAccounts, adsSearch, campaignQuery, inUse, type AdsCampaignRow } from "./ads";
 import { googleApi, type GoogleTarget } from "./api";
 import { chooseResource, GoogleError, markSynced, serviceLink } from "./connections";
 
@@ -29,7 +30,8 @@ async function targetFor(organizationId: string, service: GoogleService) {
   if (!link) throw new GoogleError("needs_reauth");
   return { link, target: { organizationId, connectionId: link.connectionId, service, file: link.file } };
 }
-const discover = (target: GoogleTarget) => (target.service === "analytics" ? analyticsProperties(target) : searchSites(target));
+const DISCOVER = { analytics: analyticsProperties, "search-console": searchSites, ads: adsAccounts } as const;
+const discover = (target: GoogleTarget) => DISCOVER[target.service](target);
 
 /** Lo que esa cuenta puede ver de verdad, preguntado a Google en el momento. */
 export async function listResources(organizationId: string, service: GoogleService): Promise<GoogleResource[]> {
@@ -60,7 +62,7 @@ function ranges(days: number, delay: number, now = Date.now()) {
   const end = now - delay * DAY;
   return { current: { startDate: iso(new Date(end - (days - 1) * DAY)), endDate: iso(new Date(end)) }, previous: { startDate: iso(new Date(end - (2 * days - 1) * DAY)), endDate: iso(new Date(end - days * DAY)) } };
 }
-export type GoogleReport = { from: string; to: string; totals: { label: string; value: number; before: number; kind: "number" | "percent" | "position" }[]; tables: { title: string; unit: string; rows: { name: string; value: number; extra?: string }[] }[] };
+export type GoogleReport = { from: string; to: string; totals: { label: string; value: number; before: number; kind: "number" | "percent" | "position" | "money" }[]; tables: { title: string; unit: string; rows: { name: string; value: number; extra?: string }[] }[] };
 
 type RunReport = { rows?: { dimensionValues?: { value?: string }[]; metricValues?: { value?: string }[] }[] };
 const num = (value: unknown) => { const parsed = Number(value ?? 0); return Number.isFinite(parsed) ? parsed : 0; };
@@ -99,10 +101,26 @@ async function searchReport(target: GoogleTarget, site: string, days: number): P
   };
 }
 
+async function adsReport(target: GoogleTarget, account: string, days: number): Promise<GoogleReport> {
+  const { current, previous } = ranges(days, 0);
+  const [now, before] = await Promise.all([current, previous].map((range) => adsSearch<AdsCampaignRow>(target, account, campaignQuery(range.startDate, range.endDate))));
+  const sum = (rows: AdsCampaignRow[], pick: (row: NonNullable<AdsCampaignRow["metrics"]>) => unknown) => rows.reduce((total, row) => total + num(pick(row.metrics ?? {})), 0);
+  const cost = (rows: AdsCampaignRow[]) => sum(rows, (m) => m.costMicros) / 1_000_000;
+  const currency = now![0]?.customer?.currencyCode ?? before![0]?.customer?.currencyCode;
+  const counts = [["Veces que apareció", (m) => m.impressions], ["Clics", (m) => m.clicks], ["Conversiones", (m) => m.conversions]] as [string, (row: NonNullable<AdsCampaignRow["metrics"]>) => unknown][];
+  const top = now!.filter(inUse).sort((a, b) => num(b.metrics?.costMicros) - num(a.metrics?.costMicros)).slice(0, 8);
+  return {
+    from: current.startDate, to: current.endDate,
+    totals: [{ label: `Inversión${currency ? ` (${currency})` : ""}`, value: cost(now!), before: cost(before!), kind: "money" }, ...counts.map(([label, pick]) => ({ label, value: sum(now!, pick), before: sum(before!, pick), kind: "number" as const }))],
+    tables: [{ title: "Campañas", unit: "clics", rows: top.map((row) => ({ name: row.campaign?.name || "Campaña sin nombre", value: num(row.metrics?.clicks), extra: `Inversión ${(num(row.metrics?.costMicros) / 1_000_000).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` })) }],
+  };
+}
+
+const REPORT = { analytics: analyticsReport, "search-console": searchReport, ads: adsReport } as const;
 export async function googleReport(organizationId: string, service: GoogleService, days: number): Promise<GoogleReport | null> {
   const { link, target } = await targetFor(organizationId, service);
   if (!link.resourceId) return null;
-  const report = await (service === "analytics" ? analyticsReport : searchReport)(target, link.resourceId, days);
+  const report = await REPORT[service](target, link.resourceId, days);
   await markSynced(organizationId, service);
   return report;
 }
