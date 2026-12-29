@@ -19,13 +19,11 @@ import { Loading } from "@/components/ui/loading";
 /* ─── Types ─── */
 interface GoogleAdsCreds {
   customerId: string;
-  developerToken: string;
   clientId: string;
   clientSecret: string;
   /** Opcional: pegado tras autorizar una vez con scope adwords (patrón Calendar). */
   refreshToken?: string;
   /** El servidor solo manda los últimos 4; el secreto nunca cruza al cliente. */
-  developerTokenLast4?: string;
   clientSecretLast4?: string;
   refreshTokenSet?: boolean;
 }
@@ -149,7 +147,7 @@ async function persistIntegration(provider: string, body: unknown): Promise<bool
 export function MarketingClient() {
   const router = useRouter();
   const [googleAds, setGoogleAds] = useState<GoogleAdsCreds>({
-    customerId: "", developerToken: "", clientId: "", clientSecret: "", refreshToken: "",
+    customerId: "", clientId: "", clientSecret: "", refreshToken: "",
   });
   const [metaAds, setMetaAds] = useState<MetaAdsCreds>({ accessToken: "", adAccountId: "" });
   const [ga4, setGa4] = useState<Ga4Creds>({ propertyId: "" });
@@ -206,7 +204,7 @@ export function MarketingClient() {
     if (values && (next.state === "connected" || next.state === "saved")) {
       // Solo lo que el usuario tecleó: las banderas *Last4/*Set son del
       // servidor y no deben persistirse como credenciales.
-      const { developerTokenLast4: _dt4, clientSecretLast4: _cs4, refreshTokenSet: _rts, accessTokenLast4: _at4, ...typed } = values as Record<string, unknown>;
+      const { clientSecretLast4: _cs4, refreshTokenSet: _rts, accessTokenLast4: _at4, ...typed } = values as Record<string, unknown>;
       const persisted = await persistIntegration(provider, typed);
       if (testSeq.current[provider] !== seq) return;
       next = persisted
@@ -230,11 +228,11 @@ export function MarketingClient() {
       // Los secretos no cruzan del servidor (solo llegan últimos 4/banderas):
       // los campos quedan en blanco y se conservan vacíos al guardar.
       if (gAds?.credentials) {
-        const { developerTokenLast4, clientSecretLast4, refreshTokenSet, ...rest } = gAds.credentials;
+        const { clientSecretLast4, refreshTokenSet, ...rest } = gAds.credentials;
         setGoogleAds(c => ({
           ...c, ...rest,
-          developerTokenLast4, clientSecretLast4, refreshTokenSet,
-          developerToken: "", clientSecret: "", refreshToken: "",
+          clientSecretLast4, refreshTokenSet,
+          clientSecret: "", refreshToken: "",
         }));
       }
       if (mAds?.credentials) {
@@ -258,7 +256,6 @@ export function MarketingClient() {
   // (la prueba mezcla formulario con lo guardado; vacío no pisa).
   const googleReady = !!(
     googleAds.customerId && googleAds.clientId &&
-    (googleAds.developerToken || googleAds.developerTokenLast4) &&
     (googleAds.clientSecret || googleAds.clientSecretLast4)
   );
   const metaReady = !!(metaAds.adAccountId && (metaAds.accessToken || metaAds.accessTokenLast4));
@@ -270,7 +267,7 @@ export function MarketingClient() {
     setSaveError(null);
     try {
       // Las banderas *Last4/*Set son solo de presentación: no se persisten.
-      const { developerTokenLast4: _dt4, clientSecretLast4: _cs4, refreshTokenSet: _rts, ...gAdsTyped } = googleAds;
+      const { clientSecretLast4: _cs4, refreshTokenSet: _rts, ...gAdsTyped } = googleAds;
       const { accessTokenLast4: _at4, ...mAdsTyped } = metaAds;
       const results = await Promise.all([
         persistIntegration("google_ads", gAdsTyped),
@@ -357,21 +354,6 @@ export function MarketingClient() {
             </FieldHint>
           </div>
           <div>
-            <Label htmlFor="marketing-developer-token">Developer Token</Label>
-            <Input id="marketing-developer-token"
-              type="password"
-              placeholder="Token de Google Ads API"
-              value={googleAds.developerToken}
-              onChange={e => setGoogleAds(c => ({ ...c, developerToken: e.target.value }))}
-            />
-            <FieldHint>
-              En Google Ads API Center (<code>ads.google.com/aw/apicenter</code>). Necesitas cuenta de administrador (MCC).
-              {googleAds.developerTokenLast4 && (
-                <> Guardado ····{googleAds.developerTokenLast4}. Déjalo en blanco para conservarlo.</>
-              )}
-            </FieldHint>
-          </div>
-          <div>
             <Label htmlFor="marketing-client-id-oauth">Client ID (OAuth)</Label>
             <Input id="marketing-client-id-oauth"
               placeholder="OAuth Client ID"
@@ -379,7 +361,7 @@ export function MarketingClient() {
               onChange={e => setGoogleAds(c => ({ ...c, clientId: e.target.value }))}
             />
             <FieldHint>
-              En Google Cloud Console → APIs & Services → Credentials → <strong>Create OAuth 2.0 Client ID</strong>.
+              En Google Cloud Console → APIs & Services → Credentials → <strong>Create OAuth 2.0 Client ID</strong>. En ese mismo proyecto enciende <strong>Google Ads API</strong> y pide acceso <strong>Explorer</strong>: Google ya no usa Developer Token.
             </FieldHint>
           </div>
           <div>
@@ -406,7 +388,7 @@ export function MarketingClient() {
               onChange={e => setGoogleAds(c => ({ ...c, refreshToken: e.target.value }))}
             />
             <FieldHint>
-              Con él el CRM puede leer tus cuentas de verdad (listAccessibleCustomers). Autoriza una vez en <code>developers.google.com/oauthplayground</code> con el alcance <code>https://www.googleapis.com/auth/adwords</code> y pega el token aquí. Sin él, la prueba solo verifica el par Client ID/Secret.
+              Con él el CRM lee tu cuenta de verdad. Autoriza una vez en <code>developers.google.com/oauthplayground</code> con el alcance <code>https://www.googleapis.com/auth/adwords</code> y pega el token aquí. Sin él, la prueba solo verifica el par Client ID/Secret.
               {googleAds.refreshTokenSet && (
                 <> Hay un Refresh Token guardado; déjalo en blanco para conservarlo.</>
               )}

@@ -12,6 +12,7 @@
 
 import { parseGa4Credentials, testGa4Connection } from "@/server/analytics/ga4";
 import { getEnv } from "@/lib/env";
+import { googleAdsErrorMessage, googleAdsHeaders, googleAdsSearchUrl } from "@/server/ads/google-ads-api";
 
 export type ConnectionStatus = "connected" | "error" | "saved" | "missing";
 export type ConnectionTest = { status: ConnectionStatus; message: string };
@@ -166,9 +167,9 @@ async function exchangeGoogleAdsAccessToken(creds: {
 }
 
 /**
- * Prueba REAL de Google Ads: con refresh token, obtiene un access token y
- * llama `customers:listAccessibleCustomers` — la lista de cuentas a las que
- * el usuario realmente tiene acceso. Solo entonces el estado es `connected`.
+ * Prueba REAL de Google Ads: con refresh token, obtiene un access token y lee
+ * el nombre y la moneda de ESA cuenta. Solo entonces el estado es `connected`:
+ * listar cuentas respondía bien aunque el Customer ID fuera de otra persona.
  *
  * Sin refresh token se conserva el sondeo legado (verificar el par
  * Client ID/Client Secret con un refresh token ficticio): `saved`, porque
@@ -176,14 +177,13 @@ async function exchangeGoogleAdsAccessToken(creds: {
  */
 export async function testGoogleAdsConnection(creds: {
   customerId: string;
-  developerToken: string;
   clientId: string;
   clientSecret: string;
   refreshToken?: string;
 }): Promise<ConnectionTest> {
-  const { customerId, developerToken, clientId, clientSecret, refreshToken } = creds;
-  if (!customerId.trim() || !developerToken.trim() || !clientId.trim() || !clientSecret.trim()) {
-    return { status: "missing", message: "Faltan datos: completa Customer ID, Developer Token y las credenciales OAuth." };
+  const { customerId, clientId, clientSecret, refreshToken } = creds;
+  if (!customerId.trim() || !clientId.trim() || !clientSecret.trim()) {
+    return { status: "missing", message: "Faltan datos: completa Customer ID, Client ID y Client Secret." };
   }
   if (!normalizeCustomerId(customerId)) {
     return { status: "error", message: "El Customer ID debe ser de 10 dígitos (123-456-7890)." };
@@ -205,28 +205,20 @@ export async function testGoogleAdsConnection(creds: {
       return { status: "error", message: `Google rechazó el refresh token: ${token.error}` };
     }
 
-    const list = await fetchJson("https://googleads.googleapis.com/v21/customers:listAccessibleCustomers", {
-      headers: {
-        Authorization: `Bearer ${token.accessToken}`,
-        "developer-token": developerToken.trim(),
-        "login-customer-id": normalizeCustomerId(customerId) ?? "",
-      },
+    const account = normalizeCustomerId(customerId)!;
+    const read = await fetchJson(googleAdsSearchUrl(account), {
+      method: "POST",
+      headers: googleAdsHeaders(token.accessToken, account),
+      body: JSON.stringify({ query: "SELECT customer.descriptive_name, customer.currency_code, customer.test_account FROM customer LIMIT 1" }),
     });
-    if (!list.ok) {
-      const status = list.status;
-      const detail = typeof list.body?.message === "string" ? list.body.message : `HTTP ${status}`;
-      if (status === 401 || status === 403) {
-        return {
-          status: "error",
-          message: `Google Ads rechazó el acceso (HTTP ${status}): el Developer Token no tiene acceso o el usuario no autorizó el scope adwords. Detalle: ${detail}`,
-        };
-      }
-      return { status: "error", message: `Google Ads respondió mal: ${detail}` };
-    }
-    const resources = Array.isArray(list.body?.resourceNames) ? list.body.resourceNames as string[] : [];
+    if (read.status === 0) return { status: "error", message: String(read.body?.message) };
+    if (!read.ok) return { status: "error", message: googleAdsErrorMessage(read.status, read.body) };
+    const batches = (Array.isArray(read.body) ? read.body : []) as Array<{ results?: Array<{ customer?: { descriptiveName?: string; currencyCode?: string; testAccount?: boolean } }> }>;
+    const customer = batches.flatMap((batch) => batch.results ?? [])[0]?.customer;
+    if (!customer) return { status: "error", message: "Google Ads respondió, pero no devolvió datos de esa cuenta." };
     return {
       status: "connected",
-      message: `Conectado: el usuario tiene acceso a ${resources.length} cuenta(s) de Google Ads${resources.length ? ` (incluye customers/${normalizeCustomerId(customerId)})` : ""}.`,
+      message: `Cuenta leída: ${customer.descriptiveName || "sin nombre"}${customer.currencyCode ? `, en ${customer.currencyCode}` : ""}${customer.testAccount ? " (cuenta de prueba)" : ""}.`,
     };
   }
 
@@ -250,7 +242,7 @@ export async function testGoogleAdsConnection(creds: {
   if (response.ok || error === "invalid_grant") {
     return {
       status: "saved",
-      message: `Credenciales OAuth verificadas. Falta el Refresh Token (scope adwords) para leer la cuenta ${customerId}; el Developer Token no se pudo validar todavía.`,
+      message: `Credenciales OAuth verificadas. Falta el Refresh Token (scope adwords) para leer la cuenta ${customerId}.`,
     };
   }
   if (error === "invalid_client" || error === "unauthorized_client" || response.status === 401) {

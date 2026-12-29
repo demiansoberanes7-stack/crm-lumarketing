@@ -2,10 +2,10 @@ import { dashboardRange } from "@/server/dashboard/metrics";
 import { linkTouches, saveAdTree } from "@/server/attribution/ad-tree";
 import { getIntegration } from "@/server/integrations";
 import { recordSync } from "@/server/sync-state";
+import { googleAdsErrorMessage, googleAdsHeaders, googleAdsSearchUrl } from "./google-ads-api";
 
 type GoogleAdsCredentials = {
   customerId?: unknown;
-  developerToken?: unknown;
   clientId?: unknown;
   clientSecret?: unknown;
   refreshToken?: unknown;
@@ -64,11 +64,10 @@ async function readLive(
   period: string,
 ): Promise<GoogleAdsDashboardMetrics> {
   const customerId = text(credentials.customerId);
-  const developerToken = text(credentials.developerToken);
   const clientId = text(credentials.clientId);
   const clientSecret = text(credentials.clientSecret);
   const refreshToken = text(credentials.refreshToken);
-  if (!customerId || !developerToken || !clientId || !clientSecret || !refreshToken) {
+  if (!customerId || !clientId || !clientSecret || !refreshToken) {
     throw new Error("Falta el Refresh Token de Google Ads; las credenciales guardadas no permiten leer métricas.");
   }
   const normalizedCustomerId = normalizeCustomerId(customerId);
@@ -95,20 +94,15 @@ async function readLive(
   const endDate = to.toISOString().slice(0, 10);
   const query = `SELECT campaign.id, campaign.name, customer.currency_code, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value FROM campaign WHERE segments.date BETWEEN '${startDate}' AND '${endDate}' AND campaign.status != 'REMOVED'`;
   const reportResponse = await jsonFetch(
-    `https://googleads.googleapis.com/v21/customers/${normalizedCustomerId}/googleAds:searchStream`,
+    googleAdsSearchUrl(normalizedCustomerId),
     {
       method: "POST",
-      headers: {
-        authorization: `Bearer ${accessToken}`,
-        "developer-token": developerToken,
-        "login-customer-id": normalizedCustomerId,
-        "content-type": "application/json",
-      },
+      headers: googleAdsHeaders(accessToken, normalizedCustomerId),
       body: JSON.stringify({ query }),
     },
   );
   if (!reportResponse.response.ok) {
-    throw new Error(`Google Ads respondió HTTP ${reportResponse.response.status} al leer campañas.`);
+    throw new Error(googleAdsErrorMessage(reportResponse.response.status, reportResponse.body));
   }
   const batches = Array.isArray(reportResponse.body) ? reportResponse.body as Array<{ results?: unknown[] }> : [];
   const campaigns = new Map<string, GoogleAdsDashboardMetrics["campaigns"][number]>();

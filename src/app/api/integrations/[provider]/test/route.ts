@@ -19,7 +19,6 @@ export const dynamic = "force-dynamic";
  */
 const Body = z.object({
   customerId: z.string().max(64).optional(),
-  developerToken: z.string().max(4096).optional(),
   clientId: z.string().max(512).optional(),
   clientSecret: z.string().max(1024).optional(),
   refreshToken: z.string().max(1024).optional(),
@@ -87,7 +86,6 @@ export const POST = withOwner(
         : provider === "google_ads"
           ? await testGoogleAdsConnection({
               customerId: creds.customerId ?? "",
-              developerToken: creds.developerToken ?? "",
               clientId: creds.clientId ?? "",
               clientSecret: creds.clientSecret ?? "",
               refreshToken: creds.refreshToken ?? "",
