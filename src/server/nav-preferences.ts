@@ -1,4 +1,4 @@
-import { isInboxTab } from "@/lib/channels";
+import { CHANNEL_ORDER, isInboxTab, type Channel } from "@/lib/channels";
 import {
   EMPTY_NAV_PREFERENCES,
   ADVISOR_SETTINGS_MODULES,
@@ -64,6 +64,19 @@ export function normalizeNavPreferences(value: unknown): NavPreferences {
 export async function getNavPreferences(organizationId: string): Promise<NavPreferences> {
   const meta = await readOrganizationMetadata(organizationId);
   return meta ? normalizeNavPreferences(meta[KEY]) : EMPTY_NAV_PREFERENCES;
+}
+
+/**
+ * Lo que la Bandeja enseña en este negocio. Todo contador de «sin leer» o «por
+ * responder» sale de aquí: si cuenta un canal oculto, anuncia mensajes que la
+ * persona no puede encontrar.
+ */
+export async function visibleInbox(organizationId: string): Promise<{ channels: Channel[]; email: boolean }> {
+  const { hiddenInboxChannels } = await getNavPreferences(organizationId).catch(() => EMPTY_NAV_PREFERENCES);
+  return {
+    channels: CHANNEL_ORDER.filter((channel) => !hiddenInboxChannels.includes(channel)),
+    email: !hiddenInboxChannels.includes("email"),
+  };
 }
 
 export async function saveNavPreferences(
