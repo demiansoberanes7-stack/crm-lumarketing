@@ -117,6 +117,7 @@ const prefixes = {
   marketplaceCredentials: "mlc",
   // Insights de campañas de anuncios (Meta Ads)
   campaignInsight: "cmi",
+  googleConversion: "gcv",
   // Formularios de Meta (Lead Ads) y su avance reportado
   metaFormLead: "mfl",
   metaLeadEvent: "mle",

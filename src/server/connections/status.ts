@@ -57,11 +57,16 @@ export async function getConnectionsStatus(organizationId: string) {
 
   const enabledEmailAccounts = emailAccounts.filter((account) => account.enabled);
 
+  // Google Ads se conecta en la misma pantalla que Analytics, pero no es la misma tarjeta.
+  const ads = googleData.services.find((item) => item.service === "ads");
+  const visits = googleData.services.filter((item) => item.service === "analytics" || item.service === "search-console");
+  const healthy = (items: typeof googleData.services) => items.every((item) => googleData.connections.find((owner) => owner.id === item.connectionId)?.status === "connected");
+
   return {
     status: {
       meta_ads: metaAds ? "connected" : "not_configured",
-      ga4: googleData.services.length ? (googleData.connections.every((item) => item.status === "connected") ? "connected" : "error") : ga4 ? "connected" : "not_configured",
-      google_ads: googleAds ? "connected" : "not_configured",
+      ga4: visits.length ? (healthy(visits) ? "connected" : "error") : ga4 ? "connected" : "not_configured",
+      google_ads: ads ? (healthy([ads]) ? (ads.resourceId ? "connected" : "not_configured") : "error") : googleAds ? "connected" : "not_configured",
       calendar: !agendaEnabled()
         ? "disabled"
         : googleCreds
@@ -92,8 +97,8 @@ export async function getConnectionsStatus(organizationId: string) {
       messenger_meta: !isChannelEnabled("messenger") ? "disabled" : messengerMeta[0]?.status ?? "not_configured",
     },
     meta_ads_account: (metaAds?.credentials.adAccountId as string | null) ?? null,
-    ga4_property: googleData.services.map((item) => item.resourceName).filter(Boolean).join(", ") || ((ga4?.credentials.propertyId as string | null) ?? null),
-    google_ads_customer: (googleAds?.credentials.customerId as string | null) ?? null,
+    ga4_property: visits.map((item) => item.resourceName).filter(Boolean).join(", ") || ((ga4?.credentials.propertyId as string | null) ?? null),
+    google_ads_customer: ads?.resourceName ?? ((googleAds?.credentials.customerId as string | null) ?? null),
     calendar_id: googleCreds?.calendarId ?? null,
     google_business_last_sync: gbCreds?.lastSyncedAt?.toISOString() ?? null,
     mercado_libre_last_polled: mlCreds?.lastPolledAt?.toISOString() ?? null,

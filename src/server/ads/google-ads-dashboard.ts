@@ -1,11 +1,13 @@
 import { dashboardRange } from "@/server/dashboard/metrics";
 import { linkTouches, saveAdTree } from "@/server/attribution/ad-tree";
 import { getIntegration } from "@/server/integrations";
+import { adsSearch, campaignQuery, inUse, type AdsCampaignRow } from "@/server/google/ads";
+import { markSynced, serviceLink } from "@/server/google/connections";
 import { recordSync } from "@/server/sync-state";
+import { googleAdsErrorMessage, googleAdsHeaders, googleAdsSearchUrl } from "./google-ads-api";
 
 type GoogleAdsCredentials = {
   customerId?: unknown;
-  developerToken?: unknown;
   clientId?: unknown;
   clientSecret?: unknown;
   refreshToken?: unknown;
@@ -59,16 +61,13 @@ async function jsonFetch(url: string, init: RequestInit) {
   return { response, body };
 }
 
-async function readLive(
-  credentials: GoogleAdsCredentials,
-  period: string,
-): Promise<GoogleAdsDashboardMetrics> {
+/** Con las claves pegadas a mano en Marketing. */
+async function readWithKeys(credentials: GoogleAdsCredentials, query: string): Promise<AdsCampaignRow[]> {
   const customerId = text(credentials.customerId);
-  const developerToken = text(credentials.developerToken);
   const clientId = text(credentials.clientId);
   const clientSecret = text(credentials.clientSecret);
   const refreshToken = text(credentials.refreshToken);
-  if (!customerId || !developerToken || !clientId || !clientSecret || !refreshToken) {
+  if (!customerId || !clientId || !clientSecret || !refreshToken) {
     throw new Error("Falta el Refresh Token de Google Ads; las credenciales guardadas no permiten leer métricas.");
   }
   const normalizedCustomerId = normalizeCustomerId(customerId);
@@ -90,35 +89,25 @@ async function readLive(
     throw new Error("Google Ads no pudo renovar el token de lectura.");
   }
 
-  const { from, to } = dashboardRange(period);
-  const startDate = from.toISOString().slice(0, 10);
-  const endDate = to.toISOString().slice(0, 10);
-  const query = `SELECT campaign.id, campaign.name, customer.currency_code, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value FROM campaign WHERE segments.date BETWEEN '${startDate}' AND '${endDate}' AND campaign.status != 'REMOVED'`;
   const reportResponse = await jsonFetch(
-    `https://googleads.googleapis.com/v21/customers/${normalizedCustomerId}/googleAds:searchStream`,
+    googleAdsSearchUrl(normalizedCustomerId),
     {
       method: "POST",
-      headers: {
-        authorization: `Bearer ${accessToken}`,
-        "developer-token": developerToken,
-        "login-customer-id": normalizedCustomerId,
-        "content-type": "application/json",
-      },
+      headers: googleAdsHeaders(accessToken, normalizedCustomerId),
       body: JSON.stringify({ query }),
     },
   );
   if (!reportResponse.response.ok) {
-    throw new Error(`Google Ads respondió HTTP ${reportResponse.response.status} al leer campañas.`);
+    throw new Error(googleAdsErrorMessage(reportResponse.response.status, reportResponse.body));
   }
-  const batches = Array.isArray(reportResponse.body) ? reportResponse.body as Array<{ results?: unknown[] }> : [];
+  const batches = Array.isArray(reportResponse.body) ? reportResponse.body as Array<{ results?: AdsCampaignRow[] }> : [];
+  return batches.flatMap((batch) => batch.results ?? []);
+}
+
+function summarize(items: AdsCampaignRow[]): GoogleAdsDashboardMetrics {
   const campaigns = new Map<string, GoogleAdsDashboardMetrics["campaigns"][number]>();
   let currency = "MXN";
-  for (const row of batches.flatMap((batch) => batch.results ?? [])) {
-    const item = row as {
-      campaign?: { id?: string; name?: string };
-      customer?: { currencyCode?: string };
-      metrics?: { impressions?: string; clicks?: string; costMicros?: string; conversions?: number; conversionsValue?: number };
-    };
+  for (const item of items.filter(inUse)) {
     const id = item.campaign?.id;
     if (!id) continue;
     currency = item.customer?.currencyCode || currency;
@@ -159,33 +148,48 @@ async function readLive(
   };
 }
 
+type GoogleAdsAccess =
+  | { status: "disconnected" | "configured"; message?: string }
+  | { status: "ready"; account: string; read: (query: string) => Promise<AdsCampaignRow[]> };
+
+/** Con qué cuenta se lee. La conectada con el botón manda; las claves pegadas a mano quedan de respaldo. */
+export async function googleAdsAccess(organizationId: string): Promise<GoogleAdsAccess> {
+  const link = await serviceLink(organizationId, "ads");
+  if (link) {
+    const account = link.resourceId;
+    if (!account) return { status: "configured", message: "Elige qué cuenta de Google Ads ver, en Ajustes › Google." };
+    return {
+      status: "ready", account,
+      read: async (query) => {
+        const rows = await adsSearch<AdsCampaignRow>({ organizationId, connectionId: link.connectionId, service: "ads" }, account, query);
+        await markSynced(organizationId, "ads");
+        return rows;
+      },
+    };
+  }
+  const integration = await getIntegration(organizationId, "google_ads");
+  if (!integration) return { status: "disconnected" };
+  const credentials = integration.credentials as GoogleAdsCredentials;
+  if (!text(credentials.refreshToken)) return { status: "configured", message: "Credenciales guardadas; falta Refresh Token para leer campañas." };
+  return { status: "ready", account: text(credentials.customerId) ?? "", read: (query) => readWithKeys(credentials, query) };
+}
+
 /** Lee datos agregados de Google Ads con acceso de solo lectura y caché corta. */
 export async function getGoogleAdsDashboard(
   organizationId: string,
   period: string,
 ): Promise<GoogleAdsDashboardResult> {
-  const key = `${organizationId}:${period}`;
+  const access = await googleAdsAccess(organizationId);
+  if (access.status !== "ready") return { ...access, metrics: null };
+  const key = `${organizationId}:${period}:${access.account}`;
   const cached = cache.get(key);
   if (cached && cached.expiresAt > Date.now()) return cached.result;
-
   if (cache.size > 200) cache.clear();
-  const integration = await getIntegration(organizationId, "google_ads");
-  if (!integration) {
-    return { status: "disconnected", metrics: null };
-  }
-  const credentials = integration.credentials as GoogleAdsCredentials;
-  if (!text(credentials.refreshToken)) {
-    return {
-      status: "configured",
-      message: "Credenciales guardadas; falta Refresh Token para leer campañas.",
-      metrics: null,
-    };
-  }
+  const { from, to } = dashboardRange(period);
+  const query = campaignQuery(from.toISOString().slice(0, 10), to.toISOString().slice(0, 10));
   try {
-    const result: GoogleAdsDashboardResult = {
-      status: "connected",
-      metrics: await readLive(credentials, period),
-    };
+    const rows = await access.read(query);
+    const result: GoogleAdsDashboardResult = { status: "connected", metrics: summarize(rows) };
     cache.set(key, { result, expiresAt: Date.now() + CACHE_TTL_MS });
     // El nombre y el número de cada campaña quedan guardados: con ellos se reconoce la de un formulario o un clic.
     const { campaigns, currency } = result.metrics!;

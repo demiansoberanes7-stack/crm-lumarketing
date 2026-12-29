@@ -5426,6 +5426,33 @@ export const googleServiceLink = pgTable("google_service_link", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.organizationId, t.service] })]);
 
+/** Venta o prospecto calificado que se le devuelve a Google Ads (migración 0201). Uno por oportunidad y tipo. */
+export const googleConversion = pgTable("google_conversion", {
+  id: varchar("id", { length: 255 }).primaryKey(),
+  organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
+  /** Llave compuesta con el negocio, solo en SQL. */
+  leadId: varchar("lead_id", { length: 255 }).notNull(),
+  /** Tarjeta de Google que lo manda: `ads-ventas` o `ads-calificados`. */
+  service: varchar("service", { length: 40 }).notNull(),
+  clickId: varchar("click_id", { length: 255 }).notNull(),
+  clickIdType: varchar("click_id_type", { length: 20 }).notNull(),
+  /** pending | sent (Google lo recibió) | accepted (lo contó) | failed | skipped (dejó de ser cierto antes de enviarse) */
+  status: varchar("status", { length: 20 }).notNull().default("pending"),
+  attempts: integer("attempts").notNull().default(0),
+  nextRunAt: timestamp("next_run_at"),
+  requestId: varchar("request_id", { length: 255 }),
+  error: text("error"),
+  valueCents: bigint("value_cents", { mode: "number" }),
+  currency: varchar("currency", { length: 10 }),
+  occurredAt: timestamp("occurred_at").notNull(),
+  sentAt: timestamp("sent_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("google_conversion_lead_service_uq").on(t.organizationId, t.leadId, t.service),
+  index("google_conversion_due_idx").on(t.nextRunAt).where(sql`${t.nextRunAt} IS NOT NULL`),
+  index("google_conversion_org_created_idx").on(t.organizationId, t.service, t.createdAt),
+]);
+
 /** Propiedad que alguien de fuera mandó desde la landing. Su ficha nace en borrador (migración 0177). */
 export const propertySubmission = pgTable(
   "property_submission",

@@ -7,6 +7,7 @@ import { upsertFicha } from "@/server/bot/ficha";
 import { createContact } from "@/server/contacts";
 import { createLeadForContact } from "@/server/inbox/lead-activity";
 import { distributeContact } from "@/server/distribution/assign";
+import { recordWebTouch } from "@/server/attribution/touch";
 import type { ChannelContext } from "./authorize";
 import { findChannelProperty } from "./inventory";
 
@@ -145,5 +146,6 @@ async function saveContact(
     createdBy: null,
   });
   await distributeContact(organizationId, contactId, "web");
+  await recordWebTouch({ organizationId, contactId, isNew: created.ok, tracking: lead.tracking, dedupeKey: lead.requestId ? `web:${ctx.channel.id}:${lead.requestId}` : null });
   return { ok: true };
 }

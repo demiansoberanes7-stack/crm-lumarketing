@@ -1,4 +1,6 @@
+import { recordWebTouch } from "@/server/attribution/touch";
 import { and, desc, eq, gte } from "drizzle-orm";
+import { trackingSchema } from "@/lib/web-tracking";
 import { z } from "zod";
 import { normalizeLeadPhone } from "@/lib/global-channel/lead";
 import { publicMessage } from "@/lib/public-error";
@@ -183,6 +185,7 @@ export const siteLeadSchema = z.object({
   assignedUserId: recordId,
   formName: optional(80, "Nombre de formulario demasiado largo"),
   consent: z.boolean().default(false),
+  tracking: trackingSchema,
 });
 export type SiteLead = z.output<typeof siteLeadSchema>;
 
@@ -253,14 +256,16 @@ export async function createSiteLead(
       .where(scoped(schema.contact.organizationId, organizationId, eq(schema.contact.id, contactId)));
     await createLeadForContact({ organizationId, contactId, source: "sistema", actorUserId: null, at: new Date() });
   }
+  const noteId = newId("contactNote");
   await db.insert(schema.contactNote).values({
-    id: newId("contactNote"),
+    id: noteId,
     organizationId,
     contactId,
     body,
     source: "web",
     createdBy: null,
   });
+  await recordWebTouch({ organizationId, contactId, isNew: created.ok, tracking: input.tracking, dedupeKey: `web:${noteId}` });
   if (input.consent) {
     // Permiso para responder a su solicitud; no es el de mensajes de marketing.
     await ensureConsentSchema();

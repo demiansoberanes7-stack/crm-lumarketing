@@ -6,7 +6,8 @@
  * GOOGLE_APIS_BASE_URL a http://127.0.0.1:4014/apis. No sustituye a Google real.
  */
 import { createHash, generateKeyPairSync, verify } from "node:crypto";
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
+import { promisify } from "node:util";
 import { mkdirSync } from "node:fs";
 import { createServer } from "node:http";
 import postgres from "postgres";
@@ -77,6 +78,34 @@ const server = createServer((req, res) => {
     if (url.pathname.endsWith(":runReport")) return json(200, { rows: [{ dimensionValues: [{ value: "google / organic" }], metricValues: Array.from({ length: 7 }, (_, i) => ({ value: String(100 + i) })) }] });
     if (url.pathname.endsWith("/webmasters/v3/sites")) return json(200, { siteEntry: [{ siteUrl: "sc-domain:casas.test", permissionLevel: "siteOwner" }, { siteUrl: "https://ajeno.test/", permissionLevel: "siteUnverifiedUser" }] });
     if (url.pathname.endsWith("/searchAnalytics/query")) return json(200, { rows: [{ keys: ["casas en renta"], clicks: 12, impressions: 340, ctr: 0.035, position: 8.4 }] });
+    if (url.pathname.endsWith("/manager/v1/events:ingest")) {
+      google.ingested.push(JSON.parse(Buffer.concat(chunks).toString()));
+      return google.managerDown ? json(503, { error: { status: "UNAVAILABLE" } }) : json(200, { requestId: `req-${google.ingested.length}` });
+    }
+    if (url.pathname.endsWith("/manager/v1/requestStatus:retrieve")) return json(200, { requestStatusPerDestination: [google.verdict] });
+    if (url.pathname.endsWith("/v26/customers:listAccessibleCustomers")) return json(200, { resourceNames: ["customers/1000000001", "customers/3000000003"] });
+    const ads = url.pathname.match(/\/ads\/v26\/customers\/(\d+)\/googleAds:search$/);
+    if (ads) {
+      const { query } = JSON.parse(Buffer.concat(chunks).toString());
+      const login = req.headers["login-customer-id"];
+      google.ads = { customer: ads[1], login, token: req.headers["developer-token"] };
+      const denied = (code) => json(403, { error: { status: "PERMISSION_DENIED", details: [{ errors: [{ errorCode: { authorizationError: code } }] }] } });
+      if (google.adsError) return denied(google.adsError);
+      if (ads[1] === "3000000003") return denied("CUSTOMER_NOT_ENABLED");
+      if (query.includes("FROM conversion_action")) return json(200, { results: ads[1] === "2000000002" && query.includes("UPLOAD_CLICKS") ? [{ conversionAction: { id: "777", name: "Venta cerrada" } }] : [] });
+      if (query.includes("FROM customer_client")) return json(200, { results: [{ customerClient: { id: "1000000001", descriptiveName: "Agencia", manager: true } }, { customerClient: { id: "2000000002", descriptiveName: "Casas del Mar", currencyCode: "MXN" } }] });
+      if (login !== "1000000001" || ads[1] !== "2000000002") return denied("USER_PERMISSION_DENIED");
+      if (query.includes("segments.date,")) {
+        google.dailyQuery = query;
+        const daily = (date, cost) => ({ campaign: { id: "11", name: "Preventa", status: "ENABLED" }, customer: { currencyCode: "MXN" }, segments: { date }, metrics: { costMicros: String(cost * 1e6), impressions: "9", clicks: "3", conversions: 0.5 } });
+        return json(200, { results: google.daily.map(([date, cost]) => daily(date, cost)) });
+      }
+      const row = (id, name, status, cost, impressions) => ({ campaign: { id, name, status }, customer: { currencyCode: "MXN" }, metrics: { costMicros: String(cost * 1e6), impressions: String(impressions), clicks: "10", conversions: 1, conversionsValue: 0 } });
+      // Dos páginas: el total tiene que sumar las dos.
+      return JSON.parse(Buffer.concat(chunks).toString()).pageToken
+        ? json(200, { results: [row("12", "Quitada con gasto", "REMOVED", 50, 100), row("13", "Quitada sin uso", "REMOVED", 0, 0)] })
+        : json(200, { results: [row("11", "Preventa", "ENABLED", 1200.5, 4000)], nextPageToken: "dos" });
+    }
     json(404, { error: { status: "NOT_FOUND" } });
   });
 });
@@ -213,6 +242,112 @@ try {
   await owner.must("/api/google/resources", "POST", { service: "search-console", id: "sc-domain:casas.test" });
   const search = (await owner.must("/api/google/report?service=search-console&days=7")).report;
   check("Search Console trae clics y consultas", search.totals[0].value === 12 && search.tables[0].rows[0].name === "casas en renta", search);
+
+  // Google Ads con el mismo botón, a través de una cuenta de administrador.
+  const adsAdded = await authorize(owner, "ads", first.id);
+  check("Google Ads se agrega a la misma cuenta", outcome(adsAdded.done.location) === "ok" && google.consents.at(-1).scope.includes("auth/adwords"), adsAdded.done.location);
+  const dash = async () => (await owner.must("/api/analytics/dashboard?period=7d")).googleAds;
+  const pending = await dash();
+  check("sin elegir cuenta no dice conectado", pending.status === "configured" && pending.message.includes("Elige"), pending);
+  const accounts = (await owner.must("/api/google/resources?service=ads")).resources;
+  check("lista las cuentas con anuncios; una cancelada no estorba", accounts.length === 1 && accounts[0].id === "1000000001:2000000002" && accounts[0].name === "Casas del Mar (MXN)" && accounts[0].group === "Agencia", accounts);
+  check("una cuenta ajena se rechaza", (await owner.call("/api/google/resources", "POST", { service: "ads", id: "9999999999" })).status === 422);
+  await page.reload();
+  const adsCard = page.locator('[data-google-service="ads"]');
+  const ago = (days) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+  const costs = async () => (await sql`select date_start::text as day, spend_cents::float8 as cents from campaign_insight where organization_id = ${owner.org} and platform = 'google_ads' order by date_start`).map((row) => `${row.day}:${row.cents}`).join(" ");
+  const until = async (expected) => { for (let n = 0; n < 40 && (await costs()) !== expected; n++) await page.waitForTimeout(250); return (await costs()) === expected; };
+  google.daily = [[ago(30), 10], [ago(3), 20.25], [ago(2), 5]];
+  await adsCard.getByLabel("Elige qué ver").selectOption({ label: "Casas del Mar (MXN)" });
+  await adsCard.getByText("Conectado", { exact: true }).waitFor();
+  const spent = await dash();
+  check("el Dashboard suma todas las páginas y lo que gastó una campaña quitada", spent.status === "connected" && spent.metrics.totals.spend === 125050 && spent.metrics.campaigns.length === 2, spent);
+  check("consulta por la administradora y sin developer token", google.ads.login === "1000000001" && google.ads.customer === "2000000002" && google.ads.token === undefined, google.ads);
+  check("al elegir la cuenta guarda el costo de cada día", await until(`${ago(30)}:1000 ${ago(3)}:2025 ${ago(2)}:500`), await costs());
+  google.daily = [[ago(3), 21]];
+  await owner.must("/api/google/resources", "POST", { service: "ads", id: "1000000001:2000000002" });
+  check("releer la semana corrige, no duplica y conserva lo anterior", await until(`${ago(30)}:1000 ${ago(3)}:2100`), await costs());
+  const traced = async (period) => (await owner.must(`/api/trazabilidad?period=${period}`));
+  const invested = (report) => report.byCampaign.filter((row) => row.platform === "google_ads").reduce((total, row) => total + (row.spendCents ?? 0), 0);
+  const tracedNow = await traced("7d");
+  check("«Del anuncio a la venta» muestra la misma inversión, sin contarla dos veces", invested(tracedNow) === 125050, tracedNow.byCampaign);
+  google.adsError = "USER_PERMISSION_DENIED";
+  const tracedSaved = await traced("90d");
+  check("si Google no contesta se usa lo guardado y se avisa", invested(tracedSaved) === 3100 && tracedSaved.spendState.google === "error", [tracedSaved.byCampaign, tracedSaved.spendState]);
+  google.adsError = "";
+  check("lo de Google no aparece como campaña de Meta", !JSON.stringify((await owner.must("/api/ads/campaigns?period=90d"))).includes("Preventa"));
+  await adsCard.getByText("Ver cifras").click();
+  await adsCard.getByText("1,250.50", { exact: true }).waitFor();
+  check("la tarjeta de Google Ads cabe en el teléfono", await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  if (SHOTS) await adsCard.screenshot({ path: `${SHOTS}/google-ads.png` });
+  const states = await owner.must("/api/settings/connections-status");
+  check("Conexiones muestra la cuenta de Google Ads y no la mezcla con Analytics", states.status.google_ads === "connected" && states.google_ads_customer.startsWith("Casas del Mar") && !states.ga4_property.includes("Casas del Mar"), states);
+  google.adsError = "CLOUD_PROJECT_NOT_APPROVED_FOR_PRODUCTION";
+  const testOnly = await owner.call("/api/google/report?service=ads");
+  check("acceso de prueba: dice qué pedir en Google Cloud", testOnly.status === 409 && testOnly.json.error.message.includes("Explorer"), testOnly.json);
+  google.adsError = "";
+  // Ventas de vuelta a Google Ads.
+  google.ingested = [];
+  const person2 = async (name, phone, click) => {
+    const { contact } = await owner.must("/api/contacts", "POST", { name, phone });
+    if (click) await sql`insert into attribution_event (id, organization_id, contact_id, touch_type, attribution_type, click_id, click_id_type, occurred_at) values (${`atv_${click}`}, ${owner.org}, ${contact.id}, 'last', 'declarado', ${click}, 'gclid', now() - interval '2 days')`;
+    return contact.id;
+  };
+  const close = (id, earningCents) => owner.must(`/api/contacts/${id}/cierres`, "POST", { amountCents: 250_000_000, ...(earningCents ? { earningCents } : {}) });
+  const rows = () => sql`select g.*, l.contact_id from google_conversion g join lead l on l.id = g.lead_id where g.organization_id = ${owner.org} order by g.created_at`;
+  const early = await person2("Antes de conectar", "526641230000", "clic-temprano");
+  await close(early);
+  check("sin conectar la tarjeta no se anota ni se manda nada", (await rows()).length === 0);
+  const sales = await authorize(owner, "ads-ventas", first.id);
+  check("las ventas piden su propio permiso", outcome(sales.done.location) === "ok" && google.consents.at(-1).scope.includes("auth/datamanager"), sales.done.location);
+  const actions = (await owner.must("/api/google/resources?service=ads-ventas")).resources;
+  check("lista solo las conversiones a las que se puede avisar", actions.length === 1 && actions[0].id === "1000000001:2000000002/777" && actions[0].name === "Venta cerrada", actions);
+  await owner.must("/api/google/resources", "POST", { service: "ads-ventas", id: actions[0].id });
+  const buyer = await person2("Compradora", "526641230001", "clic-venta");
+  await close(buyer, 7_500_000);
+  await close(await person2("Sin clic", "526641230002"));
+  const [queued, extra] = await rows();
+  check("una venta con clic de Google queda en espera una hora; sin clic no se anota", queued?.contact_id === buyer && !extra && queued.status === "pending" && google.ingested.length === 0 && (queued.next_run_at - queued.created_at) / 60_000 > 55, [queued, extra]);
+  const sendNow = async () => {
+    await sql`update google_conversion set next_run_at = now() - interval '1 minute' where organization_id = ${owner.org} and next_run_at is not null`;
+    // Sin bloquear: el Google simulado vive en este mismo proceso.
+    await promisify(execFile)("node_modules/.bin/tsx", ["-e", "import('./src/server/google/conversions.ts').then((m) => (m.sendDueGoogleConversions ?? m.default.sendDueGoogleConversions)()).then(() => process.exit(0), (e) => { console.error(e); process.exit(1); })"], { timeout: 60_000 });
+    return rows();
+  };
+  google.managerDown = true;
+  const [retrying] = await sendNow();
+  check("si Google no contesta se reintenta después", google.ingested.length > 0 && retrying.status === "pending" && retrying.attempts === 1 && retrying.next_run_at > new Date(), retrying);
+  google.managerDown = false; google.ingested = [];
+  const [sent] = await sendNow();
+  const [event] = google.ingested[0]?.events ?? [];
+  check("manda el clic y lo que se va a cobrar, no el precio de la propiedad", sent.status === "sent" && event?.adIdentifiers.gclid === "clic-venta" && event.conversionValue === 75_000 && event.currency === "MXN" && event.transactionId === sent.id, google.ingested);
+  check("no manda nombre, teléfono ni correo", !/Compradora|6641230001|@/.test(JSON.stringify(google.ingested)));
+  google.verdict = { requestStatus: "SUCCESS" };
+  check("cuando Google la cuenta, queda contada", (await sendNow())[0].status === "accepted");
+  const doubt = await person2("Dudosa", "526641230003", "clic-dudoso");
+  await close(doubt);
+  await sql`update lead set stage_id = (select s.id from pipeline_stage s where s.organization_id = lead.organization_id and s.pipeline = (select p.pipeline from pipeline_stage p where p.id = lead.stage_id) and s.kind not in ('won', 'lost', 'qualified') order by s.position limit 1) where contact_id = ${doubt}`;
+  google.ingested = [];
+  const corrected = (await sendNow()).find((row) => row.contact_id === doubt);
+  check("una venta corregida a tiempo no se manda", corrected.status === "skipped" && google.ingested.length === 0, corrected);
+  const bad = await person2("Rechazada", "526641230004", "clic-malo");
+  await close(bad, 100_000);
+  await sendNow();
+  google.verdict = { requestStatus: "FAILED", errorInfo: { errorCounts: [{ reason: "PROCESSING_ERROR_REASON_INVALID_GCLID" }] } };
+  const rejected = (await sendNow()).find((row) => row.contact_id === bad);
+  check("si Google la rechaza se dice por qué", rejected.status === "failed" && rejected.error.includes("INVALID_GCLID"), rejected);
+  const results = (await owner.must("/api/google/report?service=ads-ventas&days=7")).report;
+  check("la tarjeta cuenta lo enviado y lo rechazado", results.totals[0].value === 1 && results.totals[3].value === 2 && results.tables[0].rows.length === 2, results);
+  await page.reload();
+  const salesCard = page.locator('[data-google-service="ads-ventas"]');
+  await salesCard.getByText("Ver cifras").click();
+  await salesCard.getByText("Google las contó").waitFor();
+  check("la tarjeta de ventas cabe en el teléfono", await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  if (SHOTS) await salesCard.screenshot({ path: `${SHOTS}/google-ventas.png` });
+  await owner.must("/api/google/disconnect", "POST", { service: "ads-ventas" });
+  check("otro negocio no ve mi cuenta de anuncios", (await other.call("/api/google/resources?service=ads")).status === 409);
+  await owner.must("/api/google/disconnect", "POST", { service: "ads" });
+  check("al quitar Google Ads siguen Analytics y Search Console", (await owner.must("/api/google/connections")).services.length === 2 && (await dash()).status === "disconnected");
 
   check("el regreso de Google sirve una sola vez", outcome((await owner.call(added.back.replace(BASE, ""))).location) !== "ok" || false, added.back);
   const stolen = await authorize(owner, "analytics", null, other);

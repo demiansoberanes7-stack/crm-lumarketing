@@ -130,8 +130,12 @@ export async function loadTrace(organizationId: string, range: { from: number; t
       quotes: [...quotes], closings: [...closings], payments: [...payments], campaigns: [...campaigns], projects: [...projects], spend: [...spend].filter((row) => row.cents > 0 || row.clicks > 0),
     }, links);
   });
-  const meta = facts.spend.length ? "real" as const : "empty" as const;
+  const saved = facts.spend.filter((row) => row.platform === "google_ads");
+  const others = facts.spend.filter((row) => row.platform !== "google_ads");
+  const meta = others.length ? "real" as const : "empty" as const;
   const ads = await google;
-  if (ads?.metrics) facts.spend.push(...ads.metrics.campaigns.map((row) => ({ platform: "google_ads", externalId: row.id, name: row.name, currency: ads.metrics!.currency, cents: Math.round(row.spend * 100), clicks: row.clicks })));
+  // Recién leído gana; si Google no contesta, queda lo guardado cada día. Nunca los dos: sería contar doble.
+  const live = ads?.metrics?.campaigns.map((row) => ({ platform: "google_ads", externalId: row.id, name: row.name, currency: ads.metrics!.currency, cents: row.spend, clicks: row.clicks }));
+  facts.spend = [...others, ...(live ?? saved)];
   return { facts, spendState: { meta, google: !ads || ads.status === "disconnected" ? "disconnected" : ads.status === "error" || ads.status === "configured" ? ads.status : ads.metrics?.campaigns.length ? "real" : "empty", googleMessage: ads?.message ?? null } };
 }

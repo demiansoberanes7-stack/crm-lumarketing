@@ -1,4 +1,4 @@
-# WordPress Panel CRM 3.2.0
+# WordPress Panel CRM 3.3.0
 
 Un solo plugin de WordPress para publicar inventario autorizado y mostrar el panel individual de Lumark CRM. Conserva los shortcodes y la compatibilidad de WordPress Connect.
 
@@ -76,6 +76,9 @@ configurar endpoints, headers ni secretos de firma.
 4. Cada solicitud crea el prospecto en el CRM. Si el teléfono ya existe, se agrega como nota a ese cliente.
 
 ## Registro de cambios
+
+### 3.3.0
+- El formulario dice de qué campaña llegó cada prospecto (UTM e identificadores de clic). Recuerda la campaña mientras la pestaña sigue abierta; con permiso de cookies, 90 días (`ArveoOrigen.permitir()`).
 
 ### 3.2.0
 - Los botones del panel crean prospectos, tareas y ofertas en el CRM.

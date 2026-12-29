@@ -3,7 +3,7 @@
  * Plugin Name: WordPress Panel CRM
  * Plugin URI: https://lumarkpropiedades.com/
  * Description: Un plugin para publicar inventario Lumark CRM y mostrar el panel personal de cada usuario WordPress mediante una clave revocable.
- * Version: 3.2.0
+ * Version: 3.3.0
  * Requires at least: 6.4
  * Requires PHP: 8.1
  * License: MIT
@@ -12,7 +12,7 @@
 
 if (!defined('ABSPATH')) exit;
 
-define('LUMARK_CONNECT_VERSION', '3.2.0');
+define('LUMARK_CONNECT_VERSION', '3.3.0');
 define('LUMARK_CONNECT_FILE', __FILE__);
 define('LUMARK_CONNECT_PATH', plugin_dir_path(__FILE__));
 define('LUMARK_CONNECT_URL', plugin_dir_url(__FILE__));
@@ -69,11 +69,11 @@ function lumark_connect_upgrade_settings(): void {
     $settings = get_option('lumark_connect_settings', null);
     if (!is_array($settings)) return;
     $version = (string) ($settings['lumark_connect_settings_version'] ?? '');
-    if (version_compare($version, '3.2.0', '>=')) return;
+    if (version_compare($version, '3.3.0', '>=')) return;
     if (version_compare($version, '2.5.0', '<')) $settings = lumark_connect_upgrade_fields($settings);
     $current = array_map('strtolower', array_filter(array_intersect_key($settings, LUMARK_CONNECT_OLD_DESIGN), 'is_string'));
     if (array_merge(LUMARK_CONNECT_OLD_DESIGN, $current) === LUMARK_CONNECT_OLD_DESIGN) $settings = array_merge($settings, LUMARK_CONNECT_DESIGN);
-    $settings['lumark_connect_settings_version'] = '3.2.0';
+    $settings['lumark_connect_settings_version'] = '3.3.0';
     update_option('lumark_connect_settings', $settings);
 }
 
@@ -153,7 +153,7 @@ function lumark_connect_activate(): void {
         'image_ratio' => '4 / 3',
         'box_shadow' => '0 2px 12px rgba(0,0,0,.08)',
         'custom_css' => '',
-        'lumark_connect_settings_version' => '3.2.0',
+        'lumark_connect_settings_version' => '3.3.0',
     ] + LUMARK_CONNECT_DESIGN);
     add_option(Lumark_Connect_Permissions::CONNECTIONS_OPTION, []);
     add_option('lumark_connect_inventory', ['items' => [], 'total' => 0, 'synced_at' => 0]);

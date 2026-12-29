@@ -8,34 +8,42 @@ afterEach(() => {
 
 const CREDS = {
   customerId: "123-456-7890",
-  developerToken: "dev-token-123",
   clientId: "client-id-abc",
   clientSecret: "client-secret-xyz",
 };
 
 describe("testGoogleAdsConnection con refresh token (OAuth real)", () => {
-  it("intercambia el refresh token y confirma acceso real vía listAccessibleCustomers", async () => {
-    const fetchMock = vi.fn().mockImplementation(async (input: string | URL) => {
-      const url = String(input);
-      if (url.includes("oauth2.googleapis.com/token")) {
-        return Response.json({ access_token: "access-token-123", expires_in: 3599 });
-      }
-      if (url.includes("customers:listAccessibleCustomers")) {
-        return Response.json({ resourceNames: ["customers/1234567890"] });
-      }
-      return Response.json({ message: "inesperado" }, { status: 500 });
-    });
+  const google = (answer: () => Response) => {
+    const fetchMock = vi.fn().mockImplementation(async (input: string | URL) =>
+      String(input).includes("oauth2.googleapis.com/token") ? Response.json({ access_token: "access-token-123", expires_in: 3599 }) : answer());
     vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  };
+  const failure = (code: Record<string, string>, status: number) => Response.json([{ error: { code: status, message: "x", details: [{ errors: [{ errorCode: code, message: "x" }] }] } }], { status });
 
+  it("lee la cuenta indicada con la versión vigente y sin developer token", async () => {
+    const fetchMock = google(() => Response.json([{ results: [{ customer: { descriptiveName: "Mi cuenta", currencyCode: "MXN" } }] }]));
     const result = await testGoogleAdsConnection({ ...CREDS, refreshToken: "1//0g-refresh" });
-    expect(result.status).toBe("connected");
-    expect(result.message).toContain("1 cuenta");
+    expect(result).toEqual({ status: "connected", message: "Cuenta leída: Mi cuenta, en MXN." });
+    const [url, init] = fetchMock.mock.calls.at(-1)!;
+    expect(url).toBe("https://googleads.googleapis.com/v26/customers/1234567890/googleAds:searchStream");
+    expect(init.headers).toEqual({ authorization: "Bearer access-token-123", "login-customer-id": "1234567890", "content-type": "application/json" });
+  });
 
-    const listCall = fetchMock.mock.calls.find(([u]) => String(u).includes("listAccessibleCustomers"));
-    expect(listCall).toBeTruthy();
-    const headers = listCall?.[1]?.headers as Record<string, string>;
-    expect(headers["Authorization"]).toBe("Bearer access-token-123");
-    expect(headers["developer-token"]).toBe("dev-token-123");
+  it("no dice «conectado» si Google responde sin datos de la cuenta", async () => {
+    google(() => Response.json([]));
+    expect((await testGoogleAdsConnection({ ...CREDS, refreshToken: "r" })).status).toBe("error");
+  });
+
+  it.each([
+    [{ authorizationError: "CLOUD_PROJECT_NOT_APPROVED_FOR_PRODUCTION" }, 403, "Explorer"],
+    [{ authorizationError: "USER_PERMISSION_DENIED" }, 403, "Customer ID"],
+    [{ requestError: "UNSUPPORTED_VERSION" }, 400, "apagó la versión"],
+  ])("explica qué hacer con %o", async (code, status, text) => {
+    google(() => failure(code as Record<string, string>, status));
+    const result = await testGoogleAdsConnection({ ...CREDS, refreshToken: "r" });
+    expect(result.status).toBe("error");
+    expect(result.message).toContain(text);
   });
 
   it("invalid_grant del refresh token se explica como acceso revocado", async () => {

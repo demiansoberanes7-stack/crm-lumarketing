@@ -25,6 +25,7 @@ import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { linkTouches, saveAdTree } from "@/server/attribution/ad-tree";
 import { ACQUISITION_CHANNELS } from "@/lib/acquisition-channel";
+import type { WebTracking } from "@/lib/web-tracking";
 import { hasUtm, parseClickId, parseUtmParams, type UtmParams } from "@/lib/utm";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -453,4 +454,22 @@ export async function recordDeclaredTouch(input: {
   } catch (err) {
     console.error("[attribution] No se pudo registrar el toque declarado:", err);
   }
+}
+
+/**
+ * Formulario de un sitio propio (WordPress o Monitoreo web). Solo anota algo si
+ * la visita traía campaña: sin ella, el contacto conserva «sitio web» como
+ * origen y no se supone nada. A quien ya existía se le suma la llegada; su
+ * primer origen no cambia.
+ */
+export async function recordWebTouch(input: { organizationId: string; contactId: string; isNew: boolean; tracking: WebTracking; dedupeKey: string | null }): Promise<void> {
+  const seen = input.tracking;
+  if (!seen || !(seen.click_id || seen.utm_source || seen.utm_medium || seen.utm_campaign || seen.utm_content || seen.utm_term)) return;
+  await recordDeclaredTouch({
+    organizationId: input.organizationId, contactId: input.contactId, isNew: input.isNew, dedupeKey: input.dedupeKey,
+    source: seen.utm_source || "landing", medium: "sitio_web", campaignName: seen.utm_campaign || null,
+    utms: { utmSource: seen.utm_source || null, utmMedium: seen.utm_medium || null, utmCampaign: seen.utm_campaign || null, utmContent: seen.utm_content || null, utmTerm: seen.utm_term || null },
+    ...(seen.click_id && seen.click_id_type ? { clickId: seen.click_id, clickIdType: seen.click_id_type } : {}),
+    landingPath: seen.path || null,
+  });
 }
