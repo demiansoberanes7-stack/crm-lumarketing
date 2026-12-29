@@ -1,3 +1,4 @@
+import { reachedUsAsC } from "@/server/prospects";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { joinPeople, type TraceCampaign, type TraceFacts, type TraceMoney, type TracePerson, type TraceProject, type TraceQuote, type TraceSpend, type TraceTouch } from "@/lib/trace-report";
@@ -29,7 +30,7 @@ export async function loadTrace(organizationId: string, range: { from: number; t
       left join expediente x on x.id = p.expediente_id and x.organization_id = ${org}
       left join project pr on pr.id = p.project_id and pr.organization_id = ${org}`;
     const found = await db.execute<{ id: string }>(sql`
-      select c.id from contact c where c.organization_id = ${org} and ${notLab} ${advisorId ? sql`and c.assigned_user_id = ${advisorId}` : sql``}
+      select c.id from contact c where c.organization_id = ${org} and ${notLab} and ${reachedUsAsC} ${advisorId ? sql`and c.assigned_user_id = ${advisorId}` : sql``}
         and (${inside("c.created_at")} or (${inside("c.closed_at")})
           or exists (select 1 from quote q where q.organization_id = ${org} and q.contact_id = c.id and q.archived_at is null and ((${inside("q.accepted_at")}) or (q.status = 'sent' and ${inside("q.created_at")})))
           or exists (select 1 from expediente e where e.organization_id = ${org} and e.contact_id = c.id and ${inside("e.closed_at")})

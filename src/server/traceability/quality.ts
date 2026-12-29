@@ -1,3 +1,4 @@
+import { reachedUsAsC } from "@/server/prospects";
 import { sql, type SQL } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { pairConfidence, syncLine, SYNC_LIMITS, type QualityCheck, type QualityPair, type QualityRecord, type QualityResponse } from "@/lib/trace-quality";
@@ -13,7 +14,7 @@ const day = (column: string) => sql.raw(`to_char(${column}, 'DD/MM/YYYY')`);
 const pesos = (column: string) => sql.raw(`'$' || to_char(${column} / 100.0, 'FM999,999,999,990.00')`);
 
 function rules(org: string): Rule[] {
-  const contacts = sql`from contact c where c.organization_id = ${org} and c.archived_at is null and ${notLab}`;
+  const contacts = sql`from contact c where c.organization_id = ${org} and c.archived_at is null and ${notLab} and ${reachedUsAsC}`;
   const link = sql`'/contacts?contact=' || c.id`;
   const sold = sql`(exists (select 1 from quote q where q.organization_id = ${org} and q.contact_id = c.id and q.status = 'accepted') or c.closed_at is not null)`;
   const known = sql`exists (select 1 from attribution_event a where a.organization_id = ${org} and a.contact_id = c.id and (a.channel_id is not null or a.medium = 'sitio_web' or a.campaign_external_id is not null or a.campaign_id is not null or nullif(a.campaign_name, '') is not null or nullif(a.utm_campaign, '') is not null or a.ad_external_id is not null or a.click_id is not null))`;
@@ -98,7 +99,7 @@ async function duplicatePairs(org: string): Promise<QualityPair[]> {
       select c.id, coalesce(nullif(trim(c.name), ''), 'Sin nombre') as name, c.channel, c.phone,
         case when length(regexp_replace(coalesce(c.phone, ''), '[^0-9]', '', 'g')) >= 10 then right(regexp_replace(c.phone, '[^0-9]', '', 'g'), 10) end as phone_key,
         case when c.ficha ->> 'email' like '%_@_%' then lower(trim(c.ficha ->> 'email')) end as email_key
-      from contact c where c.organization_id = ${org} and c.archived_at is null and ${notLab}
+      from contact c where c.organization_id = ${org} and c.archived_at is null and ${notLab} and ${reachedUsAsC}
     ), pairs as (
       select a.id as a, b.id as b, 'telefono' as signal from people a join people b on a.phone_key = b.phone_key and a.id < b.id
       union select a.id, b.id, 'correo' from people a join people b on a.email_key = b.email_key and a.id < b.id

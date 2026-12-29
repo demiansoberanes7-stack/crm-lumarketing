@@ -160,6 +160,37 @@ try {
   await page.locator('[data-inline-field="Teléfono"] button').tap();
   await page.waitForTimeout(200);
   check("al corregir, el campo usa todo el ancho", (await page.locator('[data-inline-field="Teléfono"]').boundingBox()).width > 280);
+  check("la ficha del prospecto va sin círculo de iniciales", (await page.getByRole("dialog").locator(".form-dialog-header [aria-hidden]").filter({ hasText: /^[A-Z]{2}$/ }).count()) === 0);
+
+  // ── Prospectos: quien comenta no entra, y se eligen varios para quitarlos ──
+  await query(`insert into contact (id, organization_id, channel, wa_identity, name) values ('ct_coment_${run}', $1, 'comments', 'fbc:9001', 'Quien Comenta'), ('ct_msn_${run}', $1, 'messenger', 'fb:9002', 'Quien Escribe'), ('ct_masa_${run}', $1, 'instagram', 'ig:9003', 'Otra Persona')`, [me.org]);
+  const names = async () => (await call("/api/contacts?estado=prospecto&limit=200")).contacts.map((contact) => contact.name);
+  const listed = await names();
+  check("un comentario no crea un prospecto; un mensaje de Messenger o Instagram sí", !listed.includes("Quien Comenta") && listed.includes("Quien Escribe") && listed.includes("Otra Persona"), listed);
+  await page.goto("/prospectos");
+  await page.getByRole("button", { name: "Seleccionar", exact: true }).tap();
+  await page.getByRole("button", { name: "Elegir a Quien Escribe" }).tap();
+  await page.getByRole("button", { name: "Elegir a Otra Persona" }).tap();
+  const bar = page.getByRole("toolbar", { name: "Elegidos" });
+  check("dice cuántos van", (await bar.innerText()).includes("2 elegidos"), await bar.innerText());
+  check("cabe a lo ancho al elegir", await fits());
+  await shot("prospectos-elegidos");
+  await bar.getByRole("button", { name: "Todos" }).tap();
+  await bar.getByText(`${listed.length} elegidos`).waitFor();
+  await page.getByRole("button", { name: "Elegir a Ana Prueba" }).tap();
+  await bar.getByText(`${listed.length - 1} elegidos`).waitFor();
+  await bar.getByRole("button", { name: "Todos" }).tap();
+  await bar.getByText(`${listed.length} elegidos`).waitFor();
+  await bar.getByRole("button", { name: "Ninguno" }).tap();
+  await page.getByRole("button", { name: "Elegir a Quien Escribe" }).tap();
+  await page.getByRole("button", { name: "Elegir a Otra Persona" }).tap();
+  await bar.getByRole("button", { name: "Eliminar" }).tap();
+  await page.getByRole("button", { name: "Eliminar 2 prospectos" }).tap();
+  await bar.waitFor({ state: "detached" });
+  const left = await names();
+  check("se quitan los elegidos y nadie más", left.length === listed.length - 2 && left.includes("Ana Prueba"), left);
+  const [{ n }] = await query(`select count(*)::int as n from contact where id in ('ct_msn_${run}', 'ct_masa_${run}') and archived_at is not null`);
+  check("se archivan, no se pierden", n === 2, n);
   await page.goto("/contacts");
   await page.getByRole("button", { name: /Ver ficha de Leo Cliente/ }).tap();
   await page.locator("[data-contact-contract]").waitFor();

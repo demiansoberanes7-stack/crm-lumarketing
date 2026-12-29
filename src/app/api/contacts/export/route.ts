@@ -1,4 +1,5 @@
-import { desc, eq, isNotNull, isNull } from "drizzle-orm";
+import { reachedUs } from "@/server/prospects";
+import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { apiError, withAuth } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
@@ -49,7 +50,7 @@ export const GET = withAuth(async (session, req: Request) => {
         schema.contact.organizationId,
         session.organizationId,
         soloClientes ? isNotNull(schema.contact.customerSince) : undefined,
-        soloProspectos ? isNull(schema.contact.customerSince) : undefined
+        soloProspectos ? and(isNull(schema.contact.customerSince), reachedUs()) : undefined
       )
     )
     .orderBy(desc(schema.contact.updatedAt))
