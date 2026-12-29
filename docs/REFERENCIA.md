@@ -6,11 +6,11 @@
 | Qué | Cuántas |
 | --- | --- |
 | Pantallas | 103 |
-| Direcciones de API | 400 |
+| Direcciones de API | 401 |
 | Tablas declaradas en `schema.ts` | 188 |
 | Migraciones registradas | 182 (última: `0191_social_text_video`, `when` 1798700000048) |
 | Procesos de fondo | 25 |
-| Variables de entorno | 87 |
+| Variables de entorno | 86 |
 
 ## Pantallas
 
