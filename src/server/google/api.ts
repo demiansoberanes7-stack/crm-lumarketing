@@ -1,7 +1,7 @@
 import { classifyGoogleError, isRetryable, type GoogleService } from "@/lib/google-services";
 import { accessToken, GoogleError } from "./connections";
 
-const HOSTS = { data: "https://analyticsdata.googleapis.com", admin: "https://analyticsadmin.googleapis.com", search: "https://www.googleapis.com", ads: "https://googleads.googleapis.com" } as const;
+const HOSTS = { data: "https://analyticsdata.googleapis.com", admin: "https://analyticsadmin.googleapis.com", search: "https://www.googleapis.com", ads: "https://googleads.googleapis.com", manager: "https://datamanager.googleapis.com" } as const;
 const TIMEOUT_MS = 30_000;
 /** En las pruebas, todas las APIs las atiende un servidor local. */
 const base = (host: keyof typeof HOSTS) => { const mock = process.env.GOOGLE_APIS_BASE_URL?.replace(/\/+$/, ""); return mock ? `${mock}/${host}` : HOSTS[host]; };

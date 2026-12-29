@@ -1,6 +1,8 @@
 import type { GoogleResource, GoogleService } from "@/lib/google-services";
-import { adsAccounts, adsSearch, campaignQuery, inUse, type AdsCampaignRow } from "./ads";
+import { isResultService } from "@/lib/google-services";
+import { adsAccounts, adsSearch, campaignQuery, conversionActions, inUse, type AdsCampaignRow } from "./ads";
 import { googleApi, type GoogleTarget } from "./api";
+import { resultsReport } from "./conversions";
 import { chooseResource, GoogleError, markSynced, serviceLink } from "./connections";
 
 const MAX_PAGES = 10;
@@ -30,7 +32,7 @@ async function targetFor(organizationId: string, service: GoogleService) {
   if (!link) throw new GoogleError("needs_reauth");
   return { link, target: { organizationId, connectionId: link.connectionId, service, file: link.file } };
 }
-const DISCOVER = { analytics: analyticsProperties, "search-console": searchSites, ads: adsAccounts } as const;
+const DISCOVER = { analytics: analyticsProperties, "search-console": searchSites, ads: adsAccounts, "ads-ventas": conversionActions, "ads-calificados": conversionActions } as const;
 const discover = (target: GoogleTarget) => DISCOVER[target.service](target);
 
 /** Lo que esa cuenta puede ver de verdad, preguntado a Google en el momento. */
@@ -120,6 +122,8 @@ const REPORT = { analytics: analyticsReport, "search-console": searchReport, ads
 export async function googleReport(organizationId: string, service: GoogleService, days: number): Promise<GoogleReport | null> {
   const { link, target } = await targetFor(organizationId, service);
   if (!link.resourceId) return null;
+  // Estas cifras son de lo que mandó el CRM: están aquí, no en Google.
+  if (isResultService(service)) return resultsReport(organizationId, service, days);
   const report = await REPORT[service](target, link.resourceId, days);
   await markSynced(organizationId, service);
   return report;

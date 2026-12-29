@@ -65,3 +65,20 @@ export const campaignQuery = (startDate: string, endDate: string) =>
 /** Lo mismo, separado por día de la cuenta. Google omite los días sin actividad. */
 export const dailyCampaignQuery = (startDate: string, endDate: string) =>
   campaignQuery(startDate, endDate).replace("SELECT ", "SELECT segments.date, ");
+
+type ActionRow = { conversionAction?: { id?: string; name?: string } };
+/** Conversiones a las que se les puede avisar desde fuera: en Google Ads son las de «importar desde clics». */
+export async function conversionActions(target: GoogleTarget): Promise<GoogleResource[]> {
+  const accounts = await adsAccounts(target);
+  const found = await Promise.all(accounts.map(async (account) =>
+    (await adsSearch<ActionRow>(target, account.id, "SELECT conversion_action.id, conversion_action.name FROM conversion_action WHERE conversion_action.status = 'ENABLED' AND conversion_action.type = 'UPLOAD_CLICKS'"))
+      .flatMap(({ conversionAction: item }) => (item?.id ? [{ id: `${account.id}/${item.id}`, name: item.name || `Conversión ${item.id}`, group: account.name }] : []))));
+  return found.flat();
+}
+/** «administradora:cuenta/conversión», como se guarda al elegirla. */
+export function conversionDestination(resourceId: string) {
+  const [account = "", action = ""] = resourceId.split("/");
+  const { login, customer } = parts(account);
+  const ads = (accountId: string) => ({ accountType: "GOOGLE_ADS", accountId });
+  return { operatingAccount: ads(customer), loginAccount: ads(login), productDestinationId: action };
+}
