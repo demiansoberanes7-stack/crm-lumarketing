@@ -18,7 +18,7 @@ await context.request.post("/api/auth/sign-in/email", { headers: { origin: BASE 
 await context.addInitScript(() => {
   window.__m = { lcp: 0, cls: 0, long: 0, block: 0, inp: 0 };
   const watch = (type, use, extra = {}) => { try { new PerformanceObserver((list) => list.getEntries().forEach(use)).observe({ type, buffered: true, ...extra }); } catch { /* no disponible */ } };
-  watch("largest-contentful-paint", (entry) => { window.__m.lcp = entry.startTime; });
+  watch("largest-contentful-paint", (entry) => { window.__m.lcp = entry.startTime; window.__m.lcpEl = `${entry.element?.tagName ?? ""} ${(entry.url || entry.element?.textContent || "").slice(0, 60)}`; });
   watch("layout-shift", (entry) => { if (!entry.hadRecentInput) window.__m.cls += entry.value; });
   watch("longtask", (entry) => { window.__m.long += entry.duration; window.__m.block += Math.max(0, entry.duration - 50); });
   watch("event", (entry) => { if (entry.interactionId) window.__m.inp = Math.max(window.__m.inp, entry.duration); }, { durationThreshold: 16 });
@@ -70,7 +70,7 @@ for (const path of ["/dashboard", "/inbox", "/contacts", "/catalog"]) {
   const ready = await settle(started);
   const vitals = await page.evaluate(() => { const nav = performance.getEntriesByType("navigation")[0]; const fcp = performance.getEntriesByName("first-contentful-paint")[0]; return { ...window.__m, ttfb: nav.responseStart, fcp: fcp?.startTime ?? 0 }; });
   const js = requests.filter((item) => /\.js/.test(item.url));
-  report.entradas.push({ path, listo: ready, ttfb: vitals.ttfb, fcp: vitals.fcp, lcp: vitals.lcp, cls: vitals.cls, bloqueo: vitals.block, js: js.reduce((sum, item) => sum + item.bytes, 0), peticiones: requests.length });
+  report.entradas.push({ path, listo: ready, ttfb: vitals.ttfb, fcp: vitals.fcp, lcp: vitals.lcp, cls: vitals.cls, lcpElemento: vitals.lcpEl, bloqueo: vitals.block, js: js.reduce((sum, item) => sum + item.bytes, 0), peticiones: requests.length });
 }
 for (let round = 0; round < 2; round++) for (const path of MODULES) {
   const link = page.locator(`#menu-principal a[href="${path}"]`).first();
@@ -108,5 +108,5 @@ for (let round = 0; round < 2; round++) for (const path of MODULES) {
 }
 await browser.close();
 if (process.argv[2]) writeFileSync(process.argv[2], JSON.stringify(report, null, 1));
-for (const item of report.entradas) console.log(`${item.path.padEnd(18)} listo ${item.listo} ms · TTFB ${Math.round(item.ttfb)} · FCP ${Math.round(item.fcp)} · LCP ${Math.round(item.lcp)} · CLS ${item.cls.toFixed(3)} · bloqueo ${Math.round(item.bloqueo)} · JS ${Math.round(item.js / 1024)} KB · ${item.peticiones} peticiones`);
+for (const item of report.entradas) console.log(`${item.path.padEnd(18)} listo ${item.listo} ms · TTFB ${Math.round(item.ttfb)} · FCP ${Math.round(item.fcp)} · LCP ${Math.round(item.lcp)} (${item.lcpElemento}) · CLS ${item.cls.toFixed(3)} · bloqueo ${Math.round(item.bloqueo)} · JS ${Math.round(item.js / 1024)} KB · ${item.peticiones} peticiones`);
 for (const { path, sinMenu, primera, regreso } of report.modulos) console.log(sinMenu ? `${path} (no está en el menú)` : `${path.padEnd(18)} 1ª a la vista ${primera.visible}, completo ${primera.listo} ms (responde ${primera.respuesta}, bloqueo ${primera.bloqueo}, CLS ${primera.cls}, ${primera.nodos} nodos, JS ${Math.round(primera.js / 1024)} KB, ${primera.apis.length} APIs) · otra vez a la vista ${regreso?.visible}, completo ${regreso?.listo} ms (bloqueo ${regreso?.bloqueo})`);
