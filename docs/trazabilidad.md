@@ -76,9 +76,9 @@ lista que se abre al tocarlo salen de la misma función.
 
 | Número | Regla |
 |---|---|
-| Prospectos | contactos creados en el período, sin archivados ni pruebas del Laboratorio |
-| Venta | cotización aceptada o expediente cerrado, en su fecha. Si solo existe la marca de cierre, venta sin monto |
-| Contratado | total de esas ventas en pesos. Las de otra moneda se cuentan aparte y no se suman |
+| Prospectos | contactos creados en el período, sin archivados, sin pruebas del Laboratorio y sin quien solo dejó un comentario o una reseña |
+| Venta | cotización aceptada, expediente cerrado o cierre registrado en la ficha, en su fecha. Un cierre que viene de una cotización cuenta una vez. Si solo existe la marca de cierre, venta sin monto |
+| Contratado | total de esas ventas en pesos. Un cierre vale lo que se va a cobrar por él, no el precio de la propiedad. Las de otra moneda se cuentan aparte y no se suman |
 | Cobrado | pagos en pesos con fecha del período, cada uno una vez. Los de otra moneda se cuentan aparte y no se suman |
 | Inversión | lo que reportan Meta Ads y Google Ads. Con dos monedas no se suma |
 | Costo por prospecto y por cliente | inversión entre los prospectos o clientes de las campañas que reportan inversión |
