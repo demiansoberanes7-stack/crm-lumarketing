@@ -120,10 +120,10 @@ export function ContactRecordFields({ contact, stage, tones, isAdmin, contactTyp
       <RecordHero
         className="mb-3"
         data-contact-summary
-        lead={<RecordIcon icon={Target} className="h-12 w-12 rounded-[14px]" />}
+        lead={<RecordIcon icon={Target} className="h-12 w-12 rounded-[14px] max-md:h-10 max-md:w-10" />}
         aside={contact.amountCents == null ? null : <>
           <p className="text-xs text-text-2">Monto</p>
-          <p className="text-base font-bold tabular-nums text-success-text">{formatMoneyCents(contact.amountCents, "MXN")}</p>
+          <p className="text-base font-bold tabular-nums text-success-text max-md:text-sm">{formatMoneyCents(contact.amountCents, "MXN")}</p>
         </>}
         footer={<>
           <Pill>{contactTypeLabels[tipo as keyof ContactTypeLabels] ?? tipo}</Pill>
@@ -132,7 +132,7 @@ export function ContactRecordFields({ contact, stage, tones, isAdmin, contactTyp
         </>}
       >
         <p className="text-xs text-text-2">Va en la etapa</p>
-        <p className="break-words text-lg font-bold leading-snug">{stage?.name ?? contact.stageName ?? "Sin etapa"}</p>
+        <p className="break-words text-lg font-bold leading-snug max-md:text-[15px]">{stage?.name ?? contact.stageName ?? "Sin etapa"}</p>
       </RecordHero>
 
       <RecordSection icon={UserRound} title="Datos básicos" data-contact-record>
@@ -194,7 +194,7 @@ export function ContactRecordFields({ contact, stage, tones, isAdmin, contactTyp
 
       {/* Los datos para contrato se piden cuando ya es cliente. */}
       {contact.estado === "cliente" && <details className="record-section mt-3" data-contact-contract>
-        <summary className="cursor-pointer text-base font-bold"><span className="inline-flex w-[calc(100%-1.5rem)] items-center gap-3 align-middle"><RecordIcon icon={FileText} />Datos del contrato</span></summary>
+        <summary className="cursor-pointer text-base font-bold max-md:text-sm"><span className="inline-flex w-[calc(100%-1.5rem)] items-center gap-3 align-middle"><RecordIcon icon={FileText} />Datos del contrato</span></summary>
         <p data-contract-missing className={`my-3 rounded-md border p-2 text-xs ${missing.length ? "border-warning-soft bg-warning-tint text-warning-text" : "border-success-soft bg-success-tint text-success-text"}`}>
           {missing.length ? `Para el contrato falta: ${missing.join(", ")}.` : "El contrato de este cliente se llenará completo."}
         </p>

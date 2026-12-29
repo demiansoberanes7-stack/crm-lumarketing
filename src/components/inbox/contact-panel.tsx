@@ -11,7 +11,6 @@ import type {
 } from "@/lib/types";
 import { CHANNEL_LABEL, isAgentCapableChannel, isChannel, type Channel } from "@/lib/channels";
 import { cn, formatPhone } from "@/lib/utils";
-import { ContactAvatar } from "@/components/avatar";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { FichaPanel } from "@/components/ficha-panel";
@@ -239,21 +238,12 @@ export function ContactPanel({
       <div className="flex-1 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)]">
         {/* Contacto */}
         <section className="border-b p-4">
-          <div className="flex items-center gap-3">
-            <ContactAvatar
-              name={conversation.contact.name}
-              seed={conversation.contact.id}
-              size="md"
-            />
-            <div className="min-w-0">
-              <p className="truncate text-sm font-bold tracking-tight">
-                {conversation.contact.name}
-              </p>
-              <p className="text-xs text-text-3">
-                {formatPhone(conversation.contact.phone)}
-              </p>
-            </div>
-          </div>
+          <p className="truncate text-sm font-bold tracking-tight">
+            {conversation.contact.name}
+          </p>
+          <p className="text-xs text-text-3">
+            {formatPhone(conversation.contact.phone)}
+          </p>
 
           <div className="mt-3">
             <MemberPicker

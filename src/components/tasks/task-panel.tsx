@@ -210,7 +210,7 @@ export function TaskRow({ task, members, onUpdated, showProject, archived = fals
       <RecordHero lead={task.dueDate
         ? <DateTile top={new Date(task.dueDate).toLocaleDateString("es-MX", { month: "short", timeZone: "UTC" }).replace(".", "")} day={Number(task.dueDate.slice(8, 10))} tone={overdue ? "danger" : undefined} />
         : <RecordIcon icon={CalendarDays} className="h-12 w-12 rounded-[14px]" />}>
-        <p className={`text-base font-bold leading-snug ${overdue ? "text-danger-text" : ""}`}>{dueText}</p>
+        <p className={`text-base font-bold leading-snug max-md:text-[15px] ${overdue ? "text-danger-text" : ""}`}>{dueText}</p>
         {showProject && (task.projectId
           ? <Link href={`/projects?projectId=${encodeURIComponent(task.projectId)}&taskId=${encodeURIComponent(task.id)}`} className="text-sm underline">{task.projectName}</Link>
           : <span className="text-sm text-muted-foreground">Sin proyecto</span>)}

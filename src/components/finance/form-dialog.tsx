@@ -52,6 +52,8 @@ export function FormDialog({ title, description, submitLabel, busy, error, onSub
         tabIndex={-1}
         noValidate
         onSubmit={submit}
+        // Abierta sobre una ficha, Escape cierra solo esta ventana.
+        onKeyDown={(event) => { if (event.key === "Escape" && !event.defaultPrevented) { event.stopPropagation(); onClose(); } }}
         className="sheet sheet-flush flex max-h-[92dvh] w-full max-w-md flex-col rounded-t-2xl border bg-card shadow-xl outline-none sm:rounded-2xl"
       >
         <div className="sheet-head flex items-start justify-between gap-3 border-b px-4 py-4 sm:px-5">

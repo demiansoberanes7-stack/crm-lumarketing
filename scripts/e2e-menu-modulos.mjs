@@ -56,10 +56,10 @@ try {
   await tapUntil(page.getByText("Luis Proveedor").first(), services);
   await services.getByText("Impresión de lona", { exact: true }).first().waitFor();
   const brief = await services.innerText();
-  check("a la vista solo nombre, costo y ganancia", ["Impresión de lona", "$1,000.00", "$400.00"].every((part) => brief.includes(part)) && !brief.includes("$1,400.00") && !brief.includes("Eliminar"), brief);
+  check("a la vista solo nombre, costo de venta y ganancia", ["Impresión de lona", "$1,400.00", "$400.00"].every((part) => brief.includes(part)) && !brief.includes("$1,000.00") && !brief.includes("Eliminar"), brief);
   await services.locator("[data-supplier-offer] > button").first().tap();
   const text = await services.innerText();
-  check("se ve cuánto cuesta, cuánto ganamos y a cuánto se vende", ["$1,000.00", "$400.00", "$1,400.00", "40%"].every((part) => text.includes(part)), text);
+  check("la ficha no enseña lo que cobra el proveedor", ["$400.00", "$1,400.00", "Costo de venta"].every((part) => text.includes(part)) && !text.includes("$1,000.00"), text);
   const above = await page.evaluate(() => document.querySelector("[data-supplier-services]").getBoundingClientRect().top < document.querySelector("[data-supplier-record]").getBoundingClientRect().top);
   check("los servicios van antes que los datos", above);
   await shot("proveedor-servicios");
@@ -72,10 +72,11 @@ try {
     await input.press("Enter");
     return (await done).status();
   };
+  await services.getByText("Cambiar precio").tap();
   check("el costo del servicio se corrige tocándolo", await tapField("Nos cuesta", "2,000") === 200);
-  await services.getByText("$2,800.00").waitFor();
+  await services.getByText("$2,800.00").first().waitFor();
   check("y el precio se recalcula solo", (await services.innerText()).includes("$800.00"));
-  check("la ganancia también", await tapField("Ganancia (%)", "50") === 200 && await services.getByText("$3,000.00").waitFor().then(() => true, () => false));
+  check("la ganancia también", await tapField("Ganancia (%)", "50") === 200 && await services.getByText("$3,000.00").first().waitFor().then(() => true, () => false));
   const phoneField = page.locator('[data-supplier-record] [data-inline-field="Teléfono"]');
   await phoneField.scrollIntoViewIfNeeded();
   const target = await phoneField.getByRole("button").boundingBox();

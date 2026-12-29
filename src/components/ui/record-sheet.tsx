@@ -14,8 +14,8 @@ const TILE = "grid shrink-0 place-items-center";
 /** Icono blanco sobre el color de la marca: encabeza un grupo. */
 export function RecordIcon({ icon: Icon, className }: { icon: LucideIcon; className?: string }) {
   return (
-    <span className={cn(TILE, "h-10 w-10 rounded-[12px] bg-brand text-brand-fg", className)} aria-hidden>
-      <Icon className="h-5 w-5" strokeWidth={1.9} />
+    <span className={cn(TILE, "h-10 w-10 rounded-[12px] bg-brand text-brand-fg max-md:h-8 max-md:w-8 max-md:rounded-[10px]", className)} aria-hidden>
+      <Icon className="h-5 w-5 max-md:h-4 max-md:w-4" strokeWidth={1.9} />
     </span>
   );
 }
@@ -60,7 +60,7 @@ export function RecordSection({ icon, title, aside, children, className, ...prop
     <section {...props} className={cn("record-section", className)}>
       <div className="mb-2.5 flex items-center gap-3">
         <RecordIcon icon={icon} />
-        <h3 className="min-w-0 flex-1 text-base font-bold">{title}</h3>
+        <h3 className="min-w-0 flex-1 text-base font-bold max-md:text-sm">{title}</h3>
         {aside}
       </div>
       {children}
