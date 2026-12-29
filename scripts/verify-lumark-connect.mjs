@@ -22,6 +22,7 @@ const files = [
   "assets/lumark-admin.js",
   "assets/lumark-connect.css",
   "assets/lumark-connect.js",
+  "assets/lumark-origen.js",
   "readme.txt",
 ];
 for (const file of files) {

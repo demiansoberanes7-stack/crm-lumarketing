@@ -25,6 +25,7 @@ const files = [
   "assets/wppc-panel.css",
   "assets/wppc-panel.js",
   "assets/lumark-connect.js",
+  "assets/lumark-origen.js",
   "readme.txt",
 ];
 

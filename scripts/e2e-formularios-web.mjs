@@ -148,6 +148,10 @@ try {
   check("una conexión nueva recibe formularios sin configurar nada más", integration.permissions.includes("lead.create"));
   check("acepta la solicitud", (await wordpress({ name: "Walter WordPress", phone: "6641110104", message: "Busco terreno", consent: true })).status === 201);
   await arrives("WordPress", "Walter WordPress", "Busco terreno");
+  check("con campaña también se acepta", (await wordpress({ name: "Wanda Campaña", phone: "6641110105", consent: true, tracking: { utm_source: "facebook", utm_campaign: "wp-e2e", click_id: "clic-wp", click_id_type: "fbclid", path: "/contacto" } })).status === 201);
+  const wanda = (await call("/api/contacts?estado=prospecto&q=Wanda")).contacts[0];
+  const touches = (await call(`/api/contacts/${wanda.id}/trayecto`)).touches;
+  check("WordPress dice de qué campaña llegó", touches[0]?.campaign === "wp-e2e" && JSON.stringify(touches[0].ids).includes("clic-wp"), touches);
 } finally {
   await browser.close();
   site?.close();

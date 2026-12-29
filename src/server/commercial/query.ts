@@ -215,7 +215,7 @@ export async function queryCommercial(
         .select({ total: sql<number>`coalesce(sum(${schema.expense.monto}), 0)` })
         .from(schema.expense)
         .where(and(orgScope(schema.expense.organizationId), eq(schema.expense.currency, "MXN"), gte(schema.expense.fecha, from), lte(schema.expense.fecha, to))),
-      // Gasto real persistido por el poller de Meta Ads (no el presupuesto planeado).
+      // Gasto real persistido cada día, de Meta Ads y Google Ads (no el presupuesto planeado).
       db
         .select({
           spend: sql<number>`coalesce(sum(${schema.campaignInsight.spendCents}), 0)`,
@@ -225,6 +225,8 @@ export async function queryCommercial(
         .where(
           and(
             orgScope(schema.campaignInsight.organizationId),
+            // Los ingresos de este tablero son en pesos: otra moneda no se suma ni se convierte.
+            eq(schema.campaignInsight.currency, "MXN"),
             insightCampaignCondition,
             gte(schema.campaignInsight.dateStart, isoDate(from)),
             lte(schema.campaignInsight.dateStart, isoDate(to))
@@ -259,7 +261,7 @@ export async function queryCommercial(
   const payingCustomers = n(payingRow[0]?.customers);
 
   // La tabla campaign guarda presupuesto planeado, no gasto realizado. El gasto
-  // real viene de campaign_insight (poller de Meta Ads); el presupuesto solo
+  // real viene de campaign_insight (Meta Ads y Google Ads); el presupuesto solo
   // sirve como referencia planeada, nunca como inversión para ROAS/ROMI/CAC.
   const campaignRows = await db
     .select({

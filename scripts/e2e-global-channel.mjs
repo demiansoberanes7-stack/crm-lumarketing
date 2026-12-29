@@ -268,6 +268,18 @@ try {
   const knownNotes = JSON.stringify((await owner.call(`/api/contacts/${known.id}/notes`)).json);
   check("otra solicitud del mismo teléfono queda en nota sin cambiar la ficha",
     knownNotes.includes("otro@example.com") && !knownDetail.replace(knownNotes, "").includes('"email":"otro@example.com"'), knownDetail.slice(0, 900));
+  const journey = async (phone) => (await owner.call(`/api/contacts/${(await find(owner, phone))[0].id}/trayecto`)).json;
+  const campaign = { utm_source: "google", utm_medium: "cpc", utm_campaign: "preventa-e2e", click_id: "clic-1", click_id_type: "gclid", path: "/casas" };
+  await visitor({ ...webLead, phone: "4439990005", requestId: "web-origen-1", tracking: campaign });
+  const born = await journey("4439990005");
+  check("la solicitud guarda de qué campaña llegó", born.touches[0]?.campaign === "preventa-e2e" && JSON.stringify(born.touches[0].ids).includes("clic-1"), born.touches);
+  await visitor({ ...webLead, phone: "4439990005", requestId: "web-origen-2", tracking: { ...campaign, utm_campaign: "renta-e2e", click_id: "clic-2" } });
+  await visitor({ ...webLead, phone: "4439990005", requestId: "web-origen-2", tracking: { ...campaign, utm_campaign: "renta-e2e", click_id: "clic-2" } });
+  const back = await journey("4439990005");
+  check("si vuelve por otra campaña se suma una vez y conserva su primer origen", back.touches[0].campaign === "preventa-e2e" && back.touches.some((touch) => touch.campaign === "renta-e2e") && back.touchCount === born.touchCount + 1, back);
+  check("un dato de campaña raro no pierde la solicitud", (await visitor({ ...webLead, phone: "4439990006", requestId: "web-origen-3", tracking: { utm_source: 7 } })).status === 201 && (await find(owner, "4439990006")).length === 1);
+  const script = await owner.context.request.get(`${BASE}/widget/origen.js`);
+  check("el script del origen se descarga sin sesión propia", script.status() === 200 && (await script.text()).includes("ArveoOrigen"));
   check("un robot que llena el campo oculto no registra nada",
     (await visitor({ ...webLead, phone: "4439990002", sitio_web: "x", requestId: "web-solicitud-3" })).status === 201 && (await find(owner, "4439990002")).length === 0);
   check("la página recibe el error de un teléfono inválido", (await visitor({ ...webLead, phone: "12", requestId: "web-solicitud-4" })).status === 422);

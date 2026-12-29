@@ -178,6 +178,7 @@ final class Lumark_Connect_Form {
                 'assignedUserId' => $connectionId === $config['connection'] ? (string) $config['assignee'] : '',
                 'formName' => mb_substr((string) $config['name'], 0, 80),
                 'consent' => $config['privacy'],
+                'tracking' => self::tracking($input['origen'] ?? null),
             ],
             (string) $connection['crm_base_url'],
             ['X-API-Key' => (string) $connection['api_key']]
@@ -189,6 +190,17 @@ final class Lumark_Connect_Form {
                 : __('No pudimos enviar tu solicitud. Tus datos siguen aquí: inténtalo de nuevo en un momento.', 'lumark-connect'), $result['status'] !== 422);
         }
         wp_send_json_success(['message' => __('¡Gracias! Recibimos tu solicitud y te contactaremos pronto.', 'lumark-connect')]);
+    }
+
+    /** De qué campaña llegó la visita. Solo las claves conocidas; un dato raro se ignora y la solicitud entra igual. */
+    private static function tracking($raw): ?array {
+        $seen = is_string($raw) && strlen($raw) <= 8192 ? json_decode($raw, true) : null;
+        if (!is_array($seen)) return null;
+        $clean = [];
+        foreach (['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'click_id', 'click_id_type', 'path'] as $key) {
+            if (is_string($seen[$key] ?? null) && $seen[$key] !== '') $clean[$key] = mb_substr(sanitize_text_field($seen[$key]), 0, 255);
+        }
+        return $clean ?: null;
     }
 
     /** Responde 200, como las acciones de WordPress: varios hostings cambian el cuerpo de un 5xx por su propia página. */
