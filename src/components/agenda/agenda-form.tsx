@@ -270,7 +270,7 @@ export function AgendaForm({
     <section data-guided className="mx-auto w-full max-w-2xl space-y-6 rounded-lg border bg-card p-4 sm:p-5">
       <h3 className="text-base font-semibold">Agregar cita</h3>
 
-      <fieldset>
+      <fieldset data-choice-field data-choice-next>
         <legend className="mb-2 text-sm font-medium">¿Qué quieres agendar?</legend>
         <div className="flex flex-wrap gap-2">
           {ACTIVITY_TYPES.map((item) => (
@@ -292,7 +292,7 @@ export function AgendaForm({
         }} />
       )}
 
-      <div className="space-y-2">
+      <div data-choice-field data-choice-next className="space-y-2">
         <Label htmlFor="cita-day">¿Qué día?</Label>
         <div className="flex flex-wrap items-center gap-2">
           <Choice selected={day === today} onClick={() => setDay(today)}>Hoy</Choice>
@@ -301,7 +301,7 @@ export function AgendaForm({
         </div>
       </div>
 
-      <div className="space-y-2">
+      <div data-choice-field data-choice-next className="space-y-2">
         <Label htmlFor="cita-start">¿A qué hora empieza?</Label>
         {kind === "block" && workingDay && (
           <Choice
@@ -335,8 +335,8 @@ export function AgendaForm({
         {takenTime && <p className="text-xs text-text-3">Esa hora no está entre los horarios libres. Si no se puede usar, te avisaremos al guardar.</p>}
       </div>
 
-      <div className="space-y-2">
-        <span id="cita-duracion" className="text-sm font-medium">¿Cuánto dura?</span>
+      <div data-choice-field data-choice-next className="space-y-2">
+        <span data-question id="cita-duracion" className="text-sm font-medium">¿Cuánto dura?</span>
         <div role="group" aria-labelledby="cita-duracion" className="flex flex-wrap gap-2">
           {DURATIONS.map((item) => (
             <Choice key={item.minutes} selected={presetDuration && duration === item.minutes} onClick={() => { setEndMode("duration"); setCustomDuration(false); setDuration(item.minutes); }}>{item.label}</Choice>

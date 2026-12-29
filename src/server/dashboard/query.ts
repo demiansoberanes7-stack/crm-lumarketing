@@ -1,4 +1,5 @@
 import { inArray, sql, type SQL } from "drizzle-orm";
+import { reachedUs } from "@/server/prospects";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { schema } from "@/lib/db";
 import { TtlCache } from "@/lib/ttl-cache";
@@ -351,7 +352,7 @@ async function readDashboard(
       ),
       ct as (
         select id, source, created_at, customer_since, assigned_user_id from contact where ${scope(schema.contact)} ${access && !access.admin ? sql`and assigned_user_id = ${access.userId}` : sql``}
-          and archived_at is null and created_at <= ${to}
+          and archived_at is null and created_at <= ${to} and ${reachedUs()}
       ),
       -- La tarjeta "Clientes" cuenta la cartera persistente, no a cada
       -- remitente que la bandeja dio de alta. ct se conserva para el embudo, que sí

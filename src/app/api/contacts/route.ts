@@ -8,7 +8,8 @@ import { scoped } from "@/lib/db/tenant";
 import { normalizeContactPhone } from "@/lib/contact-creation-validation";
 import { digitsOnly, normalizeForSearch } from "@/lib/search";
 import { nameOrPhoneSearch, unaccented } from "@/server/name-search";
-import { createContact, serializeContact } from "@/server/contacts";
+import { createContact, removeContacts, serializeContact } from "@/server/contacts";
+import { reachedUs } from "@/server/prospects";
 import { ensureReadSchema } from "@/server/read-schema";
 import { canManageTeam } from "@/lib/auth/team-roles";
 
@@ -168,6 +169,8 @@ export const GET = withPermission("contacts:access", async (session, req: Reques
           : eq(schema.contact.assignedUserId, session.userId),
         soloClientes ? isNotNull(schema.contact.customerSince) : undefined,
         soloProspectos ? isNull(schema.contact.customerSince) : undefined,
+        // Los comentarios se atienden en la Bandeja; no son prospectos.
+        (soloProspectos || byName) && !contactId ? reachedUs() : undefined,
         onlyDrafts ? eq(schema.contact.isDraft, true) : undefined,
         customerStatus ? eq(schema.contact.customerStatus, customerStatus) : undefined,
         !includeArchived && !contactId ? isNull(schema.contact.archivedAt) : undefined,
@@ -319,4 +322,14 @@ export const POST = withPermission("contacts:access", async (session, req: Reque
       { contact: result.contact, lead: result.lead, draft: Boolean(result.draft) },
     { status: 201 }
   );
+});
+
+const removeSchema = z.object({ ids: z.array(z.string().min(1).max(255)).min(1).max(200) }).strict();
+
+/** Quita varios de la lista a la vez. Como con uno: se archivan y su conversación se conserva. */
+export const DELETE = withPermission("contacts:access", async (session, req: Request) => {
+  if (!canManageTeam(session.role)) return apiError(403, "forbidden", "Solo administración puede eliminar prospectos.");
+  const body = await parseBody(req, removeSchema);
+  if (!body.ok) return body.response;
+  return Response.json({ removed: await removeContacts(session.organizationId, body.data.ids) });
 });

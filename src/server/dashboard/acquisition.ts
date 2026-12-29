@@ -1,3 +1,4 @@
+import { reachedUsAsC } from "@/server/prospects";
 import { sql } from "drizzle-orm";
 import { limitedQuery } from "@/server/statement-timeout";
 import type { AcquisitionGroup } from "@/lib/acquisition-report";
@@ -15,7 +16,7 @@ export async function acquisitionGroups(organizationId: string, period: string, 
         select c.id, c.assigned_user_id, c.customer_since, c.closed_at, c.created_at, c.ficha, c.acquisition_channel_id
         from contact c
         where c.organization_id = ${organizationId} and c.archived_at is null
-          and ${notLab}
+          and ${notLab} and ${reachedUsAsC}
           and c.created_at >= ${range.from.toISOString()}::timestamp and c.created_at <= ${range.to.toISOString()}::timestamp
           ${advisorId ? sql`and c.assigned_user_id = ${advisorId}` : sql``}
           ${onlyContacts ? sql`and c.id in (select jsonb_array_elements_text(${JSON.stringify(onlyContacts)}::jsonb))` : sql``}
