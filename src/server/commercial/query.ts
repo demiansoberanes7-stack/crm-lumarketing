@@ -1,4 +1,4 @@
-import { and, count, eq, gte, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
+import { and, count, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
@@ -309,7 +309,10 @@ export async function queryCommercial(
     .where(
       and(
         orgScope(schema.serviceCost.organizationId),
-        serviceFilter ? eq(schema.serviceCost.service, serviceFilter) : undefined
+        serviceFilter ? eq(schema.serviceCost.service, serviceFilter) : undefined,
+        // Vigente en algún momento del periodo, el mismo corte que usa el Dashboard.
+        or(isNull(schema.serviceCost.effectiveFrom), lte(schema.serviceCost.effectiveFrom, to)),
+        or(isNull(schema.serviceCost.effectiveTo), gte(schema.serviceCost.effectiveTo, from))
       )
     );
   const hasCosts = costRows.length > 0;
