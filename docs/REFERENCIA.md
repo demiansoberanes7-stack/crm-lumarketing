@@ -756,6 +756,7 @@
 | `/api/settings/global-channel` | GET, POST | Propio de la ruta |
 | `/api/settings/global-channel/[id]` | PATCH | Propio de la ruta |
 | `/api/settings/global-channel/[id]/inventory` | GET, PUT | Propio de la ruta |
+| `/api/settings/global-channel/[id]/site` | GET, PUT | Propio de la ruta |
 | `/api/settings/google` | GET, PATCH, DELETE | Propietario |
 | `/api/settings/google-business` | GET, PUT, DELETE | Propietario |
 | `/api/settings/google-business/locations` | GET | Propietario |

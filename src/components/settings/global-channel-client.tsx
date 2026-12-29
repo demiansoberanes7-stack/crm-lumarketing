@@ -7,6 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { confirmAction } from "@/components/ui/confirm";
 import { Loading } from "@/components/ui/loading";
+import { request } from "./global-channel-request";
+import { SiteContactPanel } from "./site-contact-panel";
 
 type Channel = {
   id: string;
@@ -38,16 +40,6 @@ const STATUS = {
 
 const API = "/api/settings/global-channel";
 
-async function request<T>(url: string, init?: RequestInit): Promise<{ data: T } | { error: string }> {
-  const res = await fetch(url, {
-    ...init,
-    headers: init?.body ? { "content-type": "application/json" } : undefined,
-  }).catch(() => null);
-  const json = (await res?.json().catch(() => null)) as (T & { error?: { message?: string } }) | null;
-  if (!res?.ok || !json) return { error: json?.error?.message ?? "No se pudo completar la operación." };
-  return { data: json };
-}
-
 function syncDate(value: string | null): string {
   return value
     ? new Date(value).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" })
@@ -62,7 +54,7 @@ export function GlobalChannelClient() {
   const [name, setName] = useState("");
   const [siteUrl, setSiteUrl] = useState("");
   const [password, setPassword] = useState("");
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<{ id: string; view: "contacto" | "inventario" } | null>(null);
 
   const refetch = useCallback(async () => {
     const result = await request<{ channels: Channel[] }>(API);
@@ -78,7 +70,7 @@ export function GlobalChannelClient() {
     event.preventDefault();
     setBusy(true);
     setError("");
-    const result = await request<{ key: string; password: string }>(API, {
+    const result = await request<{ channel: Channel; key: string; password: string }>(API, {
       method: "POST",
       body: JSON.stringify({ name, siteUrl, ...(password ? { password } : {}) }),
     });
@@ -88,6 +80,8 @@ export function GlobalChannelClient() {
     setName("");
     setSiteUrl("");
     setPassword("");
+    // Lo que sigue siempre es decir a qué WhatsApp escriben los visitantes.
+    setSelected({ id: result.data.channel.id, view: "contacto" });
     void refetch();
   }
 
@@ -111,14 +105,16 @@ export function GlobalChannelClient() {
     void refetch();
   }
 
-  const open = channels?.find((channel) => channel.id === selected);
+  const isOpen = (id: string, view: "contacto" | "inventario") => selected?.id === id && selected.view === view;
+  const toggleView = (id: string, view: "contacto" | "inventario") => setSelected(isOpen(id, view) ? null : { id, view });
+  const open = channels?.find((channel) => channel.id === selected?.id);
 
   return (
     <div className="max-w-5xl space-y-6" data-global-channel>
       <header>
         <h2 className="text-xl font-semibold">Monitoreo y Conexión Web (Multi-Instancia)</h2>
         <p className="text-sm text-muted-foreground">
-          Conecta sitios externos para que muestren las propiedades publicadas de todas tus instancias.
+          Conecta sitios externos para que muestren las propiedades publicadas de todas tus instancias. Sus formularios llegan a Prospectos.
         </p>
       </header>
 
@@ -127,7 +123,7 @@ export function GlobalChannelClient() {
       {secrets && (
         <section role="status" className="space-y-3 rounded-lg border border-warning-soft bg-warning-tint p-4">
           <h4 className="font-semibold">{secrets.title}</h4>
-          <p className="text-sm">Cópialas ahora. No se volverán a mostrar.</p>
+          <p className="text-sm">Cópialas ahora. No se volverán a mostrar. La web no las necesita: solo abren el panel de integración del sitio.</p>
           {secrets.key && <Secret label="Clave" value={secrets.key} />}
           <Secret label="Contraseña" value={secrets.password} />
           <Button size="sm" variant="outline" onClick={() => setSecrets(null)}>Ya las guardé</Button>
@@ -196,9 +192,11 @@ export function GlobalChannelClient() {
                         <span className="text-xs text-muted-foreground">Sin acciones</span>
                       ) : (
                         <div className="flex flex-wrap gap-1.5">
-                          <Button size="sm" variant="outline" disabled={busy}
-                            onClick={() => setSelected((current) => (current === channel.id ? null : channel.id))}>
-                            {selected === channel.id ? "Cerrar selección" : "Elegir inventario"}
+                          <Button size="sm" variant="outline" disabled={busy} onClick={() => toggleView(channel.id, "contacto")}>
+                            {isOpen(channel.id, "contacto") ? "Cerrar contacto" : "Contacto y redes"}
+                          </Button>
+                          <Button size="sm" variant="outline" disabled={busy} onClick={() => toggleView(channel.id, "inventario")}>
+                            {isOpen(channel.id, "inventario") ? "Cerrar selección" : "Elegir inventario"}
                           </Button>
                           <Button size="sm" variant="outline" disabled={busy}
                             onClick={() => void run(channel, channel.status === "activo" ? "pausar" : "reactivar")}>
@@ -219,7 +217,9 @@ export function GlobalChannelClient() {
         )}
       </section>
 
-      {open && open.status !== "revocado" && <SelectionPanel key={open.id} channel={open} />}
+      {open && open.status !== "revocado" && (selected?.view === "contacto"
+        ? <SiteContactPanel key={open.id} channel={open} />
+        : <SelectionPanel key={open.id} channel={open} />)}
     </div>
   );
 }

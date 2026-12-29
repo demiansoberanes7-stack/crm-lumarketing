@@ -15,32 +15,42 @@ export function siteOrigin(value: string): string | null {
   }
 }
 
-const httpsUrl = (message: string) => z.url({ protocol: /^https$/, error: message }).max(1024);
+/** «instagram.com/negocio» se entiende como https; un esquema escrito se respeta y se valida. */
+const withHttps = (value: unknown) => {
+  const text = typeof value === "string" ? value.trim() : value;
+  return typeof text === "string" && /^[\w-]+(\.[\w-]+)+(\/|\?|$)/.test(text) ? `https://${text}` : text;
+};
+const httpsUrl = (message: string) => z.preprocess(withHttps, z.url({ protocol: /^https$/, error: message }).max(1024));
 const optionalUrl = (message: string) => z.union([z.literal(""), httpsUrl(message)]).default("");
 
-/** Número con código de país o enlace de WhatsApp; siempre sale como enlace. */
+/** Número o enlace de WhatsApp; siempre sale como enlace. Diez dígitos es un número mexicano. */
 const whatsapp = z.string().trim().max(1024).transform((value, ctx) => {
-  const digits = value.replace(/\D/g, "");
+  const typed = value.replace(/\D/g, "");
+  const digits = typed.length === 10 && !value.startsWith("+") ? `52${typed}` : typed;
   if (/^\+?[\d\s().-]+$/.test(value) && digits.length >= 11 && digits.length <= 15) return `https://wa.me/${digits}`;
   const url = URL.canParse(value) ? new URL(value) : null;
   if (url?.protocol === "https:" && ["wa.link", "wa.me", "api.whatsapp.com"].includes(url.hostname)) return url.href;
   ctx.addIssue({
     code: "custom",
-    message: "Escribe el WhatsApp con código de país (por ejemplo, 52 y diez dígitos) o un enlace de WhatsApp.",
+    message: "Escribe el WhatsApp a diez dígitos, con código de país si no es de México, o un enlace de WhatsApp.",
   });
   return z.NEVER;
 });
 
 const text = (max: number) => z.string().trim().max(max);
 
+/** Un dato vacío no se guarda: el sitio sigue mostrando el suyo. */
+const optional = <T>(field: z.ZodType<T, unknown>) =>
+  z.preprocess((value) => (typeof value === "string" && !value.trim() ? undefined : value), field.optional());
+
 /** Cada sección se guarda por separado. Todo es público: aquí no va nada privado. */
 export const siteSettingsSchema = z.object({
   contacto: z.object({
-    telefono: text(40).refine((value) => /^\+?[\d\s().-]+$/.test(value) && value.replace(/\D/g, "").length >= 10,
-      "Escribe un teléfono de al menos 10 dígitos."),
-    correo: z.email("Escribe un correo electrónico válido.").max(255),
-    whatsapp,
-    privacidad: httpsUrl("Escribe la dirección completa del aviso de privacidad, con https://"),
+    telefono: optional(text(40).refine((value) => /^\+?[\d\s().-]+$/.test(value) && value.replace(/\D/g, "").length >= 10,
+      "Escribe un teléfono de al menos 10 dígitos.")),
+    correo: optional(z.email("Escribe un correo electrónico válido.").max(255)),
+    whatsapp: optional(whatsapp),
+    privacidad: optional(httpsUrl("Escribe la dirección completa del aviso de privacidad, con https://")),
   }).optional(),
   redes: z.array(z.object({
     nombre: text(60).min(1, "Cada red necesita un nombre."),
@@ -58,3 +68,12 @@ export const siteSettingsSchema = z.object({
 }).strict();
 
 export type SiteSettings = z.output<typeof siteSettingsSchema>;
+
+/** Dígitos de un enlace directo (`wa.me/52…`); `null` si es corto y no dice el número. */
+export function whatsappNumber(link: string | undefined): string | null {
+  const url = link && URL.canParse(link) ? new URL(link) : null;
+  const digits = url?.hostname === "wa.me" ? url.pathname.slice(1)
+    : url?.hostname === "api.whatsapp.com" ? (url.searchParams.get("phone") ?? "").replace(/\D/g, "")
+      : "";
+  return /^\d{11,15}$/.test(digits) ? digits : null;
+}
