@@ -56,6 +56,7 @@ export function ApplyForm({ slug, businessName, homePath }: { slug: string; busi
   return (
     <form ref={form} noValidate onSubmit={(event) => void submit(event)} onChange={(event) => {
       const { name } = event.target as unknown as HTMLInputElement;
+      setProblem("");
       if (errors[name]) setErrors(({ [name]: _fixed, ...rest }) => rest);
     }}>
       <h1>Quiero ser asesor</h1>
@@ -63,10 +64,10 @@ export function ApplyForm({ slug, businessName, homePath }: { slug: string; busi
       <section className={styles.group}>
         <div className={styles.fields}>
           {field("name", "Nombre", (props) => <input {...props} maxLength={120} autoComplete="name" />, true)}
-          {field("phone", "Teléfono o WhatsApp", (props) => <input {...props} type="tel" maxLength={32} autoComplete="tel" />)}
-          {field("email", "Correo", (props) => <input {...props} type="email" maxLength={160} autoComplete="email" />)}
-          {field("zone", "Zona donde trabajas", (props) => <input {...props} maxLength={120} placeholder="Opcional" />)}
-          {field("experience", "Experiencia en ventas", (props) => <select {...props} defaultValue=""><option value="">Opcional</option>{EXPERIENCE.map((option) => <option key={option}>{option}</option>)}</select>)}
+          {field("phone", "Teléfono o WhatsApp", (props) => <input {...props} type="tel" maxLength={32} autoComplete="tel" />, true)}
+          {field("email", "Correo", (props) => <input {...props} type="email" maxLength={160} autoComplete="email" />, true)}
+          {field("zone", "Zona", (props) => <input {...props} maxLength={120} placeholder="Opcional" />)}
+          {field("experience", "Experiencia", (props) => <select {...props} defaultValue=""><option value="">Opcional</option>{EXPERIENCE.map((option) => <option key={option}>{option}</option>)}</select>)}
           {field("message", "Cuéntanos de ti", (props) => <textarea {...props} rows={4} maxLength={1000} placeholder="Opcional" />, true)}
         </div>
       </section>

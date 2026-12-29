@@ -327,10 +327,9 @@ for (const [name, path] of [["landing-celular", "?p=2"], ["ficha-celular", `/${c
 }
 
 // ── Quitar el botón y apagar ──
-await dialog.getByRole("button", { name: "Quitar el botón" }).click();
-await dialog.getByRole("link", { name: "Probar el número" }).waitFor({ state: "detached" });
+must("quitar teléfono de la marca", await norte.api("/api/settings/business", "PUT", { phone: "" }));
 await web.goto(url);
-check("se puede quitar el botón", (await whats.count()) === 0);
+check("sin teléfono en la marca no hay botón", (await whats.count()) === 0);
 await dialog.getByRole("button", { name: "Apagar página" }).click();
 await dialog.getByRole("button", { name: "Activar página" }).waitFor();
 check("al apagarla deja de verse", (await web.goto(url)).status() === 404);
