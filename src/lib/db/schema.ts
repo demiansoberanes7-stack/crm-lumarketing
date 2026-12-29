@@ -486,6 +486,8 @@ export const lead = pgTable(
     position:   integer("position").notNull().default(0),
     amountCents:   money("amount_cents"),
     currency: varchar("currency", { length: 10 }),
+    /** Propiedad o producto que le interesa. */
+    productId: varchar("product_id", { length: 255 }).references((): AnyPgColumn => catalogProduct.id, { onDelete: "set null" }),
     priority: varchar("priority", { length: 20 }),
     priorityUpdatedAt: timestamp("priority_updated_at"),
     lastActivityAt: timestamp("last_activity_at"),
@@ -2605,6 +2607,8 @@ export const expediente = pgTable(
       .notNull()
       .references(() => organization.id, { onDelete: "cascade" }),
     title: varchar("title", { length: 255 }).notNull(),
+    /** Cierre al que corresponde. */
+    closingId: varchar("closing_id", { length: 255 }).references((): AnyPgColumn => closing.id, { onDelete: "set null" }),
     status: varchar("status", { length: 20 }).notNull().default("abierto"),
     /** Lo que se ganará en la negociación, en centavos. Solo administración. */
     expectedGainCents: money("expected_gain_cents"),
@@ -2706,6 +2710,8 @@ export const charge = pgTable(
     currency: varchar("currency", { length: 10 }).notNull().default("MXN"),
     /** Proyecto al que pertenece un cobro que no nació de una cotización. */
     projectId: varchar("project_id", { length: 255 }).references((): AnyPgColumn => project.id, { onDelete: "set null" }),
+    /** Cierre que lo originó: así se sabe cuánto dejó cada operación. */
+    closingId: varchar("closing_id", { length: 255 }).references((): AnyPgColumn => closing.id, { onDelete: "set null" }),
     totalAmount:   money("total_amount").notNull().default(0),
     paidAmount:   money("paid_amount").notNull().default(0),
     dueDate: timestamp("due_date"),
@@ -3399,6 +3405,8 @@ export const propertyOffer = pgTable(
     id: varchar("id", { length: 255 }).primaryKey(),
     organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
     code: varchar("code", { length: 40 }).notNull(),
+    /** Oportunidad de la que salió. */
+    leadId: varchar("lead_id", { length: 255 }).references((): AnyPgColumn => lead.id, { onDelete: "set null" }),
     contactId: varchar("contact_id", { length: 255 }).notNull().references(() => contact.id, { onDelete: "cascade" }),
     propertyId: varchar("property_id", { length: 255 }).notNull().references(() => catalogProduct.id, { onDelete: "restrict" }),
     advisorUserId: varchar("advisor_user_id", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
@@ -3418,6 +3426,46 @@ export const propertyOffer = pgTable(
     index("property_offer_property_idx").on(t.organizationId, t.propertyId),
   ]
 );
+
+/**
+ * Un cierre por operación: junta cliente, oportunidad, propiedad, asesor y monto.
+ * `contact.closedAt` es el resumen del último vigente. Se anula, no se borra.
+ *
+ * `contactId` no lleva aquí su relación porque Drizzle no escribe reglas aplazadas:
+ * está en la 0198 y no deja borrar a un cliente con cierres.
+ */
+export const closing = pgTable(
+  "closing",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
+    contactId: varchar("contact_id", { length: 255 }).notNull(),
+    leadId: varchar("lead_id", { length: 255 }).references((): AnyPgColumn => lead.id, { onDelete: "set null" }),
+    productId: varchar("product_id", { length: 255 }).references((): AnyPgColumn => catalogProduct.id, { onDelete: "set null" }),
+    offerId: varchar("offer_id", { length: 255 }).references((): AnyPgColumn => propertyOffer.id, { onDelete: "set null" }),
+    quoteId: varchar("quote_id", { length: 255 }).references((): AnyPgColumn => quote.id, { onDelete: "set null" }),
+    advisorUserId: varchar("advisor_user_id", { length: 255 }).references((): AnyPgColumn => user.id, { onDelete: "set null" }),
+    /** Valor de la operación. Null si no se capturó. */
+    amountCents: money("amount_cents"),
+    currency: varchar("currency", { length: 10 }).notNull().default("MXN"),
+    closedAt: timestamp("closed_at").notNull(),
+    notes: text("notes"),
+    createdBy: varchar("created_by", { length: 255 }).references((): AnyPgColumn => user.id, { onDelete: "set null" }),
+    voidedAt: timestamp("voided_at"),
+    voidedBy: varchar("voided_by", { length: 255 }).references((): AnyPgColumn => user.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("closing_org_id_uq").on(t.organizationId, t.id),
+    index("closing_org_closed_idx").on(t.organizationId, t.closedAt).where(sql`${t.voidedAt} is null`),
+    index("closing_org_contact_idx").on(t.organizationId, t.contactId),
+    uniqueIndex("closing_org_offer_uq").on(t.organizationId, t.offerId).where(sql`${t.voidedAt} is null and ${t.offerId} is not null`),
+    uniqueIndex("closing_org_quote_uq").on(t.organizationId, t.quoteId).where(sql`${t.voidedAt} is null and ${t.quoteId} is not null`),
+    check("closing_amount_check", sql`${t.amountCents} is null or ${t.amountCents} > 0`),
+  ]
+);
+
 
 /** Cada propuesta/contraoferta es una entrada inmutable del seguimiento. */
 export const propertyOfferEvent = pgTable(
@@ -4805,6 +4853,8 @@ export const contractDocument = pgTable(
       { onDelete: "set null" }
     ),
     title: varchar("title", { length: 255 }).notNull(),
+    /** Operación que ampara. */
+    closingId: varchar("closing_id", { length: 255 }).references((): AnyPgColumn => closing.id, { onDelete: "set null" }),
     template: varchar("template", { length: 80 }).notNull().default("corretaje"),
     campos: jsonb("campos").notNull(),
     createdAt: timestamp("created_at").notNull().defaultNow(),

@@ -1317,6 +1317,13 @@
       "when": 1798700000054,
       "tag": "0197_money_currency",
       "breakpoints": true
+    },
+    {
+      "idx": 189,
+      "version": "7",
+      "when": 1798700000055,
+      "tag": "0198_closing",
+      "breakpoints": true
     }
   ]
 }

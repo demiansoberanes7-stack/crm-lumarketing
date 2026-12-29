@@ -55,6 +55,7 @@ const prefixes = {
   expedienteDocumento: "expdoc",
   expedienteFolder: "expfld",
   propertyOffer: "poff",
+  closing: "cls",
   propertyOfferEvent: "poevt",
   payment: "pay",
   expense: "exp",
