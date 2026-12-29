@@ -82,6 +82,9 @@ try {
   for (const [table, list] of Object.entries(rows)) {
     for (let i = 0; i < list.length; i += 500) await sql`insert into ${sql(table)} ${sql(list.slice(i, i + 500))}`;
   }
+  // La base actualiza sus estadísticas sola, pero hasta un minuto después: recién cargados
+  // cientos de chats, el Dashboard podía pasar de 15 s según en qué momento se abriera.
+  await sql`analyze contact, conversation, message, lead`;
 
   console.log("== El servidor: páginas contra la lista completa ==");
   const CHANNELS = "whatsapp,instagram,messenger,comments";
