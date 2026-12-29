@@ -25,5 +25,5 @@ export async function GET(req: Request): Promise<Response> {
     detail: `${instances.length} instancias, ${properties} propiedades`,
   });
   await pruneChannelEvents(channel);
-  return Response.json({ ok: true, whatsapp: await channelWhatsapp(channel.organizationId), instances }, { headers: { "cache-control": "no-store" } });
+  return Response.json({ ok: true, whatsapp: await channelWhatsapp(channel), instances }, { headers: { "cache-control": "no-store" } });
 }

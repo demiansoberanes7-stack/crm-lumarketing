@@ -93,7 +93,7 @@ export async function siteView({ channel, origin }: ChannelContext) {
         })
         .where(scoped(schema.globalChannel.organizationId, channel.organizationId, eq(schema.globalChannel.id, channel.id)));
     }),
-    channelWhatsapp(channel.organizationId),
+    channelWhatsapp(channel),
   ]);
   return { ok: true, whatsapp, instances, team, settings: channel.settings };
 }
@@ -118,7 +118,7 @@ export async function sitePanel(channel: GlobalChannelRow) {
     getDb().select({ productId: schema.globalChannelClick.productId, total: schema.globalChannelClick.total })
       .from(schema.globalChannelClick)
       .where(eq(schema.globalChannelClick.channelId, channel.id)),
-    channelWhatsapp(channel.organizationId),
+    channelWhatsapp(channel),
   ]);
   const totals = new Map(clicks.map((row) => [row.productId, row.total]));
   return {
@@ -138,7 +138,8 @@ export async function sitePanel(channel: GlobalChannelRow) {
 /** Guarda las secciones enviadas y conserva las demás. */
 export async function saveSiteSettings(
   { channel, origin }: ChannelContext,
-  settings: SiteSettings
+  settings: SiteSettings,
+  actorUserId: string | null = null
 ): Promise<GlobalChannelRow> {
   const [row] = await getDb().update(schema.globalChannel)
     .set({
@@ -148,6 +149,6 @@ export async function saveSiteSettings(
     .where(scoped(schema.globalChannel.organizationId, channel.organizationId, eq(schema.globalChannel.id, channel.id)))
     .returning();
   if (!row) throw new Error("El canal ya no existe");
-  await logChannelEvent({ channel, action: "sitio.configurado", origin, detail: Object.keys(settings).join(", ") });
+  await logChannelEvent({ channel, action: "sitio.configurado", origin, detail: Object.keys(settings).join(", "), actorUserId });
   return row;
 }

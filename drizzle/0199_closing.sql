@@ -1,3 +1,6 @@
+-- Las pendientes corren en una sola transacción: sin esto, lo que las anteriores dejaron por
+-- revisar al final impediría cambiar las tablas.
+SET CONSTRAINTS ALL IMMEDIATE;--> statement-breakpoint
 -- Cierres: uno por operación, no uno por persona. Junta cliente, oportunidad,
 -- propiedad, asesor y monto; contrato, expediente y cobros apuntan a él.
 -- Solo agrega. `contact.closed_at` se conserva como resumen del último cierre.

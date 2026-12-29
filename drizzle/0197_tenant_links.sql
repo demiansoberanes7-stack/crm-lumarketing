@@ -84,6 +84,7 @@ BEGIN
 		('property_offer', 'property_id', 'catalog_product'),
 		('property_offer_event', 'offer_id', 'property_offer'),
 		('quote', 'contact_id', 'contact'),
+		('quote', 'lead_id', 'lead'),
 		('quote_item', 'quote_id', 'quote'),
 		('quote_item', 'product_id', 'catalog_product'),
 		('charge', 'contact_id', 'contact'),
@@ -97,6 +98,10 @@ BEGIN
 		('payment', 'supplier_id', 'supplier'),
 		('expense', 'project_id', 'project'),
 		('expense', 'expediente_id', 'expediente'),
+		('expense', 'supplier_id', 'supplier'),
+		('expediente', 'contact_id', 'contact'),
+		('contact_match', 'contact_a_id', 'contact'),
+		('contact_match', 'contact_b_id', 'contact'),
 		('rental_contract', 'contact_id', 'contact'),
 		('rental_contract', 'inventory_id', 'catalog_product'),
 		('contract_document', 'contact_id', 'contact')

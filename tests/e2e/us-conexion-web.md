@@ -22,4 +22,7 @@
 8. Sitio estático: la página lee, cuenta toques y manda solicitudes solo desde
    el origen registrado. ✅ Otro origen → 403 sin CORS; un teléfono conocido no
    cambia su ficha.
-9. Sin la bandera: rutas en 404 y la página muestra "no encontrada" (manual).
+9. En «Contacto y redes» guardar WhatsApp y redes. ✅ La página los muestra, el
+   WhatsApp elegido manda sobre el conectado, un enlace inválido se explica y lo
+   vacío conserva el dato del sitio.
+10. Sin la bandera: rutas en 404 y la página muestra "no encontrada" (manual).

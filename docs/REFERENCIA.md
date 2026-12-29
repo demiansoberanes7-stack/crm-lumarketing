@@ -6,7 +6,7 @@
 | Qué | Cuántas |
 | --- | --- |
 | Pantallas | 104 |
-| Direcciones de API | 410 |
+| Direcciones de API | 411 |
 | Tablas declaradas en `schema.ts` | 192 |
 | Migraciones registradas | 190 (última: `0199_closing`, `when` 1798700000056) |
 | Procesos de fondo | 27 |
@@ -763,6 +763,7 @@
 | `/api/settings/global-channel` | GET, POST | Propio de la ruta |
 | `/api/settings/global-channel/[id]` | PATCH | Propio de la ruta |
 | `/api/settings/global-channel/[id]/inventory` | GET, PUT | Propio de la ruta |
+| `/api/settings/global-channel/[id]/site` | GET, PUT | Propio de la ruta |
 | `/api/settings/google` | GET, PATCH, DELETE | Propietario |
 | `/api/settings/google-business` | GET, PUT, DELETE | Propietario |
 | `/api/settings/google-business/locations` | GET | Propietario |

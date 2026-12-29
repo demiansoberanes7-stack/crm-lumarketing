@@ -10,6 +10,7 @@ describe("llaves entre negocios (0197)", () => {
   it.each([
     ["payment", "charge_id"], ["payment", "contact_id"], ["charge", "contact_id"], ["charge", "quote_id"], ["quote", "contact_id"],
     ["lead", "contact_id"], ["property_offer", "property_id"], ["conversation", "contact_id"], ["message", "conversation_id"], ["expense", "project_id"],
+    ["quote", "lead_id"], ["expediente", "contact_id"], ["expense", "supplier_id"], ["contact_match", "contact_a_id"], ["contact_match", "contact_b_id"],
   ])("%s.%s no puede apuntar a otro negocio", (child, column) => {
     expect(text).toMatch(new RegExp(`\\('${child}', '${column}', '\\w+'\\)`));
   });

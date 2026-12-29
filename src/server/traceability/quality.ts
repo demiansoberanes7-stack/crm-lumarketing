@@ -11,6 +11,8 @@ type Rule = Omit<QualityCheck, "count" | "total" | "records"> & {
 };
 const day = (column: string) => sql.raw(`to_char(${column}, 'DD/MM/YYYY')`);
 const pesos = (column: string) => sql.raw(`'$' || to_char(${column} / 100.0, 'FM999,999,999,990.00')`);
+/** Los pesos van sin apellido; cualquier otra moneda se dice. */
+const other = (column: string) => sql.raw(`case when ${column} = 'MXN' then '' else ' ' || ${column} end`);
 
 function rules(org: string): Rule[] {
   const contacts = sql`from contact c where c.organization_id = ${org} and c.archived_at is null and ${notLab}`;
@@ -39,13 +41,13 @@ function rules(org: string): Rule[] {
       all: sql`select count(*) as n from attribution_event a where a.organization_id = ${org} and (a.ad_external_id is not null or a.click_id is not null)` },
     { id: "cobros-sin-cliente", title: "Cobros sin cliente", severity: "warning", source: "Crédito y Balance",
       rule: "Pagos sin contacto propio, ni en su cuenta por cobrar, su expediente o su proyecto. Cuentan en el total, no en una campaña.",
-      bad: sql`select p.id, ${pesos("p.monto")} || ' ' || p.currency as title, coalesce(nullif(p.referencia, ''), 'Pago') || ', ' || ${day("p.fecha")} as detail, '/balance' as href
+      bad: sql`select p.id, ${pesos("p.monto")} || ${other("p.currency")} as title, coalesce(nullif(p.referencia, ''), 'Pago') || ', ' || ${day("p.fecha")} as detail, '/balance' as href
         from payment p left join charge ch on ch.id = p.charge_id and ch.organization_id = ${org} left join expediente x on x.id = p.expediente_id and x.organization_id = ${org} left join project pr on pr.id = p.project_id and pr.organization_id = ${org}
         where p.organization_id = ${org} and coalesce(p.contact_id, ch.contact_id, x.contact_id, pr.contact_id) is null order by p.fecha desc`,
       all: sql`select count(*) as n from payment where organization_id = ${org}` },
     { id: "abonos-descuadrados", title: "Cuentas cuyos abonos no cuadran", severity: "danger", source: "Cuentas por cobrar y pagos",
       rule: "Cuentas donde lo marcado como pagado es distinto de la suma de sus pagos.",
-      bad: sql`select ch.id, ch.concept as title, 'Dice ' || ${pesos("ch.paid_amount")} || ' y sus pagos suman ' || ${pesos("coalesce(s.total, 0)")} as detail, '/balance' as href
+      bad: sql`select ch.id, ch.concept as title, 'Dice ' || ${pesos("ch.paid_amount")} || ' y sus pagos suman ' || ${pesos("coalesce(s.total, 0)")} || ${other("ch.currency")} as detail, '/balance' as href
         from charge ch left join (select charge_id, sum(monto) as total from payment where organization_id = ${org} group by 1) s on s.charge_id = ch.id where ch.organization_id = ${org} and ch.paid_amount <> coalesce(s.total, 0) order by ch.created_at desc`,
       all: sql`select count(*) as n from charge where organization_id = ${org}` },
     { id: "venta-repetida", title: "Posible venta contada dos veces", severity: "warning", source: "Cotizaciones y expedientes",
@@ -71,7 +73,7 @@ function rules(org: string): Rule[] {
       all: sql`select count(distinct quote_id) as n from project_quote where organization_id = ${org}` },
     { id: "gastos-sin-proyecto", title: "Gastos sin proyecto ni expediente", severity: "info", source: "Crédito y Balance",
       rule: "Gastos que no dicen a qué trabajo pertenecen. Los gastos generales del negocio pueden quedar así.",
-      bad: sql`select g.id, g.descripcion as title, ${pesos("g.monto")} || ' ' || g.currency || ', ' || coalesce(nullif(g.categoria, ''), 'sin categoría') as detail, '/balance' as href from expense g where g.organization_id = ${org} and g.project_id is null and g.expediente_id is null order by g.fecha desc`,
+      bad: sql`select g.id, g.descripcion as title, ${pesos("g.monto")} || ${other("g.currency")} || ', ' || coalesce(nullif(g.categoria, ''), 'sin categoría') as detail, '/balance' as href from expense g where g.organization_id = ${org} and g.project_id is null and g.expediente_id is null order by g.fecha desc`,
       all: sql`select count(*) as n from expense where organization_id = ${org}` },
     { id: "conversiones-fallidas", title: "Conversiones que Meta no recibió", severity: "warning", source: "Reporte de conversiones a Meta",
       rule: "Calificaciones o ventas que se intentaron reportar y fallaron. Las que esperan otro intento se envían solas.",

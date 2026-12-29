@@ -7,7 +7,7 @@ import {
   toChannelProperty,
 } from "@/lib/global-channel/property";
 import { channelLeadSchema, leadFicha, leadNote } from "@/lib/global-channel/lead";
-import { siteAddress, siteOrigin, siteSettingsSchema } from "@/lib/global-channel/settings";
+import { siteAddress, siteOrigin, siteSettingsSchema, whatsappNumber } from "@/lib/global-channel/settings";
 import {
   createChannelKey,
   extractChannelKey,
@@ -172,8 +172,26 @@ describe("sitio estático", () => {
     expect(siteSettingsSchema.parse({ contacto: { ...contacto, whatsapp: "https://wa.link/abc" } }).contacto?.whatsapp).toBe("https://wa.link/abc");
   });
 
+  it("completa el número mexicano y el https que falta", () => {
+    expect(siteSettingsSchema.parse({ contacto: { whatsapp: "443 111 2233" } }).contacto?.whatsapp).toBe("https://wa.me/524431112233");
+    expect(siteSettingsSchema.parse({ redes: [{ nombre: "Instagram", url: "instagram.com/x" }] }).redes?.[0]?.url).toBe("https://instagram.com/x");
+  });
+
+  it("lo vacío no se guarda: el sitio conserva su dato", () => {
+    const saved = siteSettingsSchema.parse({ contacto: { whatsapp: "4431112233", telefono: "", correo: " ", privacidad: "" } });
+    expect(JSON.parse(JSON.stringify(saved))).toEqual({ contacto: { whatsapp: "https://wa.me/524431112233" } });
+  });
+
+  it("lee el número de un enlace directo y no lo inventa de uno corto", () => {
+    expect(whatsappNumber("https://wa.me/524431112233")).toBe("524431112233");
+    expect(whatsappNumber("https://api.whatsapp.com/send?phone=524431112233")).toBe("524431112233");
+    expect(whatsappNumber("https://wa.link/abc")).toBeNull();
+    expect(whatsappNumber(undefined)).toBeNull();
+  });
+
   it.each([
-    { contacto: { ...contacto, whatsapp: "4431112233" } },
+    { contacto: { ...contacto, whatsapp: "443111" } },
+    { contacto: { ...contacto, whatsapp: "+4431112233" } },
     { contacto: { ...contacto, whatsapp: "https://wa.me.otro.test/52" } },
     { contacto: { ...contacto, telefono: "123" } },
     { contacto: { ...contacto, privacidad: "http://b.mx" } },

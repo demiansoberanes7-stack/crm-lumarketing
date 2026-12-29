@@ -2402,7 +2402,6 @@ export const quoteItem = pgTable(
     id: varchar("id", { length: 255 }).primaryKey(),
     organizationId: varchar("organization_id", { length: 255 })
       .notNull()
-      .references(() => organization.id, { onDelete: "cascade" })
       .references(() => organization.id, { onDelete: "cascade" }),
     quoteId: varchar("quote_id", { length: 255 })
       .notNull()
@@ -2814,10 +2813,10 @@ export const expense = pgTable(
     descripcion: varchar("descripcion", { length: 255 }).notNull(),
     categoria: varchar("categoria", { length: 100 }).notNull(),
     proveedor: varchar("proveedor", { length: 255 }),
-    /** El proveedor del catálogo, cuando el nombre escrito coincide con uno solo. */
-    supplierId: varchar("supplier_id", { length: 255 }).references((): AnyPgColumn => supplier.id, { onDelete: "set null" }),
     /** Moneda del monto. Los totales se dan por moneda, nunca convertidos. */
     currency: varchar("currency", { length: 10 }).notNull().default("MXN"),
+    /** El proveedor del catálogo, cuando el nombre escrito coincide con uno solo. */
+    supplierId: varchar("supplier_id", { length: 255 }).references((): AnyPgColumn => supplier.id, { onDelete: "set null" }),
     monto:   money("monto").notNull(),
     metodo: varchar("metodo", { length: 50 }).notNull(),
     referencia: varchar("referencia", { length: 255 }),
