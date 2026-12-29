@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
+import { glideTo } from "@/lib/soft-focus";
 import { useSwipeDrawer } from "@/lib/use-swipe-menu";
 
 const WRITING = 'input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), textarea, [contenteditable="true"]';
@@ -86,19 +87,23 @@ export function InspectorPanel({
     const enter = (event: FocusEvent) => {
       window.clearTimeout(exit);
       const field = event.target instanceof Element && event.target.matches(WRITING);
-      if (field) setWriting(true);
+      if (field) { setWriting(true); requestAnimationFrame(reveal); }
       else exit = window.setTimeout(() => setWriting(false), EXIT_DELAY);
     };
     const leave = () => {
       window.clearTimeout(exit);
       exit = window.setTimeout(() => setWriting(false), EXIT_DELAY);
     };
-    // El teclado del iPhone encoge la pantalla después de tocar el campo.
+    // Antes de que suba el teclado y otra vez cuando ya encogió la pantalla.
     const reveal = () => {
       const field = document.activeElement;
-      if (field && panel.contains(field) && field.matches(WRITING)) {
-        (field.closest("[data-inline-field]") ?? field).scrollIntoView({ block: "center", behavior: "smooth" });
-      }
+      if (!field || !panel.contains(field) || !field.matches(WRITING) || !window.matchMedia("(max-width: 767px)").matches) return;
+      const block = (field.closest("[data-inline-field]") ?? field).getBoundingClientRect();
+      let scroller = field.parentElement;
+      while (scroller && scroller !== panel && !/auto|scroll/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+      // En el tercio de arriba: el teclado tapa casi la mitad de abajo.
+      const place = window.innerHeight * 0.3;
+      if (scroller && Math.abs(block.top - place) > window.innerHeight * 0.12) glideTo(scroller, scroller.scrollTop + block.top - place);
     };
     const view = window.visualViewport;
     panel.addEventListener("focusin", enter);

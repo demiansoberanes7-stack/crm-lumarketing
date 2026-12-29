@@ -674,12 +674,9 @@ function ContactDetailDialog({
     <InspectorPanel open onClose={onClose} title={`Ficha de ${contact.name}`} swipeToClose={!newNote.trim() && noteImages.length === 0}>
       <section className="flex min-h-0 flex-1 flex-col" aria-label={`Ficha de ${contact.name}`}>
         <header className="form-dialog-header">
-          <div className="flex min-w-0 items-center gap-3">
-            <ContactAvatar name={contact.name} seed={contact.id} size="lg" />
-            <div className="min-w-0">
-              <h2 className="form-dialog-title truncate">{contact.name}</h2>
-              <p className="text-sm text-muted-foreground">Ficha del {contact.estado === "cliente" ? "cliente" : "prospecto"}</p>
-            </div>
+          <div className="min-w-0">
+            <h2 className="form-dialog-title truncate">{contact.name}</h2>
+            <p className="text-sm text-muted-foreground">Ficha del {contact.estado === "cliente" ? "cliente" : "prospecto"}</p>
           </div>
           <button type="button" aria-label="Cerrar ficha" onClick={onClose} className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground">
             <X className="h-5 w-5" />
