@@ -2,7 +2,7 @@
 
 Pedido: adaptar al CRM actual la analítica inmobiliaria de `feat/crm-roadmap` y publicarla.
 
-**Alcance:** una pantalla dentro del Dashboard, sin migraciones, con los cierres, negociaciones,
+**Alcance:** una pantalla dentro del Dashboard, sin migraciones, con los cierres, oportunidades,
 rentas y propiedades que ya se capturan. Reglas y lo que se dejó fuera: [inmobiliario.md](../../docs/inmobiliario.md).
 
 **Se acepta si:** las cifras cuadran con los cierres registrados; no mezcla monedas ni operaciones;

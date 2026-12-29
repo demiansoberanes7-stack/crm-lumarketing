@@ -1,9 +1,8 @@
 /**
  * E2E del ciclo del cliente: que las cifras cuenten solo lo que existe.
  *
- * Ofertas sin cliente ni propiedad fuera de los totales, costos según su
- * vigencia, un total por moneda, y ningún registro que apunte a otro negocio. La app debe correr en localhost con ALLOW_SIGNUP=true, y este guion
- * con el mismo DATABASE_URL.
+ * Costos según su vigencia, un total por moneda, y ningún registro que apunte a otro negocio.
+ * La app debe correr en localhost con ALLOW_SIGNUP=true, y este guion con el mismo DATABASE_URL.
  */
 import postgres from "postgres";
 
@@ -58,22 +57,10 @@ const at = (days) => new Date(Date.now() + days * DAY).toISOString();
 // ── Cifras: solo cuenta lo que existe ──
 await db`insert into contact ${db({ id: id("ct"), organization_id: org, wa_identity: `52664${run}1`, name: "Cliente real" })}`;
 await db`insert into catalog_product ${db({ id: id("casa"), organization_id: org, name: "Casa real", price: 200_000_000, tipo: "inmueble" })}`;
-await db`insert into property_offer ${db({ id: id("of"), organization_id: org, code: "OFR-REAL", contact_id: id("ct"), property_id: id("casa"), asking_price_cents: 200_000_000, current_amount_cents: 190_000_000 })}`;
-// Así quedaron en producción: la oferta sobrevivió a su cliente y a su propiedad.
-await db.begin(async (tx) => {
-  await tx`set local session_replication_role = replica`;
-  await tx`insert into property_offer ${tx({ id: id("fantasma"), organization_id: org, code: "OFR-SIN", contact_id: "ya-no-existe", property_id: "ya-no-existe", asking_price_cents: 127_000_000, current_amount_cents: 127_000_000 })}`;
-});
 for (const [key, cents, from, to] of [["vencido", 11_100, -700, -400], ["vigente", 99_900, -30, 300], ["futuro", 55_500, 200, 300]]) {
   await db`insert into service_cost ${db({ id: id(key), organization_id: org, catalog_product_id: id("casa"), service: "Venta", name: key, cost_cents: cents, effective_from: at(from), effective_to: at(to) })}`;
 }
 
-const listed = must("ofertas", await owner("/api/ofertas")).offers;
-const board = must("dashboard", await owner("/api/dashboard?period=30d"));
-const offers = board.offers ?? board.data?.offers;
-check("la lista de Ofertas enseña solo la real", listed.length === 1 && listed[0].code === "OFR-REAL", listed.map((o) => o.code));
-check("el Dashboard cuenta las mismas ofertas que la lista", offers?.total === 1 && offers?.negotiating === 1, offers);
-check("el monto en negociación es el de la oferta real", offers?.currentValue === 190_000_000, offers);
 const costs = must("costos", await owner(`/api/catalog/${id("casa")}/costs`));
 check("el costo vigente no es el vencido ni el futuro", costs.flatCostCents === 99_900, costs.flatCostCents);
 const commercial = must("comercial", await owner("/api/commercial?period=30d"));
@@ -148,20 +135,12 @@ await db`insert into lead ${db({ id: id("lc"), organization_id: org, contact_id:
 await db`insert into catalog_product ${db({ id: id("lote"), organization_id: org, name: "Lote real", price: 90_000_000, tipo: "inmueble" })}`;
 const before = await wonOf();
 const closings = `/api/contacts/${id("cc")}/cierres`;
-const offer = await post("oferta", "/api/ofertas", { contactId: id("cc"), propertyId: id("casa") });
-const offerId = offer.id ?? offer.offer?.id;
-const early = await owner(closings, "POST", { offerId });
-check("una oferta sin aceptar no se cierra", early.status === 422 && early.json.error.code === "offer_not_accepted", early);
-await post("aceptar oferta", `/api/ofertas/${offerId}/events`, { kind: "aceptada" });
-check("aceptar la oferta no registra el cierre solo", (await post("cierres", closings, undefined, "GET")).closings.length === 0);
-const firstDeal = await post("cierre de la oferta", closings, { offerId, earningCents: 6_000_000, propertyStatus: "vendido" });
+const firstDeal = await post("primer cierre", closings, { productId: id("casa"), amountCents: 200_000_000, earningCents: 6_000_000, propertyStatus: "vendido" });
 const [deal] = await db`select k.*, p.estado, (select count(*)::int from charge h where h.closing_id = k.id and h.total_amount = 6000000 and h.contact_id = k.contact_id) as cobros from closing k join catalog_product p on p.id = k.product_id where k.id = ${firstDeal.id}`;
-check("el cierre toma propiedad, monto y oportunidad de la oferta", deal.product_id === id("casa") && Number(deal.amount_cents) === 200_000_000 && deal.lead_id === id("lc"), deal);
+check("el cierre guarda propiedad, monto y oportunidad", deal.product_id === id("casa") && Number(deal.amount_cents) === 200_000_000 && deal.lead_id === id("lc"), deal);
 check("crea su cuenta por cobrar y la propiedad queda vendida", deal.cobros === 1 && deal.estado === "vendido", deal);
 const [lead] = await db`select s.kind, l.product_id from lead l join pipeline_stage s on s.id = l.stage_id where l.id = ${id("lc")}`;
 check("su oportunidad pasa a Ganado con la propiedad", lead.kind === "won" && lead.product_id === id("casa"), lead);
-const repeated = await owner(closings, "POST", { offerId });
-check("la misma oferta no se cierra dos veces", repeated.status === 409, repeated);
 await post("segundo cierre", closings, { productId: id("lote"), amountCents: 90_000_000, closedAt: at(-2) });
 const after = await wonOf();
 check("dos cierres del mismo cliente cuentan dos en Dashboard y reportes", after.tablero === before.tablero + 2 && after.reporte === before.reporte + 2, { before, after });

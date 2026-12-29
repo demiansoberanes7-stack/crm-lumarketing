@@ -19,13 +19,11 @@ describe("responsables de clientes y registros relacionados", () => {
     expect(pipeline).toContain("assignedUserName: schema.user.name");
   });
 
-  it("hereda la asignación del cliente en proyectos, ofertas, rentas y citas", () => {
+  it("hereda la asignación del cliente en proyectos, rentas y citas", () => {
     const projects = read("src", "server", "projects", "service.ts");
-    const offers = read("src", "server", "offers", "service.ts");
     const rentals = read("src", "server", "rentas", "service.ts");
     const bookings = read("src", "app", "api", "bookings", "route.ts");
     expect(projects).toContain("inheritedAssignee = contact.assignedUserId");
-    expect(offers).toContain("contact.assignedUserId");
     expect(rentals).toContain("contact.assignedUserId");
     expect(bookings).toContain("contact?.assignedUserId");
   });

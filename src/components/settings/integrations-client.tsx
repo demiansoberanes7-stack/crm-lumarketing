@@ -289,7 +289,7 @@ export function IntegrationsClient() {
               </button>
             </div>
             <p className="mt-2 text-xs text-text-3">
-              Permisos: leer inventario, fotos y precios, y crear prospectos, tareas y ofertas. No puede editar ni borrar. Campos públicos: {CONNECT_DEFAULT_FIELDS.length}. Permisos concedidos: {CONNECT_DEFAULT_PERMISSIONS.length}.
+              Permisos: leer inventario, fotos y precios, y crear prospectos y tareas. No puede editar ni borrar. Campos públicos: {CONNECT_DEFAULT_FIELDS.length}. Permisos concedidos: {CONNECT_DEFAULT_PERMISSIONS.length}.
             </p>
           </section>
 
@@ -407,7 +407,7 @@ export function IntegrationsClient() {
                           />
                           <span>
                             <span className="font-semibold">Recibir datos desde WordPress</span>
-                            <span className="mt-0.5 block text-xs text-text-3">Activa el formulario de prospectos de la web y los botones del panel para crear prospectos, tareas y ofertas. Cada asesor solo crea a su nombre; nada se edita ni se borra desde WordPress.</span>
+                            <span className="mt-0.5 block text-xs text-text-3">Activa el formulario de prospectos de la web y los botones del panel para crear prospectos y tareas. Cada asesor solo crea a su nombre; nada se edita ni se borra desde WordPress.</span>
                           </span>
                         </label>
                       ) : null}

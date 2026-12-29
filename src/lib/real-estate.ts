@@ -19,15 +19,13 @@ export type Operation = "venta" | "renta" | null;
 export type PropertyFact = {
   id: string; name: string; priceCents: number; currency: string; available: boolean; createdAt: number;
   characteristics: Record<string, unknown>;
-  /** Última negociación u oportunidad que la menciona. */
+  /** Última oportunidad que la menciona. */
   lastInterestAt: number | null;
   /** Veces que se abrió su ficha pública en los últimos 30 días. */
   views: number;
 };
 export type ClosingFact = {
   id: string; propertyId: string; at: number; amountCents: number | null; currency: string;
-  /** Precio de lista al abrir la negociación; sin ella no se sabe. */
-  askingCents: number | null; askingCurrency: string | null;
   advisorId: string | null; advisor: string | null;
 };
 export type EarningFact = { closingId: string; currency: string; totalCents: number; paidCents: number };
@@ -124,17 +122,17 @@ export function pricePerMeter(properties: PropertyFact[]): { groups: PriceGroup[
 }
 
 export type ListGap = { label: string; currency: string; samples: number; askingCents: number; closedCents: number; percent: number };
-/** Precio de lista contra el de cierre. Solo cierres con negociación, que es donde quedó el precio de lista. */
+/** Precio del inventario contra el de cierre. Un cierre en otra moneda que su propiedad no se compara. */
 export function listAgainstClose(closings: ClosingFact[], properties: Map<string, PropertyFact>): { groups: ListGap[]; medianPercent: number | null; samples: number } {
   const groups = new Map<string, { label: string; currency: string; asking: number; closed: number; samples: number }>();
   const gaps: number[] = [];
   for (const row of closings) {
     const property = properties.get(row.propertyId);
-    if (!property || !row.amountCents || !row.askingCents || row.askingCurrency !== row.currency) continue;
-    gaps.push((row.amountCents / row.askingCents - 1) * 100);
+    if (!property || !row.amountCents || property.priceCents <= 0 || property.currency !== row.currency) continue;
+    gaps.push((row.amountCents / property.priceCents - 1) * 100);
     const key = JSON.stringify([groupKey(property), row.currency]);
     const group = groups.get(key) ?? { label: groupLabel(property), currency: row.currency, asking: 0, closed: 0, samples: 0 };
-    group.asking += row.askingCents; group.closed += row.amountCents; group.samples += 1;
+    group.asking += property.priceCents; group.closed += row.amountCents; group.samples += 1;
     groups.set(key, group);
   }
   const middle = median(gaps);

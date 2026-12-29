@@ -33,7 +33,7 @@ import { CONNECT_INVENTORY_TYPES, connectCatalogCategory } from "@/lib/connect/c
 import { INVENTARIO_ESTADOS } from "@/lib/catalog-schema";
 
 export const dynamic = "force-dynamic";
-const LUMARK_CONNECT_PLUGIN_VERSION = "3.3.0";
+const LUMARK_CONNECT_PLUGIN_VERSION = "3.4.0";
 
 const createSchema = z.object({
   siteUrl: z.string().min(3).max(1024),
@@ -183,7 +183,7 @@ export const GET = withPermission("settings:access", async (session) => {
     sha256: zipBytes ? createHash("sha256").update(zipBytes).digest("hex") : null,
     downloadUrl: `/plugin/lumark-connect.zip?v=${LUMARK_CONNECT_PLUGIN_VERSION}`,
     changelog: [
-      "Botones del panel que crean prospectos, tareas y ofertas en el CRM",
+      "Botones del panel que crean prospectos y tareas en el CRM",
       "Formulario de prospectos para la web y catálogo rediseñado",
       "Plugin unificado WordPress Panel CRM; conserva el protocolo y los shortcodes anteriores",
       "Una clave personal lmkp1 conecta el panel por rol y el inventario",

@@ -7,7 +7,7 @@ const home = (id: string, over: Partial<PropertyFact> = {}, extra: Record<string
   id, name: `Casa ${id}`, priceCents: 200_000_000, currency: "MXN", available: true, createdAt: NOW - 10 * DAY, lastInterestAt: null, views: 0,
   characteristics: { Subtipo: "Casa", Operación: "Venta", Ciudad: "Tijuana", Colonia: "Playas", "Superficie de construcción": "100", ...extra }, ...over,
 });
-const sale = (id: string, propertyId: string, over: Partial<ClosingFact> = {}): ClosingFact => ({ id, propertyId, at: NOW - DAY, amountCents: 190_000_000, currency: "MXN", askingCents: 200_000_000, askingCurrency: "MXN", advisorId: "ana", advisor: "Ana", ...over });
+const sale = (id: string, propertyId: string, over: Partial<ClosingFact> = {}): ClosingFact => ({ id, propertyId, at: NOW - DAY, amountCents: 190_000_000, currency: "MXN", advisorId: "ana", advisor: "Ana", ...over });
 const build = (facts: Partial<RealEstateFacts>, over: Partial<Parameters<typeof buildRealEstate>[1]> = {}) => buildRealEstate(
   { properties: [], closings: [], earnings: [], rentals: [], seekers: [], closingsWithoutProperty: 0, ...facts },
   { range: { from: NOW - 30 * DAY, to: NOW }, now: NOW, today: "2026-12-15", monthOf: (at) => new Date(at).toISOString().slice(0, 7), money: true, goals: { teamCents: null, advisors: {} }, advisorId: null, members: [{ id: "ana", name: "Ana" }], ...over });
@@ -42,8 +42,8 @@ describe("precios", () => {
     expect(pricePerMeter([home("1"), home("2", { currency: "USD" }), home("3", {}, { Operación: "Renta" }), home("4", {}, { Ciudad: "Rosarito" })]).groups).toHaveLength(4);
   });
   it("compara lista y cierre solo con la misma moneda y ambos montos", () => {
-    const properties = new Map([["1", home("1")]]);
-    const report = listAgainstClose([sale("a", "1"), sale("b", "1", { askingCurrency: "USD" }), sale("c", "1", { amountCents: null }), sale("d", "1", { askingCents: null })], properties);
+    const properties = new Map([["1", home("1")], ["2", home("2", { priceCents: 0 })]]);
+    const report = listAgainstClose([sale("a", "1"), sale("b", "1", { currency: "USD" }), sale("c", "1", { amountCents: null }), sale("d", "2")], properties);
     expect(report).toMatchObject({ samples: 1, medianPercent: -5, groups: [{ percent: -5 }] });
   });
 });

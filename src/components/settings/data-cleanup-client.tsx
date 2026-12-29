@@ -50,8 +50,6 @@ const TABLES = [
   { key: "rentalContracts", label: "Contratos de Renta", count: 0 },
   { key: "closings", label: "Cierres", count: 0 },
   { key: "advisorApplications", label: "Solicitudes para ser asesor", count: 0 },
-  { key: "propertyOffers", label: "Ofertas de Propiedad", count: 0 },
-  { key: "propertyOfferEvents", label: "Historial de Ofertas", count: 0 },
   { key: "contractDocuments", label: "Contratos Generados", count: 0 },
   { key: "marketplaceOrders", label: "Órdenes de Marketplace", count: 0 },
   { key: "automationExecutions", label: "Ejecuciones de Automatización", count: 0 },

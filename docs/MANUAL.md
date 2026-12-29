@@ -57,7 +57,7 @@ o renombrar módulos en Ajustes.
 | Pipeline | `/pipeline` | Embudo en tablero. Cada tipo de contacto (Exclusiva, Venta, Renta) tiene el suyo |
 | Agente IA | `/agent` | Personalidad, conocimientos y límites del agente. En «Capacidades» se enciende o apaga la IA por canal. Solo el propietario |
 | Prospectos | `/prospectos` | Personas que todavía no compran. Pasan a Clientes con «Convertir a cliente» y pueden regresar |
-| Clientes | `/contacts` | Cartera, ficha, notas, consentimientos y datos para contratos. Con `salud`, «Salud de clientes» ordena por quién necesita atención, de 0 a 100 y con su porqué: tiempo de respuesta, actividad, constancia, seguimientos cumplidos e interés, todo con lo que el CRM ya registra. En cada ficha, «Registrar cierre» guarda cada operación con su propiedad, monto, asesor, fecha y lo que se va a cobrar; un cliente puede tener varias. Una oferta o cotización aceptada ofrece el mismo botón con sus datos puestos. Es lo que cuentan el Dashboard, el reparto y los reportes |
+| Clientes | `/contacts` | Cartera, ficha, notas, consentimientos y datos para contratos. Con `salud`, «Salud de clientes» ordena por quién necesita atención, de 0 a 100 y con su porqué: tiempo de respuesta, actividad, constancia, seguimientos cumplidos e interés, todo con lo que el CRM ya registra. En cada ficha, «Registrar cierre» guarda cada operación con su propiedad, monto, asesor, fecha y lo que se va a cobrar; un cliente puede tener varias. Una cotización aceptada ofrece el mismo botón con sus datos puestos. Es lo que cuentan el Dashboard, el reparto y los reportes |
 | Calendario | `/bookings` | Citas. Al tocar un día se ven todas y se pueden borrar. Desde una cita se abre el WhatsApp del cliente. En el celular es una lista de citas por día, sin «Opciones» ni filtros. Al agendar, cada respuesta sube la pregunta que sigue; el ✓ del teclado no se salta día, hora ni duración |
 
 Exclusiva, Venta y Renta son etiquetas con nombre editable. No deciden si alguien es
@@ -161,7 +161,7 @@ es `src/lib/auth/permissions.ts`.
 | --- | --- |
 | Propietario (`owner`) | Todo, incluidas credenciales, IA, webhooks y diagnóstico |
 | Administrador (`admin`) | Todo el trabajo del negocio, equipo y marca. No ve credenciales ni diagnóstico |
-| Asesor (`member`) | Solo sus clientes, chats, citas, ofertas, tareas y los contratos de sus clientes. No ve finanzas |
+| Asesor (`member`) | Solo sus clientes, chats, citas, tareas y los contratos de sus clientes. No ve finanzas |
 
 El dueño del negocio más antiguo **opera la instancia**: puede entrar a los demás negocios desde
 Ajustes → Roles y Permisos, corregir sus datos y volver con un toque. Cada entrada queda
@@ -470,6 +470,8 @@ revisiones y únela. Si traía una migración, lee antes
 | [agenda-conectores](agenda-conectores.md), [atribucion-capi](atribucion-capi.md), [mercado-libre](mercado-libre.md), [copiloto-agente](copiloto-agente.md) | Módulos opcionales | Guías por módulo |
 | [ADR 001](adr-001-canales-opcionales.md), [002](adr-002-conectores-de-agenda.md), [003](adr-003-canal-web-multi-instancia.md) | Decisiones de arquitectura | Vigentes |
 | [capacitacion-arveo-crm](capacitacion-arveo-crm/README.md) | Curso y manual de usuario con capturas | Vigente |
+| [GUIA-VINCULACION](GUIA-VINCULACION-WEB-PORTAFOLIO-PROPIEDADES.md) | Publicar el catálogo de un asesor: link, página e iframe | Vigente |
+| [optimizacion](optimizacion/) | Archivos, memoria y latencia: qué se midió y cómo se opera | Vigente |
 | [deuda-tecnica](deuda-tecnica.md) | Historial de auditorías hasta diciembre | Histórico; mezcla resueltos y abiertos |
 | [modelo-datos](modelo-datos.md) | Cómo se conectan las tablas del ciclo comercial y sus límites | Vigente |
 | [DOCUMENTACION-COMPLETA-SISTEMA](DOCUMENTACION-COMPLETA-SISTEMA.md), [SISTEMA-COMPLETO](SISTEMA-COMPLETO.md) | Descripciones de octubre | Históricos |

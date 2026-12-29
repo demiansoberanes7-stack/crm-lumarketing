@@ -132,7 +132,7 @@ consultas lentas, y Ajustes → Diagnóstico para errores por canal.
 
 - Consultas con límite de 15 s; cada pantalla pide páginas, no listas completas.
 - Lo que tarda va a una fila; la petición contesta antes.
-- Una lectura a un servicio caído falla al momento mientras dura el corte, en vez de esperar su
-  tiempo límite.
+- Una lectura de fondo a un servicio caído falla al momento mientras dura el corte, en vez de
+  esperar su tiempo límite. Lo que pide una persona sí se intenta.
 - Antes de crear un índice o un caché, mide: Rendimiento → consultas más lentas. Cómo se midió la
   capacidad: [capacidad-maxima.md](capacidad-maxima.md).

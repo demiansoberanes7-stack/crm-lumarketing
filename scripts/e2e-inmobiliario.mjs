@@ -89,12 +89,9 @@ const renter = await person(2, "Inquilino Dos");
 await person(3, "Eva Busca", { presupuesto: "$2,000,000.00", operacion: "Comprar", tipo_inmueble: "Casa", zona_interes: "Playas" });
 must("asignar", await owner.api(`/api/contacts/${compra.id}`, "PATCH", { assignedUserId: ANA }));
 
-// ── Una negociación aceptada con descuento, un cierre en renta y otro en dólares ──
-const offer = must("oferta", await owner.api("/api/ofertas", "POST", { contactId: compra.id, propertyId: uno }));
-must("aceptar", await owner.api(`/api/ofertas/${offer.id}/events`, "POST", { kind: "aceptada", amountCents: 190_000_000 }));
-check("aceptar la oferta todavía no es un cierre", (await read(owner)).closings === 0);
+// ── Una venta con descuento, un cierre en renta y otro en dólares ──
 const close = async (who, body) => must("cierre", await owner.api(`/api/contacts/${who}/cierres`, "POST", body));
-await close(compra.id, { offerId: offer.id, earningCents: 9_500_000, propertyStatus: "vendido" });
+await close(compra.id, { productId: uno, amountCents: 190_000_000, currency: "MXN", earningCents: 9_500_000, propertyStatus: "vendido" });
 await close(renter.id, { productId: renta, amountCents: 1_400_000, currency: "MXN", propertyStatus: "rentado" });
 await close(renter.id, { productId: dolares, amountCents: 19_000_000, currency: "USD" });
 await close(renter.id, { amountCents: 5_000_000, currency: "MXN" });
@@ -106,9 +103,9 @@ const pesos = (rows, currency = "MXN") => rows.find((row) => row.currency === cu
 check("cuenta los cierres con propiedad y avisa del que no tiene", all.closings === 3 && all.closingsWithoutProperty === 1, all);
 check("no suma venta con renta ni pesos con dólares", pesos(all.sold) === 190_000_000 && pesos(all.sold, "USD") === 19_000_000 && all.rented.length === 1 && pesos(all.rented) === 1_400_000, [all.sold, all.rented]);
 check("la ganancia es lo que se va a cobrar", pesos(all.earned) === 9_500_000 && all.collected.length === 0, all.earned);
-check("compara el precio de lista con el de cierre", all.gap.medianPercent === -5 && all.gap.samples === 1, all.gap);
+check("compara el precio de lista con el de cierre", all.gap.medianPercent === -5 && all.gap.samples === 3, all.gap);
 check("no señala un precio sin tres parecidas", all.price.flags.length === 0, all.price.flags);
-check("avisa de la propiedad quieta y no de la negociada", all.quiet.some((row) => row.id === cara) && !all.quiet.some((row) => row.id === uno), all.quiet);
+check("avisa de la propiedad quieta y no de la vendida", all.quiet.some((row) => row.id === cara) && !all.quiet.some((row) => row.id === uno), all.quiet);
 check("la renta por vencer y atrasada sale en su lista", all.rentals.active === 1 && all.rentals.attention[0]?.overdue === true && Math.abs(all.rentals.attention[0].days - 20) <= 1, all.rentals);
 check("ofrece al prospecto solo lo que cabe en su presupuesto", all.matches.length === 1 && all.matches[0].options.map((item) => item.name).join() === "Casa Tres", all.matches);
 await add("Casa Cuatro", 200_000_000);

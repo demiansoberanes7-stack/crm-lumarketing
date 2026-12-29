@@ -126,7 +126,7 @@ export function CommandPalette({ open, agenda, navPreferences, role, onOpenChang
               }
               if (event.key === "Enter" && paletteResults[index]) go(paletteResults[index]!.href);
             }}
-            placeholder={device === "mobile" ? "Buscar en todo el CRM…" : "Buscar clientes, propiedades, ofertas, tareas…"}
+            placeholder={device === "mobile" ? "Buscar en todo el CRM…" : "Buscar clientes, propiedades, tareas…"}
             className="h-11 w-full bg-transparent text-sm text-foreground outline-none placeholder:text-text-3"
             aria-label="Buscar en todo el CRM"
           />

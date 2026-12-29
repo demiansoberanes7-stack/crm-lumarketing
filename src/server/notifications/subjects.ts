@@ -173,13 +173,6 @@ export async function loadSubject(db: Executor, organizationId: string, type: st
         .where(scoped(i.organizationId, organizationId, eq(i.id, id))).limit(1);
       return row && row.quantity <= 0 ? { label: row.product, detail: `Sucursal ${row.branch}`, href: "/branches", contactId: null, owners: [], adminOnly: true } : null;
     }
-    case "offer": {
-      const o = schema.propertyOffer;
-      const [row] = await db.select({ ...contactJoin, contactId: o.contactId, advisor: o.advisorUserId, property: schema.catalogProduct.name }).from(o)
-        .leftJoin(contact, eq(contact.id, o.contactId)).leftJoin(schema.catalogProduct, eq(schema.catalogProduct.id, o.propertyId))
-        .where(scoped(o.organizationId, organizationId, eq(o.id, id))).limit(1);
-      return row ? { label: row.property ?? row.name ?? "", detail: row.name ? `De ${row.name}` : null, href: "/ofertas", contactId: row.contactId, owners: people(row.advisor, row.assigned) } : null;
-    }
     case "mailbox": {
       const [row] = await db.select({ label: schema.emailAccount.label }).from(schema.emailAccount)
         .where(scoped(schema.emailAccount.organizationId, organizationId, eq(schema.emailAccount.id, id))).limit(1);
@@ -268,7 +261,6 @@ const TITLES: Record<EventType, string> = {
   "supply.out": "Se terminó",
   "production.created": "Elaboración registrada",
   "branch.product_out": "Agotado en sucursal",
-  "offer.created": "Oferta nueva",
   "contact.customer": "Cliente nuevo",
   "contact.birthday": "Cumpleaños de",
   "email.received": "Correo nuevo",

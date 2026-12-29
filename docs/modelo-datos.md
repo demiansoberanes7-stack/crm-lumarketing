@@ -20,11 +20,9 @@ Las 9 de diferencia se usan con SQL directo: `diagnostic_event`, `integration_se
 erDiagram
   contact ||--o{ lead : "contact_id"
   contact |o--o{ quote : "contact_id"
-  contact ||--o{ property_offer : "contact_id"
   contact |o--o{ contract_document : "contact_id"
   contact ||--o{ conversation : "contact_id"
   pipeline_stage ||--o{ lead : "stage_id"
-  catalog_product ||--o{ property_offer : "property_id"
   catalog_product |o--o{ quote_item : "product_id"
   lead |o--o{ quote : "lead_id"
   contact |o--o{ expediente : "contact_id"
@@ -40,8 +38,8 @@ erDiagram
 
 - Una persona puede tener varias oportunidades (`lead`). `is_primary` marca la principal.
 - La cotización cuelga del contacto y, si tiene una, de su oportunidad (`lead_id`). `accepted_at`
-  es la fecha de la venta. La oferta solo cuelga del contacto.
-- El cierre es la tabla `closing`: varios por contacto, con oportunidad, propiedad, oferta o cotización,
+  es la fecha de la venta.
+- El cierre es la tabla `closing`: varios por contacto, con oportunidad, propiedad o cotización,
   asesor, monto y moneda. Los cobros apuntan a él (`charge.closing_id`). Quitarlo lo anula (`voided_at`).
   `contact.closed_at` queda como resumen del último vigente. Dashboard, reportes y Comercial cuentan con
   `closedDeals()`: los cierres y, de respaldo, el contacto marcado por una cotización que aún no tiene el suyo.
@@ -51,7 +49,6 @@ erDiagram
   misma persona. Ver [trazabilidad](trazabilidad.md).
 - Un expediente recibe un solo ingreso, a propósito: es la ganancia de la negociación cerrada.
 - Una cotización aceptada crea proyecto, orden de servicio y cobro en la misma operación.
-  Una oferta aceptada cambia su estado y ofrece «Registrar cierre» con sus datos; no lo registra sola.
 
 ## Dinero
 
@@ -92,10 +89,9 @@ erDiagram
 
 ## Qué pasa al borrar
 
-- Borrar un contacto borra 13 tablas suyas, entre ellas ofertas, conversaciones, historial de
+- Borrar un contacto borra 12 tablas suyas, entre ellas conversaciones, historial de
   etapas y consentimientos. Otras 16, como cobros, pagos y cotizaciones, se conservan sin nombre.
   Desde la ficha se archiva; solo Limpieza de datos borra.
-- Una propiedad con ofertas no se puede borrar: se retira.
 - Un cliente con cierres no se puede borrar: se archiva, o se incluyen sus cierres en la limpieza.
 - `expediente_documento` y `expediente_folder` guardan a su dueño en `scope` y `owner_id`, sin
   llave foránea. La ruta que borra al dueño debe borrar también sus archivos.

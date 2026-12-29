@@ -8,7 +8,7 @@ export type AuditAction = keyof typeof AUDIT_ACTIONS;
 /** Primer tramo de la dirección de la API → módulo que la persona conoce. */
 const MODULE_OF: Record<string, string> = {
   contacts: "Contactos", conversations: "Bandeja", quotes: "Cotizaciones", projects: "Proyectos", "project-templates": "Proyectos",
-  tareas: "Tareas", recordatorios: "Recordatorios", bookings: "Citas", calendar: "Citas", catalog: "Inventario", ofertas: "Ofertas", expedientes: "Expedientes",
+  tareas: "Tareas", recordatorios: "Recordatorios", bookings: "Citas", calendar: "Citas", catalog: "Inventario", expedientes: "Expedientes",
   cierres: "Cierres", contratos: "Contratos", rentas: "Crédito y rentas", charges: "Finanzas", expenses: "Finanzas", finances: "Finanzas", debts: "Finanzas",
   suppliers: "Proveedores", branches: "Sucursales", "modulo-insumos": "Insumos", pipeline: "Pipeline", pipelines: "Pipeline",
   segments: "Segmentos", broadcasts: "Difusiones", "email-campaigns": "Correo", email: "Correo", commercial: "Comercial",

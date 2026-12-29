@@ -33,7 +33,6 @@ export const PDF_TEXT_LIMITS = {
   productDescription: 2900,
   productAmenities: 300,
   flyerTagline: 50,
-  offerMessage: 800,
   fichaHeader: 60,
   fichaSubtitle: 80,
   fichaCta: 80,

@@ -13,7 +13,6 @@ abiertos. Esos se siguen en el manual privado del proyecto.
 | Bug o límite | Qué provoca | Gravedad |
 | --- | --- | --- |
 | En producción sobran tablas y columnas de una versión anterior | Confunde y complica una mudanza | Media |
-| Aceptar una oferta no registra el cierre ni cambia la propiedad | Se puede seguir ofreciendo | Media |
 | El aviso en vivo solo existe dentro de cada proceso | Con dos procesos a la vez, un mensaje puede no aparecer en un chat abierto hasta recargar. Deducido del código; no se ha visto en pantalla | Media |
 | El seguimiento por inactividad revisa 50 contactos por vuelta | Con muchos pendientes, algunos salen tarde o no salen | Media |
 | Crear un contacto se hace en varios pasos sueltos | Si uno falla, queda incompleto | Media |
@@ -58,7 +57,6 @@ Funcionan con simuladores. Falta usarlos con la cuenta o el aparato de verdad.
 | El menú, la campana y el Dashboard contaban mensajes de canales ocultos en Ajustes | 172 |
 | Importar comentarios viejos retrocedía la fecha de la conversación | 172 |
 | El aviso «Correo nuevo en el buzón» nunca se disparaba | 175 |
-| El Dashboard y Reportes sumaban ofertas cuyo cliente o propiedad ya se había borrado | 166 |
 | El costo vigente de un producto tomaba uno vencido | 166 |
 | Comercial y Dashboard sumaban costos fuera de su vigencia | 166 |
 | Pagar una deuda en dólares se sumaba como pesos | 169 |

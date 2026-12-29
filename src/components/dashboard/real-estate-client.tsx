@@ -82,9 +82,9 @@ const GLOSSARY: [string, string][] = [
   ["Cierres", "Los que se registran en la ficha del cliente con una propiedad del inventario, en la fecha en que se cerraron. Los anulados no cuentan."],
   ["Vendido y rentado", "Van por separado, porque una renta es un monto mensual. Se toma la operación escrita en la propiedad."],
   ["Ganancia", "Lo que el negocio cobra por la operación, según las cuentas por cobrar ligadas al cierre. No incluye gastos."],
-  ["Precio de lista contra cierre", "Solo cierres que salieron de una negociación, que es donde queda guardado el precio de lista de ese momento."],
+  ["Precio de lista contra cierre", "Compara el monto de cada cierre con el precio que la propiedad tiene en el inventario. Si ese precio se cambia después del cierre, la diferencia también cambia."],
   ["Precio por m²", `Propiedades disponibles con superficie capturada. Un terreno usa su terreno; lo demás, lo construido. Se señala lo que se aparta 20% o más de la mediana, con al menos ${MIN_COMPARABLES} parecidas.`],
-  ["Sin movimiento", `Disponibles que llevan ${QUIET_DAYS} días o más sin una negociación ni una oportunidad nueva.`],
+  ["Sin movimiento", `Disponibles que llevan ${QUIET_DAYS} días o más sin una oportunidad nueva.`],
   ["Lo que viene", "Promedio de los tres últimos meses completos. El rango va del mes más bajo al más alto de los últimos seis. Es una referencia, no una promesa."],
   ["Otras monedas", "Cada moneda se muestra aparte. No se convierte ni se suma."],
 ];
@@ -126,7 +126,7 @@ export function RealEstateClient() {
               <Metric wide icon={<Building2 className="h-4 w-4" />} label="Vendido" value={moneys(data.sold)} hint={data.withoutAmount ? `${count(data.withoutAmount)} ${data.withoutAmount === 1 ? "cierre sin monto" : "cierres sin monto"}` : data.unknownOperation.length ? `Sin operación escrita: ${moneys(data.unknownOperation)}` : "Precio de las ventas cerradas"} />
               <Metric wide icon={<KeyRound className="h-4 w-4" />} label="Rentado" value={moneys(data.rented)} hint="Renta mensual de los cierres en renta" />
               {data.earned && <Metric wide icon={<Wallet className="h-4 w-4" />} label="Ganancia" value={moneys(data.earned)} hint={data.collected?.length ? `${moneys(data.collected)} ya cobrado` : "Se captura al registrar el cierre"} />}
-              <Metric icon={<Percent className="h-4 w-4" />} label="Lista contra cierre" value={data.gap.medianPercent === null ? "Sin datos" : signed(data.gap.medianPercent)} hint={data.gap.samples ? `Mediana de ${count(data.gap.samples)} ${data.gap.samples === 1 ? "negociación" : "negociaciones"}` : "Sale de las negociaciones aceptadas"} />
+              <Metric icon={<Percent className="h-4 w-4" />} label="Lista contra cierre" value={data.gap.medianPercent === null ? "Sin datos" : signed(data.gap.medianPercent)} hint={data.gap.samples ? `Mediana de ${count(data.gap.samples)} ${data.gap.samples === 1 ? "cierre" : "cierres"}` : "Sale de los cierres con monto"} />
               <Metric icon={<Building2 className="h-4 w-4" />} label="Disponibles hoy" value={count(data.inventory.available)} hint={data.inventory.medianDays === null ? "Sin propiedades disponibles" : `${days(data.inventory.medianDays)} en inventario, por lo general`} />
             </div>
             {data.closingsWithoutProperty > 0 && <p className="rounded-lg border border-warning-soft bg-warning-tint px-3 py-2.5 text-sm text-warning-text">{data.closingsWithoutProperty === 1 ? "Un cierre del período no tiene propiedad ligada y no se cuenta aquí." : `${count(data.closingsWithoutProperty)} cierres del período no tienen propiedad ligada y no se cuentan aquí.`}</p>}
@@ -142,7 +142,7 @@ export function RealEstateClient() {
             </Panel>
 
             <div className="grid gap-4 xl:grid-cols-2">
-              <Panel title="Propiedades sin movimiento" subtitle={`${QUIET_DAYS} días o más sin negociación ni oportunidad nueva`}>
+              <Panel title="Propiedades sin movimiento" subtitle={`${QUIET_DAYS} días o más sin una oportunidad nueva`}>
                 {data.quiet.length === 0 ? <Empty>{data.inventory.available ? "Todas tuvieron movimiento o son recientes." : "Sin propiedades disponibles."}</Empty> : <Rows rows={data.quiet}>{(row) => (
                   <li key={row.id} className="space-y-2 px-3 py-3" data-quiet><p className="break-words text-sm font-semibold">{row.name}</p><DataFields columns={2} items={[{ label: "Sin movimiento", value: days(row.days) }, { label: "Vistas en la web, 30 días", value: count(row.views) }]} /></li>
                 )}</Rows>}
@@ -168,8 +168,8 @@ export function RealEstateClient() {
                   <li key={row.id} className="space-y-2 px-3 py-3" data-price-flag><p className="break-words text-sm font-semibold">{row.name}</p><DataFields columns={3} items={[{ label: "Su m²", value: money(row.perMeterCents, row.currency) }, { label: "Las parecidas", value: money(row.medianCents, row.currency) }, { label: "Diferencia", value: signed(row.percent), tone: "text-warning-text" }]} /></li>
                 )}</Rows></div>}
               </Panel>
-              <Panel title="Precio de lista contra cierre" subtitle="Promedio de las negociaciones cerradas en el período">
-                {data.gap.groups.length === 0 ? <Empty>Aparece al registrar el cierre de una negociación aceptada.</Empty> : <Rows rows={data.gap.groups}>{(row) => (
+              <Panel title="Precio de lista contra cierre" subtitle="Promedio de los cierres del período">
+                {data.gap.groups.length === 0 ? <Empty>Aparece al registrar un cierre con su propiedad y su monto.</Empty> : <Rows rows={data.gap.groups}>{(row) => (
                   <li key={`${row.label}${row.currency}`} className="space-y-2 px-3 py-3" data-gap><p className="break-words text-sm font-semibold">{row.label}</p><DataFields columns={4} items={[{ label: "Cierres", value: count(row.samples) }, { label: "De lista", value: money(row.askingCents, row.currency) }, { label: "De cierre", value: money(row.closedCents, row.currency) }, { label: "Diferencia", value: signed(row.percent) }]} /></li>
                 )}</Rows>}
               </Panel>

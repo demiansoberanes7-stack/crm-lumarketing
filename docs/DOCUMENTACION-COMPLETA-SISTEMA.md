@@ -2488,9 +2488,7 @@ archivo fuente se vuelve contra ti: de ahi que se extraigan las clases antes de 
 | `e2e-prioridad.mjs` | Prioridad de leads |
 | `e2e-responsive.mjs` | Diseno responsivo |
 | `e2e-automation-queue.mjs` | Automatizaciones: reglas, seguimientos, ejecuciones y metricas |
-| `e2e-caltodo-isolation.mjs` | Aislamiento multi-negocio en Pendientes |
 | `e2e-critical-audit.mjs` | Auditoria critica de datos y rutas |
-| `e2e-frontend-audit.mjs` | Auditoria de superficies del front |
 | `e2e-instagram-disconnect.mjs` | Desconexion de Instagram |
 | `e2e-outbound-webhooks.mjs` | Webhooks salientes y sus reintentos |
 | `e2e-settings-connections.mjs` | Panel de Conexiones de Ajustes |
@@ -2719,11 +2717,9 @@ maquina**. Rollback: fijar `APP_IMAGE=…@sha256:<digest>` en `.env` y `docker c
 | ADR-002 | docs/adr-002-conectores-de-agenda.md | Decision: conectores de agenda |
 | Constitution | .specify/memory/constitution.md | Reglas no negociables |
 | EasyPanel Guide | docs/easypanel.md | **Historica**: el despliegue actual es VM + Docker Compose + Caddy (§15) |
-| Getting Started | docs/getting-started.md | Primeros pasos |
 | Atribucion CAPI | docs/atribucion-capi.md | Guia de atribucion |
 | Agenda Conectores | docs/agenda-conectores.md | Conectores de agenda |
 | MCP Setup | docs/mcp-setup.md | Configuracion de MCP |
-| Three Agent Architecture | docs/three-agent-architecture.md | Arquitectura de agentes |
 | SDD Workflow | docs/sdd-workflow.md | Flujo de trabajo SDD |
 
 ## Especificaciones (specs/)

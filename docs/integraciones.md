@@ -23,9 +23,9 @@ flowchart LR
 | --- | --- |
 | Tiempo límite | 30 s si quien llama no pone otro. Meta y Zernio usan 20 s, la IA 60 s |
 | Medición | Resultado y tiempo de las últimas 50 llamadas, por proveedor y por proceso |
-| Corte (circuit breaker) | Con 5 fallas seguidas de red, tiempo o 5xx, las **lecturas** se detienen 30 s; luego pasa una de sondeo |
+| Corte (circuit breaker) | Con 5 fallas seguidas de red, tiempo o 5xx, las **lecturas de fondo** se detienen 30 s; luego pasa una de sondeo |
 | Envíos | Nunca se cortan ni se repiten aquí. Suponer que va a fallar perdería un mensaje |
-| Pruebas de conexión | Siempre se intentan, aunque haya corte |
+| Lo que pide una persona | Siempre se intenta, aunque haya corte: las fallas pueden ser de otro negocio |
 | Recuperación | La primera respuesta cierra el corte y el incidente |
 
 Un 4xx no cuenta como caída: el servicio contestó.

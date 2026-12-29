@@ -9,7 +9,7 @@ pueda sustituir sin rehacer el sistema. Sin reconstruir lo que ya funciona.
 
 1. **Una puerta HTTP**, `providerFetch`, con el mismo contrato que `fetch`. Sustituye las llamadas
    sueltas sin cambiar la lógica de cada adaptador.
-2. **El corte solo detiene lecturas.** Un envío siempre se intenta y nunca se repite aquí.
+2. **El corte solo detiene lecturas de fondo.** Lo que pide una persona se intenta. Un envío siempre se intenta y nunca se repite aquí.
 3. **La salud se mide con el tráfico real**, en memoria. El historial son eventos en `app_event`.
 4. **Solo la IA cambia sola de proveedor**, y solo si el dueño configuró el respaldo. Los mensajes
    no: podrían duplicarse o salir desde otro número.

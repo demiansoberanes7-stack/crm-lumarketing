@@ -5,9 +5,9 @@
 
 | Qué | Cuántas |
 | --- | --- |
-| Pantallas | 107 |
-| Direcciones de API | 417 |
-| Tablas declaradas en `schema.ts` | 194 |
+| Pantallas | 106 |
+| Direcciones de API | 413 |
+| Tablas declaradas en `schema.ts` | 192 |
 | Migraciones registradas | 192 (última: `0201_google_conversion`, `when` 1798700000058) |
 | Procesos de fondo | 27 |
 | Variables de entorno | 93 |
@@ -61,7 +61,6 @@
 | `/login` | `src/app/(auth)/login/page.tsx` |
 | `/modulo-insumos` | `src/app/(app)/modulo-insumos/page.tsx` |
 | `/notificaciones` | `src/app/(app)/notificaciones/page.tsx` |
-| `/ofertas` | `src/app/(app)/ofertas/page.tsx` |
 | `/pipeline` | `src/app/(app)/pipeline/page.tsx` |
 | `/projects` | `src/app/(app)/projects/page.tsx` |
 | `/prospectos` | `src/app/(app)/prospectos/page.tsx` |
@@ -585,15 +584,6 @@
 | `/api/notifications/push/test` | POST | Sesión |
 | `/api/notifications/read` | POST | Sesión |
 
-### /api/ofertas
-
-| Dirección | Métodos | Acceso |
-| --- | --- | --- |
-| `/api/ofertas` | GET, POST | Sesión |
-| `/api/ofertas/[id]` | GET | Sesión; el asesor, solo lo suyo |
-| `/api/ofertas/[id]/events` | POST | Sesión; el asesor, solo lo suyo |
-| `/api/ofertas/[id]/pdf` | GET | Sesión; el asesor, solo lo suyo |
-
 ### /api/pipeline
 
 | Dirección | Métodos | Acceso |
@@ -1058,8 +1048,6 @@
 | `project_task_dependency` | `projectTaskDependency` |  |
 | `project_template` | `projectTemplate` | Proceso de proyecto configurable por negocio. |
 | `project_time_entry` | `projectTimeEntry` |  |
-| `property_offer` | `propertyOffer` | Negociación de una oferta inmobiliaria vinculada a un cliente y propiedad. |
-| `property_offer_event` | `propertyOfferEvent` | Cada propuesta/contraoferta es una entrada inmutable del seguimiento. |
 | `property_submission` | `propertySubmission` | Propiedad que alguien de fuera mandó desde la landing. |
 | `prospect_dismissal` | `prospectDismissal` | Un prospecto descartado. |
 | `push_device` | `pushDevice` | Navegador donde una persona recibe avisos. |

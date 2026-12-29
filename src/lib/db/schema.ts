@@ -3420,35 +3420,6 @@ export const offer = pgTable(
   (t) => [index("offer_org_idx").on(t.organizationId)]
 );
 
-/** Negociación de una oferta inmobiliaria vinculada a un cliente y propiedad. */
-export const propertyOffer = pgTable(
-  "property_offer",
-  {
-    id: varchar("id", { length: 255 }).primaryKey(),
-    organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
-    code: varchar("code", { length: 40 }).notNull(),
-    /** Oportunidad de la que salió. */
-    leadId: varchar("lead_id", { length: 255 }).references((): AnyPgColumn => lead.id, { onDelete: "set null" }),
-    contactId: varchar("contact_id", { length: 255 }).notNull().references(() => contact.id, { onDelete: "cascade" }),
-    propertyId: varchar("property_id", { length: 255 }).notNull().references(() => catalogProduct.id, { onDelete: "restrict" }),
-    advisorUserId: varchar("advisor_user_id", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
-    status: varchar("status", { length: 20 }).notNull().default("negociacion"),
-    currency: varchar("currency", { length: 10 }).notNull().default("MXN"),
-    askingPriceCents: money("asking_price_cents").notNull(),
-    currentAmountCents: money("current_amount_cents").notNull(),
-    notes: text("notes"),
-    createdBy: varchar("created_by", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-    updatedAt: timestamp("updated_at").notNull().defaultNow(),
-  },
-  (t) => [
-    uniqueIndex("property_offer_org_code_uq").on(t.organizationId, t.code),
-    index("property_offer_org_updated_idx").on(t.organizationId, t.updatedAt),
-    index("property_offer_contact_idx").on(t.organizationId, t.contactId),
-    index("property_offer_property_idx").on(t.organizationId, t.propertyId),
-  ]
-);
-
 /**
  * Un cierre por operación: junta cliente, oportunidad, propiedad, asesor y monto.
  * `contact.closedAt` es el resumen del último vigente. Se anula, no se borra.
@@ -3464,7 +3435,6 @@ export const closing = pgTable(
     contactId: varchar("contact_id", { length: 255 }).notNull(),
     leadId: varchar("lead_id", { length: 255 }).references((): AnyPgColumn => lead.id, { onDelete: "set null" }),
     productId: varchar("product_id", { length: 255 }).references((): AnyPgColumn => catalogProduct.id, { onDelete: "set null" }),
-    offerId: varchar("offer_id", { length: 255 }).references((): AnyPgColumn => propertyOffer.id, { onDelete: "set null" }),
     quoteId: varchar("quote_id", { length: 255 }).references((): AnyPgColumn => quote.id, { onDelete: "set null" }),
     advisorUserId: varchar("advisor_user_id", { length: 255 }).references((): AnyPgColumn => user.id, { onDelete: "set null" }),
     /** Valor de la operación. Null si no se capturó. */
@@ -3482,30 +3452,11 @@ export const closing = pgTable(
     uniqueIndex("closing_org_id_uq").on(t.organizationId, t.id),
     index("closing_org_closed_idx").on(t.organizationId, t.closedAt).where(sql`${t.voidedAt} is null`),
     index("closing_org_contact_idx").on(t.organizationId, t.contactId),
-    uniqueIndex("closing_org_offer_uq").on(t.organizationId, t.offerId).where(sql`${t.voidedAt} is null and ${t.offerId} is not null`),
     uniqueIndex("closing_org_quote_uq").on(t.organizationId, t.quoteId).where(sql`${t.voidedAt} is null and ${t.quoteId} is not null`),
     check("closing_amount_check", sql`${t.amountCents} is null or ${t.amountCents} > 0`),
   ]
 );
 
-
-/** Cada propuesta/contraoferta es una entrada inmutable del seguimiento. */
-export const propertyOfferEvent = pgTable(
-  "property_offer_event",
-  {
-    id: varchar("id", { length: 255 }).primaryKey(),
-    organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
-    offerId: varchar("offer_id", { length: 255 }).notNull().references(() => propertyOffer.id, { onDelete: "cascade" }),
-    kind: varchar("kind", { length: 24 }).notNull(),
-    amountCents: money("amount_cents"),
-    message: text("message"),
-    actorUserId: varchar("actor_user_id", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-  },
-  (t) => [
-    index("property_offer_event_org_offer_created_idx").on(t.organizationId, t.offerId, t.createdAt),
-  ]
-);
 
 /** Eventos de atribución first/last touch por contacto. */
 export const attributionEvent = pgTable(

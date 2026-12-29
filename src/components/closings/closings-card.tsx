@@ -78,12 +78,12 @@ export function ClosingsCard({ contactId, name, advisorUserId, closedAt, onChang
   );
 }
 
-/** En una oferta o cotización aceptada: registrar su cierre con los datos ya puestos, o decir que ya está. */
+/** En una cotización aceptada: registrar su cierre con los datos ya puestos, o decir que ya está. */
 export function RegisterClosing({ contactId, contactName, prefill, onSaved }: { contactId: string; contactName: string; prefill: ClosingPrefill; onSaved?: () => void }) {
   const { data, load } = useClosings(contactId);
   const [open, setOpen] = useState(false);
   if (!data) return null;
-  const done = data.closings.find((item) => (prefill.offerId ? item.offerId === prefill.offerId : item.quoteId === prefill.quoteId));
+  const done = data.closings.find((item) => item.quoteId === prefill.quoteId);
   if (done) return <p className="flex min-h-11 items-center gap-2 text-sm font-semibold" data-closing-done><Handshake className="h-5 w-5 shrink-0" aria-hidden />Cierre registrado el {day(done.closedAt)}</p>;
   return <>
     <Button type="button" className="min-h-11 max-sm:w-full" onClick={() => setOpen(true)}><Handshake className="mr-1 h-4 w-4" aria-hidden />Registrar cierre</Button>

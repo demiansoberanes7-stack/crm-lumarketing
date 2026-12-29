@@ -116,9 +116,6 @@ try {
   const itemId = (await must("partida", api(`/api/projects/${projectId}/items`, "POST", { name: "Servicio", quantity: 3, unitPrice: 1_234_567_89 }))).itemId;
   const taskId = (await must("tarea", api(`/api/projects/${projectId}/tasks`, "POST", { title: "Llamar" }))).taskId;
   await must("paso", api(`/api/projects/${projectId}/steps/objetivos`, "PUT", { data: { objetivo: "Vender", meta: "1" } }));
-  const offerId = (await must("oferta", api("/api/ofertas", "POST", { contactId, propertyId: productId, message: "Contado" }))).id
-    ?? (await must("ofertas", api("/api/ofertas"))).offers[0].id;
-  await rejects("un mensaje de oferta largo", `/api/ofertas/${offerId}/events`, "POST", { kind: "nota", message: long(801) });
   await rejects("un título de tarea largo", `/api/projects/${projectId}/tasks`, "POST", { title: long(101) });
   await rejects("un campo de etapa largo", `/api/projects/${projectId}/steps/objetivos`, "PUT", { data: { objetivo: "Vender", meta: long(151) } });
   await must("gasto", api("/api/expenses", "POST", { descripcion: "Publicidad", categoria: "Publicidad", monto: 120_000, metodo: "Transferencia" }));
@@ -131,7 +128,7 @@ try {
   const old = {
     productName: words("titulo", 27), productDescription: words("descripcion", 600), itemName: words("partida", 24), notes: words("nota", 900),
     projectName: words("proyecto", 22), projectNotes: words("alcance", 900), projectItem: words("servicio", 22), projectItemDescription: words("incluye", 185),
-    objetivo: words("objetivo", 420), taskTitle: words("tarea", 30), taskDescription: words("pendiente", 700), offer: words("acuerdo", 480),
+    objetivo: words("objetivo", 420), taskTitle: words("tarea", 30), taskDescription: words("pendiente", 700),
     expense: words("gasto", 30), paymentNotes: words("pago", 400), concept: words("saldo", 30),
   };
   const text = Object.fromEntries(Object.entries(old).map(([key, value]) => [key, value.join(" ")]));
@@ -144,7 +141,6 @@ try {
   await sql`UPDATE project_item SET name = ${text.projectItem}, description = ${text.projectItemDescription} WHERE id = ${itemId}`;
   await sql`UPDATE project_step SET data = ${sql.json({ objetivo: text.objetivo, meta: "1" })} WHERE project_id = ${projectId} AND step_key = 'objetivos'`;
   await sql`UPDATE project_task SET title = ${text.taskTitle}, description = ${text.taskDescription} WHERE id = ${taskId}`;
-  await sql`UPDATE property_offer_event SET message = ${text.offer} WHERE offer_id = ${offerId}`;
   const [{ organization_id: org }] = await sql`SELECT organization_id FROM project WHERE id = ${projectId}`;
   await sql`UPDATE expense SET descripcion = ${text.expense} WHERE organization_id = ${org}`;
   await sql`UPDATE payment SET notas = ${text.paymentNotes} WHERE organization_id = ${org} AND referencia = 'SPEI'`;
@@ -167,7 +163,6 @@ try {
   await checkPdf("proyecto", `/api/projects/${projectId}/pdf`, { margin: 50, expected: [
     ...old.projectName, ...old.projectNotes, ...old.projectItem, ...old.projectItemDescription, ...old.objetivo, ...old.taskTitle, ...old.taskDescription, "$4,938,271.56",
   ] });
-  await checkPdf("oferta", `/api/ofertas/${offerId}/pdf`, { margin: 48, expected: [...old.productName, ...old.productDescription, ...old.offer] });
   await checkPdf("ficha", `/api/catalog/${productId}/ficha`, { margin: 40, expected: [...old.productName, ...old.productDescription, "Colonia", "notario"], forbidden: ["Latitud", "Longitud", "32.5014766", "-116.8568329"] });
   await checkPdf("balance", `/api/finances/balance?from=${year}-01-01&to=${year}-12-31&format=pdf`, { margin: 50, expected: [...old.expense, ...old.paymentNotes, ...old.concept, "Referencia", "CONSTRUCTORA-", "DESARROLLO"] });
   const campos = {
@@ -188,7 +183,7 @@ try {
       await context.addCookies([...jar].map(([name, value]) => ({ name, value, url: BASE })));
       const page = await context.newPage();
       await page.goto(`${BASE}/quotes`);
-      await page.getByRole("button", { name: /nueva cotización/i }).first().click();
+      await page.getByRole("button", { name: /(nueva|crear) cotización/i }).first().click();
       const notes = page.locator("#quote-notes");
       await notes.click();
       await notes.fill("a".repeat(495));

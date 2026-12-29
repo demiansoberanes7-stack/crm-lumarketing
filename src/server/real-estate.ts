@@ -23,7 +23,7 @@ export async function saveRealEstateGoals(organizationId: string, goals: Goals):
 /** `range.from` limita los cierres hacia atrás; la comparación y el pronóstico piden más que el período. */
 export async function loadRealEstate(organizationId: string, options: { advisorId: string | null; since: Date; range: { from: Date; to: Date }; money: boolean; today: string; now: Date }): Promise<RealEstateFacts> {
   const { advisorId, since, range, now } = options;
-  const { closing, catalogProduct: P, contact, propertyOffer, user, charge, rentalContract, lead, landingStat } = schema;
+  const { closing, catalogProduct: P, contact, user, charge, rentalContract, lead, landingStat } = schema;
   const db = getDb();
   const recent = new Date(now.getTime() - 30 * DAY).toISOString().slice(0, 10);
   const owner = sql`coalesce(${closing.advisorUserId}, ${contact.assignedUserId})`;
@@ -32,20 +32,15 @@ export async function loadRealEstate(organizationId: string, options: { advisorI
     db.select({
       id: P.id, name: P.name, priceCents: P.price, currency: P.currency, estado: P.estado, characteristics: P.caracteristicas, createdAt: P.createdAt,
       assignedUserId: P.assignedUserId,
-      lastInterestAt: sql<string | null>`to_char(greatest(
-        (select max(o.updated_at) from ${propertyOffer} o where o.organization_id = ${organizationId} and o.property_id = ${P}.id),
-        (select max(greatest(l.created_at, l.last_activity_at)) from ${lead} l where l.organization_id = ${organizationId} and l.product_id = ${P}.id)
-      ), 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`,
+      lastInterestAt: sql<string | null>`to_char((select max(greatest(l.created_at, l.last_activity_at)) from ${lead} l where l.organization_id = ${organizationId} and l.product_id = ${P}.id), 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`,
       views: sql<number>`coalesce((select sum(s.views) from ${landingStat} s where s.organization_id = ${organizationId} and s.product_id = ${P}.id and s.day >= ${recent}::date), 0)`.mapWith(Number),
     }).from(P).where(scoped(P.organizationId, organizationId, eq(P.tipo, "inmueble"))),
     db.select({
       id: closing.id, propertyId: P.id, at: closing.closedAt, amountCents: closing.amountCents, currency: closing.currency,
-      askingCents: propertyOffer.askingPriceCents, askingCurrency: propertyOffer.currency,
       advisorId: sql<string | null>`${owner}`, advisor: user.name,
     }).from(closing)
       .innerJoin(contact, and(eq(contact.id, closing.contactId), eq(contact.organizationId, organizationId)))
       .innerJoin(P, and(eq(P.id, closing.productId), eq(P.organizationId, organizationId), eq(P.tipo, "inmueble")))
-      .leftJoin(propertyOffer, and(eq(propertyOffer.id, closing.offerId), eq(propertyOffer.organizationId, organizationId)))
       .leftJoin(user, sql`${user.id} = ${owner}`)
       .where(scoped(closing.organizationId, organizationId, and(counted, gte(closing.closedAt, since)))),
     db.select({ count: sql<number>`count(*)`.mapWith(Number) }).from(closing)

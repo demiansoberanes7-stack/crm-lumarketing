@@ -188,7 +188,6 @@ interface DashboardData {
     bySource: { name: string; count: number }[];
   };
   otherCurrencies?: { currency: string; income: number; spent: number }[];
-  offers: { total: number; negotiating: number; accepted: number; rejected: number; currentValue: number; excludedCurrency: number };
   gantt: {
     projects: { id: string; name: string; progress: number; startDate: string; endDate: string | null; status: string; risk: string | null }[];
     tasks: { id: string; title: string; status: string; priority: string | null; startDate: string; endDate: string | null }[];

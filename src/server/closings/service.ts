@@ -19,7 +19,6 @@ export class ClosingError extends Error {
 export type ClosingInput = {
   contactId: string;
   productId?: string | null;
-  offerId?: string | null;
   quoteId?: string | null;
   advisorUserId?: string | null;
   amountCents?: number | null;
@@ -52,34 +51,30 @@ export async function primaryLeadId(db: Tx | ReturnType<typeof getDb>, organizat
 }
 
 export async function createClosing(organizationId: string, actorUserId: string | null, input: ClosingInput): Promise<string> {
-  const { closing, contact, propertyOffer, quote, catalogProduct, charge } = schema;
+  const { closing, contact, quote, catalogProduct, charge } = schema;
   const id = newId("closing");
   const { chargeId, leadId } = await getDb().transaction(async (tx) => {
     const [person] = await tx.select({ id: contact.id, advisor: contact.assignedUserId }).from(contact)
       .where(scoped(contact.organizationId, organizationId, eq(contact.id, input.contactId))).limit(1).for("update");
     if (!person) throw new ClosingError(404, "contact_not_found", "Cliente no encontrado.");
-    const [offer] = input.offerId ? await tx.select().from(propertyOffer).where(scoped(propertyOffer.organizationId, organizationId, eq(propertyOffer.id, input.offerId))).limit(1) : [];
-    if (input.offerId && (!offer || offer.contactId !== person.id)) throw new ClosingError(422, "invalid_offer", "La oferta no es de este cliente.");
-    if (offer && offer.status !== "aceptada") throw new ClosingError(422, "offer_not_accepted", "Primero acepta la oferta.");
     const [quoted] = input.quoteId ? await tx.select().from(quote).where(scoped(quote.organizationId, organizationId, eq(quote.id, input.quoteId))).limit(1) : [];
     if (input.quoteId && (!quoted || quoted.contactId !== person.id)) throw new ClosingError(422, "invalid_quote", "La cotización no es de este cliente.");
     if (quoted && quoted.status !== "accepted") throw new ClosingError(422, "quote_not_accepted", "Primero acepta la cotización.");
-    const productId = input.productId ?? offer?.propertyId ?? null;
-    if (offer && productId !== offer.propertyId) throw new ClosingError(422, "invalid_property", "La propiedad no es la de la oferta.");
+    const productId = input.productId ?? null;
     const [product] = productId ? await tx.select({ id: catalogProduct.id, name: catalogProduct.name }).from(catalogProduct).where(scoped(catalogProduct.organizationId, organizationId, eq(catalogProduct.id, productId))).limit(1) : [];
     if (productId && !product) throw new ClosingError(422, "invalid_property", "La propiedad ya no está en el inventario.");
-    const [repeated] = input.offerId || input.quoteId ? await tx.select({ id: closing.id }).from(closing)
-      .where(scoped(closing.organizationId, organizationId, and(isNull(closing.voidedAt), input.offerId ? eq(closing.offerId, input.offerId) : eq(closing.quoteId, input.quoteId!)))).limit(1) : [];
+    const [repeated] = input.quoteId ? await tx.select({ id: closing.id }).from(closing)
+      .where(scoped(closing.organizationId, organizationId, and(isNull(closing.voidedAt), eq(closing.quoteId, input.quoteId)))).limit(1) : [];
     if (repeated) throw new ClosingError(409, "already_closed", "Esta operación ya tiene su cierre registrado.");
-    const advisorUserId = input.advisorUserId === undefined ? offer?.advisorUserId ?? person.advisor : input.advisorUserId;
+    const advisorUserId = input.advisorUserId === undefined ? person.advisor : input.advisorUserId;
     try { await validateProjectMember(organizationId, advisorUserId); } catch { throw new ClosingError(422, "invalid_advisor", "El asesor debe pertenecer a este equipo."); }
-    const currency = input.currency ?? offer?.currency ?? quoted?.currency ?? "MXN";
-    const leadId = offer?.leadId ?? quoted?.leadId ?? await primaryLeadId(tx, organizationId, person.id);
+    const currency = input.currency ?? quoted?.currency ?? "MXN";
+    const leadId = quoted?.leadId ?? await primaryLeadId(tx, organizationId, person.id);
     if (leadId && productId) await tx.update(schema.lead).set({ productId }).where(scoped(schema.lead.organizationId, organizationId, eq(schema.lead.id, leadId)));
     await tx.insert(closing).values({
       id, organizationId, contactId: person.id, leadId,
-      productId, offerId: offer?.id ?? null, quoteId: quoted?.id ?? null, advisorUserId: advisorUserId ?? null,
-      amountCents: input.amountCents ?? offer?.currentAmountCents ?? quoted?.total ?? null, currency,
+      productId, quoteId: quoted?.id ?? null, advisorUserId: advisorUserId ?? null,
+      amountCents: input.amountCents ?? quoted?.total ?? null, currency,
       closedAt: input.closedAt ?? new Date(), notes: input.notes?.trim() || null, createdBy: actorUserId,
     });
     await syncContact(tx, organizationId, person.id);
@@ -93,8 +88,7 @@ export async function createClosing(organizationId: string, actorUserId: string 
     });
     return { chargeId: newCharge, leadId };
   });
-  const productId = input.productId ?? (input.offerId ? (await getClosing(organizationId, id))?.productId : null);
-  if (input.propertyStatus && productId) await updateCatalogProduct({ organizationId, actorUserId: actorUserId ?? undefined, productId, estado: input.propertyStatus });
+  if (input.propertyStatus && input.productId) await updateCatalogProduct({ organizationId, actorUserId: actorUserId ?? undefined, productId: input.productId, estado: input.propertyStatus });
   // Un cierre es una venta: su oportunidad pasa a Ganado por la misma puerta que una cotización aceptada.
   if (leadId) await registerSale({ organizationId, contactId: input.contactId, leadId, actorUserId, occurredAt: input.closedAt });
   publishWebhook(organizationId, "closing.created", { closingId: id, contactId: input.contactId, ...(chargeId ? { chargeId } : {}) });
@@ -122,7 +116,7 @@ export async function listClosings(organizationId: string, contactId: string) {
     const own = money.find((item) => item.id === row.id);
     return {
       id: row.id, propertyName: property, advisorName: advisor, amountCents: row.amountCents, currency: row.currency, notes: row.notes,
-      closedAt: row.closedAt.toISOString(), offerId: row.offerId, quoteId: row.quoteId, earningCents: own?.total ?? 0, collectedCents: own?.paid ?? 0,
+      closedAt: row.closedAt.toISOString(), quoteId: row.quoteId, earningCents: own?.total ?? 0, collectedCents: own?.paid ?? 0,
     };
   });
 }

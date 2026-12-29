@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FAILURES_TO_OPEN, OPEN_MS, amendOutcome, isDown, mayRead, noteOutcome, outcomeOf, outcomeOfError, providerSnapshot, resetProviderHealth } from "@/server/providers/health";
+import { withDiagnosticCorrelation } from "@/server/diagnostics/context";
 import { ProviderUnavailableError, providerFetch } from "@/server/providers/fetch";
 
 beforeEach(() => { resetProviderHealth(); vi.unstubAllGlobals(); });
@@ -61,7 +62,7 @@ describe("salud de los proveedores", () => {
 });
 
 describe("providerFetch", () => {
-  it("con el corte abierto detiene lecturas, nunca envíos ni pruebas pedidas", async () => {
+  it("con el corte abierto detiene lecturas de fondo, nunca envíos ni lo que pide una persona", async () => {
     const fetchMock = vi.fn(async () => new Response(null, { status: 503 }));
     vi.stubGlobal("fetch", fetchMock);
     for (let i = 0; i < FAILURES_TO_OPEN; i++) await providerFetch("zernio", "http://z.test/a");
@@ -69,7 +70,8 @@ describe("providerFetch", () => {
     expect(fetchMock).toHaveBeenCalledTimes(FAILURES_TO_OPEN);
     await providerFetch("zernio", "http://z.test/enviar", { method: "POST" });
     await providerFetch("zernio", "http://z.test/a", {}, { probe: true });
-    expect(fetchMock).toHaveBeenCalledTimes(FAILURES_TO_OPEN + 2);
+    await withDiagnosticCorrelation(() => providerFetch("zernio", "http://z.test/a"), "c", "usr_1");
+    expect(fetchMock).toHaveBeenCalledTimes(FAILURES_TO_OPEN + 3);
   });
 
   it("pone tiempo límite aunque quien llama lo olvide y conserva el error original", async () => {

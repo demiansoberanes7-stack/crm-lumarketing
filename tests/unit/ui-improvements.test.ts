@@ -18,11 +18,10 @@ describe("Mejoras de UI y auditoría", () => {
     expect(client).toContain("se desactivó en lugar de borrarse");
   });
 
-  it("muestra última actualización en insumos, instructivos, tareas y ofertas", () => {
+  it("muestra última actualización en insumos, instructivos y tareas", () => {
     const service = read("src", "server", "modulo-insumos", "service.ts");
     const client = read("src", "components", "modulo-insumos", "modulo-insumos-client.tsx");
     const taskPanel = read("src", "components", "tasks", "task-panel.tsx");
-    const offers = read("src", "components", "offers", "offers-client.tsx");
     expect(service).toContain("updatedAt: string");
     expect(service).toContain('m.updated_at AS "updatedAt"');
     expect(service).toContain('i.updated_at AS "updatedAt"');
@@ -30,7 +29,6 @@ describe("Mejoras de UI y auditoría", () => {
     expect(client).toContain("lastUpdated(instruction.updatedAt)");
     expect(client).toContain("Actualizado:");
     expect(taskPanel).toContain("Última actualización");
-    expect(offers).toContain("Actualizado:");
   });
 
   it("las tareas se despliegan, muestran estado/fecha y se pueden finalizar y archivar", () => {

@@ -10,7 +10,6 @@ import { zonedDateInput } from "@/lib/dates";
 import { percentageOrNull } from "./attention-metrics";
 import { visibleInbox } from "@/server/nav-preferences";
 import { closedDeals } from "@/server/closings/deals";
-import { ensurePropertyOffersSchema } from "@/server/offers/schema";
 import { ensurePipelineSchema } from "@/server/leads/pipeline-schema";
 
 // Aggregate before transferring data to Node. No row caps: financial totals must
@@ -47,7 +46,6 @@ async function readDashboard(
   // Lo pendiente de atender es lo que la Bandeja enseña; la actividad cuenta todo.
   const { channels } = await visibleInbox(orgId);
   const inInbox = inArray(schema.conversation.channel, channels);
-  await ensurePropertyOffersSchema();
   await ensurePipelineSchema();
   const from = sql`${range.from.toISOString()}::timestamp`;
   const to = sql`${now.toISOString()}::timestamp`;
@@ -122,14 +120,6 @@ async function readDashboard(
           and created_at <= ${to} and currency = 'MXN' and status in ('draft', 'sent')
           and (valid_until is null or valid_until >= ${today})
           ${ownContact(sql`quote.contact_id`)}
-      ),
-      po as (
-        select status, current_amount_cents, currency, created_at from property_offer
-        where organization_id = ${orgId} and created_at <= ${to}
-          -- Igual que la lista de Ofertas: sin cliente o sin propiedad no es una negociación viva.
-          and exists (select 1 from contact where contact.id = property_offer.contact_id and contact.organization_id = ${orgId})
-          and exists (select 1 from catalog_product where catalog_product.id = property_offer.property_id and catalog_product.organization_id = ${orgId})
-          ${ownContact(sql`property_offer.contact_id`)}
       ),
       c as (
         select charge.id, quote_id, total_amount, paid_amount, charge.created_at, status, due_date, concept
@@ -497,14 +487,6 @@ async function readDashboard(
           'byMonth', ${list(sql`select months_local.month, count(q.created_at) filter (where status in ('sent', 'accepted', 'rejected', 'expired')) as sent, count(q.created_at) filter (where status = 'accepted') as approved from months_local left join q on to_char((q.created_at at time zone 'UTC') at time zone ${timezone}, 'YYYY-MM') = months_local.month group by 1 order by month`)},
           'byChannel', ${list(sql`select coalesce(send_channel, 'Sin canal') as name, count(*) as count from q where status in ('sent', 'accepted', 'rejected', 'expired') group by 1 order by count desc, name`)}
         ) from q),
-        'offers', (select jsonb_build_object(
-          'total', count(*),
-          'negotiating', count(*) filter (where status = 'negociacion'),
-          'accepted', count(*) filter (where status = 'aceptada'),
-          'rejected', count(*) filter (where status = 'rechazada'),
-          'currentValue', coalesce(sum(current_amount_cents) filter (where status = 'negociacion' and currency = 'MXN'), 0),
-          'excludedCurrency', count(*) filter (where status = 'negociacion' and currency <> 'MXN')
-        ) from po),
         'receivables', (select jsonb_build_object(
           'totalPending', coalesce(sum(amount), 0), 'overdueCount', count(*) filter (where due_date < ${today}),
           'overdueAmount', coalesce(sum(amount) filter (where due_date < ${today}), 0),

@@ -9,10 +9,10 @@ guardan en la configuración del negocio (`organization.metadata`).
 | Cierres, vendido y rentado | `closing` vigente con una propiedad (`tipo = inmueble`), por fecha de cierre. La característica «Operación» separa venta de renta |
 | Ganancia | Cuentas por cobrar ligadas al cierre. Las de una cotización no cuentan: son la venta completa. Solo con permiso de finanzas |
 | Días para cerrar | Mediana entre el alta de la propiedad y su cierre |
-| Lista contra cierre | Precio de lista guardado en la negociación contra el monto del cierre, en la misma moneda |
+| Lista contra cierre | Precio de la propiedad en el inventario contra el monto del cierre, en la misma moneda |
 | Precio por m² | Disponibles con superficie, agrupadas por tipo, operación, ciudad y moneda. Terreno usa «Superficie de terreno»; lo demás, la de construcción |
 | Conviene revisar su precio | Se aparta 20% o más de la mediana de las demás, con al menos 3 parecidas |
-| Sin movimiento | Disponibles con 30 días o más sin negociación ni oportunidad |
+| Sin movimiento | Disponibles con 30 días o más sin una oportunidad nueva |
 | Rentas | `rental_contract` vigente que termina en 60 días o con cobros vencidos |
 | Meta del mes | Ventas en pesos del mes en curso contra la meta del equipo o de la persona |
 | Lo que viene | Promedio de los 3 últimos meses completos, entre el más bajo y el más alto de 6. Pide 3 meses con cierres |
