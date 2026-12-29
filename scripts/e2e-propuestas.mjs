@@ -189,7 +189,7 @@ try {
   await page.getByLabel("Teléfono o WhatsApp").fill("664 555 0177");
   await page.getByLabel("Correo").fill("Nora@propuestas.test");
   await page.getByLabel("Zona", { exact: true }).fill("Playas");
-  await page.getByLabel("Experiencia", { exact: true }).selectOption("De 1 a 3 años");
+  await page.locator('select[name="experience"]').selectOption("De 1 a 3 años");
   await page.getByLabel("Cuéntanos de ti").fill("<b>Vendo</b> terrenos");
   await page.getByText("Autorizo a").tap();
   check("la página cabe a lo ancho", await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
