@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, gte, isNull, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
+import { TtlCache } from "@/lib/ttl-cache";
 import { followUpMetrics } from "@/server/outcomes/service";
 import { getBusinessSettings } from "@/server/business-settings";
 
@@ -90,12 +91,11 @@ export type OpsData = {
   to: string;
 };
 
-const CACHE_TTL_MS = 60_000;
-const opsCache = new Map<string, { data: OpsData; expiresAt: number }>();
+const opsCache = new TtlCache<OpsData>(60_000);
 
 /** Alguien acaba de decir en qué terminó algo: el panel no espera a que caduque la copia. */
 export function forgetOps(organizationId: string): void {
-  for (const key of opsCache.keys()) if (key.startsWith(`${organizationId}:`)) opsCache.delete(key);
+  opsCache.forget(`${organizationId}:`);
 }
 
 const PERIOD_DAYS: Record<string, number> = { "7d": 7, "30d": 30, "90d": 90, "1y": 365 };
@@ -134,9 +134,10 @@ export async function queryOps(
 ): Promise<OpsData> {
   const accessKey = access ? access.admin ? "admin" : `user:${access.userId}` : "all";
   const cacheKey = `${orgId}:${period}:${accessKey}`;
-  const cached = opsCache.get(cacheKey);
-  if (cached && cached.expiresAt > Date.now()) return cached.data;
+  return opsCache.load(cacheKey, () => readOps(orgId, period, now, access));
+}
 
+async function readOps(orgId: string, period: string, now: Date, access?: { userId: string; admin: boolean }): Promise<OpsData> {
   const db = getDb();
   const from = opsPeriodStart(period, now);
   const since24h = new Date(now.getTime() - 86_400_000);
@@ -154,7 +155,7 @@ export async function queryOps(
         where own_cv.id = ${m.conversationId} and own_cv.organization_id = ${orgId} and own_ct.assigned_user_id = ${access.userId})`
     : undefined;
 
-  const [profileRows, conversationRow, msg24Row, lastAiRow, seriesRows, schedRows, appointmentRow, quoteRows, stageRows, agentRows, appointmentHistory, followUps] =
+  const [profileRows, conversationRow, msg24Row, lastAiRow, seriesRows, schedRows, appointmentRow, quoteRows, stageRows, agentRows, appointmentHistory, followUps, business] =
     await Promise.all([
       db
         .select({
@@ -355,6 +356,7 @@ export async function queryOps(
         )
         .limit(8),
       followUpMetrics(orgId, from, now, access && !access.admin ? access.userId : undefined),
+      getBusinessSettings(orgId),
     ]);
 
   const profile = profileRows[0];
@@ -424,7 +426,7 @@ export async function queryOps(
       dueDate: row.dueDate?.toISOString() ?? null,
     })),
     activity,
-    timezone: (await getBusinessSettings(orgId)).timezone,
+    timezone: business.timezone,
     appointments: appointmentHistory.map((row) => ({
       id: row.id,
       title: row.title ?? "Cita",
@@ -441,7 +443,6 @@ export async function queryOps(
     to: now.toISOString(),
   };
 
-  opsCache.set(cacheKey, { data, expiresAt: Date.now() + CACHE_TTL_MS });
   return data;
 }
 

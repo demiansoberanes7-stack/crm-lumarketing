@@ -250,6 +250,9 @@ jobs:
       - name: ADS, publicaciones en Facebook e Instagram
         if: ${{ !cancelled() }}
         run: $RECORRIDO scripts/e2e-publicaciones.mjs
+      - name: archivos originales, vistas y aislamiento
+        if: ${{ !cancelled() }}
+        run: $RECORRIDO scripts/e2e-archivos.mjs
       - name: panel de seguridad y documentos legales
         if: ${{ !cancelled() }}
         run: $RECORRIDO scripts/e2e-panel-seguridad.mjs

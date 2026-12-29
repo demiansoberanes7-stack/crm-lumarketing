@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { lighterImage } from "@/lib/product-images";
 import { getEnv } from "@/lib/env";
 import { listLandingItems, resolveLandingBusiness } from "@/server/catalog/inventory-landing";
 import { inventoryLandingPath, landingWhatsappUrl } from "@/lib/inventory-landing";
@@ -85,7 +86,7 @@ export default async function InventoryLandingPage({ params, searchParams }: Pro
                 <div className={styles.cover}>
                   {item.photo
                     // eslint-disable-next-line @next/next/no-img-element -- la foto ya se sirve en WebP desde MEDIA_DIR
-                    ? <img src={item.photo.url} alt={item.photo.alt} loading="lazy" />
+                    ? <img src={lighterImage(item.photo.url, "preview")} alt={item.photo.alt} loading="lazy" />
                     : <span>Sin fotografía</span>}
                   {item.reserved && <b className={styles.badge}>Reservado</b>}
                 </div>

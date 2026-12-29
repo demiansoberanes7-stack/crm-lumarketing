@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
 import { zipSync, strToU8 } from "fflate";
 import { encryptSecret } from "@/lib/crypto";
-import { resolveMediaFile } from "@/server/media-path";
+import { resolveMediaFile, withinOrganization } from "@/server/media-path";
 
 const IMAGE_EXTENSIONS = new Set([
   "avif", "bmp", "gif", "heic", "heif", "jpeg", "jpg", "png", "svg", "tif", "tiff", "webp",
@@ -68,7 +68,9 @@ export async function buildCleanupFileArchive(
         manifest.push({ table, id: rowId, status: "sin_archivo_local" });
         continue;
       }
-      const absolutePath = resolveMediaFile(organizationId, ...storagePath.split("/"));
+      // Los adjuntos del chat guardan la ruta con el negocio delante: sin quitarlo
+      // se buscaba `<negocio>/<negocio>/<archivo>`, que nunca existe.
+      const absolutePath = resolveMediaFile(organizationId, ...withinOrganization(organizationId, storagePath).split("/"));
       if (!absolutePath) {
         throw new CleanupAttachmentError(`Ruta de adjunto inválida en ${table} (${rowId}). No se borró ningún dato.`);
       }

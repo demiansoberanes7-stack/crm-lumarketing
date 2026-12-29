@@ -105,7 +105,7 @@ const envSchema = z.object({
   // 0088: fotos del catálogo. Se ajustan desde el panel sin tocar código: un
   // negocio con catálogo extenso sube el tope por producto; el de bytes protege
   // el disco compartido, que en hosting de pago único tiene cuota.
-  PRODUCT_IMAGE_MAX_BYTES_MB: z.coerce.number().int().min(1).max(20).default(5),
+  PRODUCT_IMAGE_MAX_BYTES_MB: z.coerce.number().int().min(1).max(40).default(20),
   PRODUCT_IMAGE_MAX_PER_PRODUCT: z.coerce.number().int().min(1).max(30).default(8),
   NODE_ENV: z.string().default("development"),
 });

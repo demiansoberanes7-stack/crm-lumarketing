@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { getDb } from "@/lib/db";
+import { limitedQuery } from "@/server/statement-timeout";
 import type { AcquisitionGroup } from "@/lib/acquisition-report";
 import { humanActivity, notLab } from "@/server/distribution/metrics";
 import { dashboardRange } from "./metrics";
@@ -10,9 +10,7 @@ import { dashboardRange } from "./metrics";
  */
 export async function acquisitionGroups(organizationId: string, period: string, timezone: string, advisorId: string | null, onlyContacts: string[] | null = null, now = new Date()): Promise<AcquisitionGroup[]> {
   const range = dashboardRange(period, now, timezone);
-  return getDb().transaction(async (db) => {
-    await db.execute(sql`set local statement_timeout = '15s'`);
-    const rows = await db.execute(sql`
+    const rows = await limitedQuery(sql`
       with people as (
         select c.id, c.assigned_user_id, c.customer_since, c.created_at, c.ficha, c.acquisition_channel_id
         from contact c
@@ -57,6 +55,5 @@ export async function acquisitionGroups(organizationId: string, period: string, 
         count(*) filter (where d.is_won)::int as won
       from detail d left join "user" u on u.id = d.assigned_user_id
       group by d.channel, d.campaign, d.property, d.assigned_user_id, u.name`);
-    return [...rows] as unknown as AcquisitionGroup[];
-  });
+    return rows as unknown as AcquisitionGroup[];
 }

@@ -11,6 +11,9 @@ import { ChevronLeft, ChevronRight, ImageOff, Star, Trash2 } from "lucide-react"
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { AddPhotoTile, PHOTO_GRID, usePhotoSensors } from "@/components/catalog/photo-tiles";
+import { UploadQueue, useUploadQueue } from "@/components/ui/upload-queue";
+import { lighterImage } from "@/lib/product-images";
+import { uploadForm } from "@/lib/upload";
 import { cn } from "@/lib/utils";
 import type { ProductImageDto } from "@/lib/catalog/dto";
 
@@ -23,43 +26,6 @@ import type { ProductImageDto } from "@/lib/catalog/dto";
  * la muestra —no hay `product_id` al que colgar la fila— y lo dice en pantalla
  * en vez de dejar un botón que no hace nada.
  */
-
-/** Las fichas PDF se generan con estas fotos: 1600 px basta y evita PDFs enormes. */
-const MAX_UPLOAD_SIDE = 1600;
-
-export async function optimizeProductImage(file: File): Promise<File> {
-  if (!file.type.startsWith("image/") || file.type === "image/gif") return file;
-  try {
-    const bitmap = await createImageBitmap(file);
-    const longest = Math.max(bitmap.width, bitmap.height);
-    if (longest <= MAX_UPLOAD_SIDE) {
-      bitmap.close();
-      return file;
-    }
-    const scale = MAX_UPLOAD_SIDE / longest;
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-    const context = canvas.getContext("2d");
-    if (!context) {
-      bitmap.close();
-      return file;
-    }
-    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    bitmap.close();
-    const blob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, "image/jpeg", 0.86)
-    );
-    if (!blob || blob.size >= file.size) return file;
-    return new File(
-      [blob],
-      `${file.name.replace(/\.[^.]+$/, "")}.jpg`,
-      { type: "image/jpeg" }
-    );
-  } catch {
-    return file;
-  }
-}
 
 /** Recorta una foto al formato vertical exacto que consumen las fichas. */
 export async function createFichaVariant(file: File, focusX = 50, focusY = 50): Promise<File> {
@@ -104,7 +70,7 @@ export function ProductImages({ productId, productName, max }: Props) {
   const [images, setImages] = useState<ProductImageDto[]>([]);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [optimized, setOptimized] = useState(0);
+  const uploads = useUploadQueue(1);
   const [error, setError] = useState<string | null>(null);
   const [zoom, setZoom] = useState<ProductImageDto | null>(null);
   const [focusX, setFocusX] = useState(50);
@@ -166,47 +132,18 @@ export function ProductImages({ productId, productName, max }: Props) {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [zoom, navigateZoom]);
 
-  async function upload(files: File[]) {
-    if (!productId || files.length === 0) return;
-    setBusy(true);
+  function upload(files: File[]) {
+    if (!productId) return;
     setError(null);
-    setOptimized(0);
     // De una en una: el servidor decide el tope por producto y hay que respetar
-    // el orden en que el usuario las eligió.
-    for (const file of files) {
-      const uploadFile = await optimizeProductImage(file);
-      if (uploadFile !== file) setOptimized((count) => count + 1);
-      let fichaFile: File;
-      try {
-        fichaFile = await createFichaVariant(uploadFile);
-      } catch (cause) {
-        setError(cause instanceof Error ? cause.message : `No se pudo preparar «${file.name}» para la ficha.`);
-        setBusy(false);
-        return;
-      }
+    // el orden en que el usuario las eligió. Se sube la foto original, completa.
+    for (const file of files) uploads.add(file.name, async (options) => {
       const form = new FormData();
-      form.set("file", uploadFile);
-      form.set("ficha", fichaFile);
-      const res = await fetch(`/api/catalog/${productId}/images`, {
-        method: "POST",
-        body: form,
-      }).catch(() => null);
-      if (!res?.ok) {
-        const data = (await res?.json().catch(() => null)) as
-          | { error?: { message?: string } }
-          | null;
-        setError(
-          data?.error?.message ??
-            `No se pudo subir «${file.name}». Comprueba el formato y el tamaño.`
-        );
-        setBusy(false);
-        await refetch();
-        return;
-      }
-      const created = (await res.json()) as { image: ProductImageDto };
+      form.set("file", file);
+      form.set("ficha", await createFichaVariant(file));
+      const created = await uploadForm<{ image: ProductImageDto }>(`/api/catalog/${productId}/images`, form, options);
       setImages((prev) => [...prev, created.image]);
-    }
-    setBusy(false);
+    });
   }
 
   async function patch(body: Record<string, unknown>) {
@@ -295,15 +232,7 @@ export function ProductImages({ productId, productName, max }: Props) {
 
   return (
     <div className="space-y-2">
-      <p className="text-[11px] text-text-3">
-        Las fotos mayores de {MAX_UPLOAD_SIDE} px se ajustan al subir para que la ficha PDF se genere sin errores.
-      </p>
-      {optimized > 0 && (
-        <p role="status" className="rounded-md bg-success-tint px-2 py-1 text-[11px] text-success-text">
-          {optimized} foto{optimized === 1 ? "" : "s"} optimizada{optimized === 1 ? "" : "s"} a {MAX_UPLOAD_SIDE} px.
-        </p>
-      )}
-
+      <UploadQueue items={uploads.items} onCancel={uploads.cancel} onRetry={uploads.retry} />
       {failed ? (
         <p className="rounded-md bg-subtle p-2 text-xs text-text-2">
           No se pudieron leer las fotos de este producto.{" "}
@@ -336,7 +265,7 @@ export function ProductImages({ productId, productName, max }: Props) {
                 disabled={busy}
               />
             ))}
-            {images.length < max && <li><AddPhotoTile busy={busy} disabled={busy} onFiles={(files) => void upload(files)} /></li>}
+            {images.length < max && <li><AddPhotoTile disabled={busy} onFiles={upload} /></li>}
           </ul>
           <p className="mt-2 text-sm text-text-2">{images.length}/{max} fotos.{images.length > 1 ? " Arrastra para reordenar." : ""}</p>
         </DndContext>
@@ -359,7 +288,7 @@ export function ProductImages({ productId, productName, max }: Props) {
           <figure className="max-h-full max-w-3xl overflow-auto rounded-xl border bg-card p-3 shadow-2xl" onClick={(event) => event.stopPropagation()}>
             {/* eslint-disable-next-line @next/next/no-img-element -- la sube el negocio ya comprimida y vive en MEDIA_DIR; el optimizador la recodificaría en cada petición. */}
             <img
-              src={zoom.url}
+              src={lighterImage(zoom.url, "preview")}
               alt={zoom.altText ?? productName}
               className="mx-auto max-h-[70dvh] w-auto rounded-md object-contain"
             />
@@ -384,6 +313,7 @@ export function ProductImages({ productId, productName, max }: Props) {
                 <span aria-live="polite">Foto {Math.max(zoomIndex, 0) + 1} de {images.length}</span>
                 <span>{zoom.width && zoom.height ? `${zoom.width}×${zoom.height} · ` : ""}{formatKb(zoom.bytes)}</span>
               </div>
+              <a href={`${zoom.url}?download=1`} download className="inline-flex min-h-9 items-center px-2 text-xs font-medium underline underline-offset-2">Descargar original</a>
               <Button size="sm" variant="ghost" onClick={() => setZoom(null)}>
                 Cerrar
               </Button>
@@ -520,7 +450,7 @@ function ImageFrame({
     >
       {/* eslint-disable-next-line @next/next/no-img-element -- al reordenar la tira cambian las URLs de sitio en sitio; con el optimizador cada arrastre invalidaría su caché. */}
       <img
-        src={image.url}
+        src={lighterImage(image.url, "thumb")}
         alt={alt}
         width={image.width ?? undefined}
         height={image.height ?? undefined}

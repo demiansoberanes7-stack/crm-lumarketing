@@ -1,7 +1,7 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import {
-  readOrganizationMetadata,
+  parseOrganizationMetadata,
   updateOrganizationMetadata,
   type OrganizationMetadata,
 } from "@/server/organization-metadata";
@@ -22,6 +22,10 @@ async function settingsFrom(
   const stored = metadata.businessSettings as Partial<BusinessSettings> | undefined;
   if (stored?.timezone) return normalizeBusinessSettings(stored);
   // La agenda solo se consulta cuando el negocio aún no guardó su zona horaria.
+  return normalizeBusinessSettings({ ...stored, timezone: await calendarTimezone(db, organizationId) });
+}
+
+async function calendarTimezone(db: Reader, organizationId: string): Promise<string | undefined> {
   const [calendar] = await db
     .select({ timezone: schema.calendarSettings.timezone })
     .from(schema.calendarSettings)
@@ -30,14 +34,25 @@ async function settingsFrom(
       isNull(schema.calendarSettings.userId)
     ))
     .limit(1);
-  return normalizeBusinessSettings({ ...stored, timezone: calendar?.timezone });
+  return calendar?.timezone;
 }
 
 export async function getBusinessSettings(
   organizationId: string
 ): Promise<BusinessSettings> {
-  const metadata = await readOrganizationMetadata(organizationId);
-  return metadata ? settingsFrom(getDb(), organizationId, metadata) : DEFAULT_BUSINESS_SETTINGS;
+  // Se pide en casi todas las pantallas y tareas: los datos y la zona de respaldo
+  // (la de la agenda) salen en una consulta en vez de dos seguidas.
+  const [row] = await getDb()
+    .select({
+      metadata: schema.organization.metadata,
+      timezone: sql<string | null>`(select c.timezone from calendar_settings c where c.organization_id = ${schema.organization.id} and c.user_id is null limit 1)`,
+    })
+    .from(schema.organization)
+    .where(eq(schema.organization.id, organizationId))
+    .limit(1);
+  if (!row) return DEFAULT_BUSINESS_SETTINGS;
+  const stored = parseOrganizationMetadata(row.metadata).businessSettings as Partial<BusinessSettings> | undefined;
+  return normalizeBusinessSettings(stored?.timezone ? stored : { ...stored, timezone: row.timezone ?? undefined });
 }
 
 /**

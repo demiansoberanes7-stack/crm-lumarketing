@@ -1,13 +1,17 @@
 import { apiError, withAuth } from "@/lib/api";
 import { findReadableAsset } from "@/server/inbox/media-access";
-import { assetViewHeaders, parseByteRange } from "@/server/media-path";
-import { acceptsWebp, readOptimizedWebp } from "@/server/media-optimization";
-import {
-  ensureAssetAvailable,
-  readMediaFile,
-} from "@/server/whatsapp/media";
+import { assetViewHeaders } from "@/server/media-path";
+import { pickFile, requestedView, streamFile } from "@/server/files/serve";
+import { ensureAssetAvailable } from "@/server/whatsapp/media";
 
 export const dynamic = "force-dynamic";
+
+/** WhatsApp no manda nombre en fotos y videos: al descargar lleva al menos su extensión real. */
+function fallbackName(assetId: string, mime: string | null, download: boolean): string | null {
+  const type = mime?.split(";")[0]?.trim().toLowerCase() ?? "";
+  const extension = ({ "image/jpeg": "jpg", "audio/mpeg": "mp3", "audio/mp4": "m4a", "video/quicktime": "mov", "video/3gpp": "3gp" } as Record<string, string>)[type] ?? /^(?:image|audio|video|application)\/(png|webp|gif|ogg|aac|amr|wav|mp4|pdf)$/.exec(type)?.[1];
+  return download ? `${assetId}${extension ? `.${extension}` : ""}` : null;
+}
 
 type Params = { params: Promise<{ assetId: string }> };
 
@@ -16,6 +20,9 @@ type Params = { params: Promise<{ assetId: string }> };
  * sesión y dentro de la organización (un asset ajeno responde 404: jamás se
  * filtra existencia entre tenants). Si el archivo aún no se descargó,
  * intenta on-demand contra Graph; si Meta ya lo expiró → 410.
+ *
+ * Al verlo sale la versión ligera (`?v=thumb|preview`); `?download=1` entrega
+ * siempre los bytes originales con su nombre.
  */
 export const GET = withAuth(async (session, req: Request, ctx: Params) => {
   const { assetId } = await ctx.params;
@@ -42,30 +49,10 @@ export const GET = withAuth(async (session, req: Request, ctx: Params) => {
     );
   }
 
-  try {
-    const optimized = asset.mimeType?.startsWith("image/") && acceptsWebp(req.headers.get("accept"))
-      ? await readOptimizedWebp(session.organizationId, assetId)
-      : null;
-    const data = optimized ?? await readMediaFile(session.organizationId, assetId);
-    const headers = {
-      ...assetViewHeaders(optimized ? "image/webp" : asset.mimeType, asset.fileName),
-      "accept-ranges": "bytes",
-    };
-    // Safari solo reproduce audio y video si el servidor entrega por partes.
-    const range = parseByteRange(req.headers.get("range"), data.byteLength);
-    if (range === "invalid") {
-      return new Response(null, { status: 416, headers: { "content-range": `bytes */${data.byteLength}` } });
-    }
-    const body = range ? data.subarray(range.start, range.end + 1) : data;
-    return new Response(new Uint8Array(body), {
-      status: range ? 206 : 200,
-      headers: {
-        ...headers,
-        "content-length": String(body.byteLength),
-        ...(range ? { "content-range": `bytes ${range.start}-${range.end}/${data.byteLength}` } : {}),
-      },
-    });
-  } catch {
-    return apiError(410, "gone", "El archivo del adjunto no está en el volumen");
-  }
+  // Las filas de chat guardan la ruta con el negocio delante; el archivo se llama como el adjunto.
+  const file = await pickFile(session.organizationId, assetId, asset.mimeType, req);
+  const { download } = requestedView(req);
+  const headers = assetViewHeaders(file?.mime ?? asset.mimeType, asset.fileName ?? fallbackName(assetId, asset.mimeType, download), download);
+  const response = file && await streamFile(req, session.organizationId, file, headers);
+  return response ?? apiError(410, "gone", "El archivo del adjunto no está en el volumen");
 });

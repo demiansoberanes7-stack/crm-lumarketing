@@ -1,6 +1,6 @@
 "use client";
 
-import {
+import { Download,
   AlertTriangle,
   CalendarClock,
   Check,
@@ -43,6 +43,15 @@ type ContactPayload = {
   phones?: { phone?: string }[];
   phone?: string;
 };
+
+/** Lo que se ve en el chat es una versión ligera; esto baja el archivo tal como llegó. */
+function OriginalLink({ src }: { src: string }) {
+  return (
+    <a href={`${src}?download=1`} download className="mt-1 inline-flex min-h-8 items-center gap-1 text-[12px] text-text-3 underline-offset-2 hover:underline">
+      <Download className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden /> Descargar original
+    </a>
+  );
+}
 
 /** 008 — Previsualización del adjunto de un mensaje, por tipo. */
 function MediaBlock({ media }: { media: MessageMediaDto }) {
@@ -135,22 +144,28 @@ function MediaBlock({ media }: { media: MessageMediaDto }) {
 
   if (media.kind === "image" || media.kind === "sticker") {
     return (
+      <span className="block">
       <a href={src} target="_blank" rel="noreferrer noopener" title="Ver completa">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={src}
+          src={`${src}?v=preview`}
           alt={media.caption ?? mediaLabel(media.kind)}
           className="max-h-72 max-w-full rounded-md object-contain"
           loading="lazy"
         />
       </a>
+      <OriginalLink src={src} />
+      </span>
     );
   }
   if (media.kind === "video") {
     return (
+      <span className="block">
       <video controls preload="metadata" className="max-h-72 max-w-full rounded-md">
         <source src={src} type={media.mimeType ?? undefined} />
       </video>
+      <OriginalLink src={src} />
+      </span>
     );
   }
   if (media.kind === "audio") {
@@ -165,7 +180,7 @@ function MediaBlock({ media }: { media: MessageMediaDto }) {
   return (
     <a
       className="flex items-center gap-2 rounded-md border border-border-strong bg-background px-2.5 py-2 hover:bg-subtle"
-      href={src}
+      href={`${src}?download=1`}
       download={media.fileName ?? undefined}
       target="_blank"
       rel="noreferrer noopener"

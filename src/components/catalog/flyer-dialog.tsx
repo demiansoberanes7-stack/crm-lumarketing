@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { RotateCcw, Star, Trash2 } from "lucide-react";
+import { lighterImage } from "@/lib/product-images";
 import { FlyerEditorShell, FlyerField, request, useFlyerActions } from "@/components/catalog/flyer-editor-shell";
 import { FlyerLayoutPicker } from "@/components/catalog/flyer-layout-picker";
 import { Button } from "@/components/ui/button";
@@ -266,7 +267,7 @@ function FlyerEditor({ product, availableProducts, onClose }: { product: FlyerPr
                   const order = current.doc.photoIds.indexOf(photo.id) + 1;
                   return <button key={photo.id} type="button" aria-pressed={order > 0} aria-label={`${order ? "Quitar" : "Agregar"} foto ${index + 1}`} onClick={() => togglePhoto(photo.id)} disabled={busy || (!order && current.doc.photoIds.length >= FLYER_MAX_PHOTOS)} className={`relative aspect-[4/3] overflow-hidden rounded-md border-2 ${order ? "border-primary" : "border-border opacity-60"}`}>
                     {/* eslint-disable-next-line @next/next/no-img-element -- misma foto de MEDIA_DIR que usa la galería del inventario. */}
-                    <img src={photo.url} alt="" loading="lazy" className="h-full w-full object-cover" />
+                    <img src={lighterImage(photo.url, "thumb")} alt="" loading="lazy" className="h-full w-full object-cover" />
                     {order > 0 && <span className="absolute left-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[11px] font-bold text-primary-foreground">{order}</span>}
                   </button>;
                 })}</div>
