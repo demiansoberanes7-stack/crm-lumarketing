@@ -11,7 +11,7 @@ const BASE = process.env.APP_BASE_URL ?? "http://localhost:3000";
 if (!["localhost", "127.0.0.1"].includes(new URL(BASE).hostname)) throw new Error("Solo contra localhost");
 const CPU = Number(process.env.MEDIR_CPU ?? 4);
 const RED = { offline: false, latency: Number(process.env.MEDIR_LATENCIA ?? 60), downloadThroughput: 1_250_000, uploadThroughput: 600_000 };
-const MODULES = (process.env.MEDIR_MODULOS ?? "/dashboard,/inbox,/pipeline,/prospectos,/contacts,/bookings,/tareas,/projects,/catalog,/quotes,/balance,/expedientes,/contratos,/suppliers,/branches,/modulo-insumos,/ofertas,/volantes,/broadcasts,/segmentos,/hojas,/notificaciones,/agent,/automations,/settings,/inicio").split(",");
+const MODULES = (process.env.MEDIR_MODULOS ?? "/dashboard,/inbox,/pipeline,/prospectos,/contacts,/bookings,/tareas,/projects,/catalog,/quotes,/balance,/expedientes,/contratos,/suppliers,/branches,/modulo-insumos,/volantes,/broadcasts,/segmentos,/hojas,/notificaciones,/agent,/automations,/settings,/inicio").split(",");
 const browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE } : {});
 const context = await browser.newContext({ baseURL: BASE, viewport: { width: 1280, height: 800 }, serviceWorkers: "block", locale: "es-MX" });
 await context.request.post("/api/auth/sign-in/email", { headers: { origin: BASE }, data: { email: process.env.MEDIR_EMAIL, password: process.env.MEDIR_PASSWORD } });

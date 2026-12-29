@@ -23,7 +23,7 @@ export async function saveReportConfig(organizationId: string, config: ReportCon
   return null;
 }
 
-type Totals = Record<"prospects" | "won" | "lost" | "sent" | "accepted" | "accepted_cents" | "income" | "spent" | "bookings" | "properties" | "offers" | "views" | "whatsapp" | "chats" | "messages_in" | "messages_out" | "productions" | "pieces", number>;
+type Totals = Record<"prospects" | "won" | "lost" | "sent" | "accepted" | "accepted_cents" | "income" | "spent" | "bookings" | "properties" | "views" | "whatsapp" | "chats" | "messages_in" | "messages_out" | "productions" | "pieces", number>;
 
 export async function buildReport(organizationId: string, period: Period, now = new Date()): Promise<Report> {
   const [{ timezone }, { currency }] = await Promise.all([getBusinessSettings(organizationId), getBranding(organizationId)]);
@@ -43,7 +43,6 @@ export async function buildReport(organizationId: string, period: Period, now = 
       (select coalesce(sum(x.monto), 0) from expense x where x.organization_id = ${organizationId} and x.currency = ${currency} and ${inside("x.fecha", r)})::float as spent,
       (select count(*) from booking b where b.organization_id = ${organizationId} and b.is_test = false and b.kind <> 'block' and b.status = 'realizada' and ${inside("b.scheduled_at", r)})::float as bookings,
       (select count(*) from catalog_product g where g.organization_id = ${organizationId} and ${inside("g.created_at", r)})::float as properties,
-      (select count(*) from property_offer o join contact oc on oc.id = o.contact_id and oc.organization_id = o.organization_id join catalog_product op on op.id = o.property_id and op.organization_id = o.organization_id where o.organization_id = ${organizationId} and ${inside("o.created_at", r)})::float as offers,
       (select coalesce(sum(v.views), 0) from landing_stat v where v.organization_id = ${organizationId} and v.day between ${r.from}::date and ${r.to}::date)::float as views,
       (select coalesce(sum(v.whatsapp_clicks), 0) from landing_stat v where v.organization_id = ${organizationId} and v.day between ${r.from}::date and ${r.to}::date)::float as whatsapp,
       (select count(*) from conversation c where c.organization_id = ${organizationId} and c.is_test = false and ${inside("c.created_at", r)})::float as chats,

@@ -188,7 +188,6 @@ interface DashboardData {
     bySource: { name: string; count: number }[];
   };
   otherCurrencies?: { currency: string; income: number; spent: number }[];
-  offers: { total: number; negotiating: number; accepted: number; rejected: number; currentValue: number; excludedCurrency: number };
   gantt: {
     projects: { id: string; name: string; progress: number; startDate: string; endDate: string | null; status: string; risk: string | null }[];
     tasks: { id: string; title: string; status: string; priority: string | null; startDate: string; endDate: string | null }[];
@@ -307,6 +306,7 @@ export function DashboardClient({ userName, reports = false }: { userName: strin
         <PhoneOptions active={advisor !== ""} />
         <div data-phone-extra className="flex max-w-full flex-wrap items-center gap-2">
           <Link href="/dashboard/trazabilidad" className="inline-flex min-h-10 items-center rounded-lg border border-border px-3 text-[12px] font-semibold hover:border-foreground max-md:min-h-11">Del anuncio a la venta</Link>
+          <Link href="/dashboard/inmobiliario" className="inline-flex min-h-10 items-center rounded-lg border border-border px-3 text-[12px] font-semibold hover:border-foreground max-md:min-h-11">Inmobiliario</Link>
           {reports && <Link href="/dashboard/reporte" className="inline-flex min-h-10 items-center rounded-lg border border-border px-3 text-[12px] font-semibold hover:border-foreground max-md:min-h-11">Reporte</Link>}
           {data.scope.canFilter && (
             <select

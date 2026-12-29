@@ -228,7 +228,7 @@ try {
   must("cambiar", await owner.call(`/api/bookings/${booking.id}`, "PATCH", { action: "update", contactId: ana.id, supplierId: null }));
   check("la cita cambia a un contacto", must("citas", await owner.call("/api/bookings")).bookings[0].contact.id === ana.id);
 
-  console.log("Ofertas, cotizaciones, contratos, inventario y deudas");
+  console.log("Cotizaciones, contratos, inventario y deudas");
   const reaches = async (path, open, label) => {
     await page.goto(`${BASE}${path}`);
     if (open) await page.getByRole("button", { name: open }).first().click();
@@ -239,7 +239,6 @@ try {
     check(`${path} despliega nombres al escribir`, true);
     return target;
   };
-  await reaches("/ofertas", "Agregar oferta", "Cliente o prospecto");
   await reaches("/quotes", /crear cotizaci/i, "Contacto asociado");
   field = await reaches("/contratos", null, "Cliente");
   await field.option(/Ana María/).click();

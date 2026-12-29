@@ -25,7 +25,7 @@ export const CONTACT_KIND_LABELS: Record<ContactKind, string> = {
   proveedor: "Proveedor",
 };
 const ALL_KINDS: ContactKind[] = ["cliente", "prospecto", "proveedor"];
-/** Para registros que solo admiten contactos (ventas, cotizaciones, ofertas). */
+/** Para registros que solo admiten contactos (ventas, cotizaciones). */
 export const PEOPLE_KINDS: ContactKind[] = ["cliente", "prospecto"];
 
 type ContactRow = { id: string; name: string | null; phone: string | null; assignedUserId?: string | null; estado?: string };

@@ -20,7 +20,9 @@ export type IntegrationProvider =
   /** Reglas del motor de automatizaciones (reglas editables desde la UI). */
   | "automation_rules"
   /** Flujos visuales tipo n8n, evaluados sobre mensajes entrantes. */
-  | "automation_flows";
+  | "automation_flows"
+  /** Proveedor de IA de respaldo: cuál, su clave, el modelo y si va primero. */
+  | "ai_backup";
 
 export interface Integration {
   id: string;
@@ -81,6 +83,13 @@ export async function getIntegrations(organizationId: string): Promise<Integrati
     .from(schema.integration)
     .where(eq(schema.integration.organizationId, organizationId));
   return rows.map(rowToIntegration);
+}
+
+/** Conexiones guardadas con otra llave de cifrado, de toda la instancia: solo para quien la opera. */
+export async function unreadableIntegrations(): Promise<{ organizationId: string; provider: string; updatedAt: Date }[]> {
+  const rows = await getDb().select().from(schema.integration);
+  return rows.map(rowToIntegration).filter((item) => item.unreadable)
+    .map(({ organizationId, provider, updatedAt }) => ({ organizationId, provider, updatedAt }));
 }
 
 export async function getIntegration(

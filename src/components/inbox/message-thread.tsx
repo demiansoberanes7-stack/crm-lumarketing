@@ -298,10 +298,12 @@ export function MessageThread({ messages }: { messages: MessageDto[] }) {
                   )}
                   {m.scheduled && (
                     <span
-                      className="inline-flex items-center gap-0.5 text-[10px] font-medium text-brand"
+                      role="img"
+                      aria-label="Programado"
+                      className="inline-flex text-brand"
                       title="Enviado con «Programar mensaje»"
                     >
-                      <CalendarClock className="h-3 w-3" strokeWidth={1.7} /> Programado
+                      <CalendarClock className="h-3 w-3" strokeWidth={1.7} aria-hidden />
                     </span>
                   )}
                   {m.origin === "manual" && (

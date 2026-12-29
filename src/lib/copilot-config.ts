@@ -14,7 +14,6 @@ export const COPILOT_DATA_SOURCES = [
   { key: "agenda", label: "Agenda y citas", description: "Citas futuras y configuración de disponibilidad." },
   { key: "projects_tasks", label: "Proyectos y tareas", description: "Estado de proyectos, tareas abiertas y vencimientos." },
   { key: "inventory", label: "Inventario y propiedades", description: "Productos, propiedades, disponibilidad, precios y características registradas." },
-  { key: "offers", label: "Ofertas y negociaciones", description: "Ofertas inmobiliarias, contraofertas, estado y responsables." },
   { key: "rentas", label: "Crédito, rentas y cobranza", description: "Contratos, cargos, saldos y pagos asociados a clientes." },
   { key: "expedientes", label: "Expedientes", description: "Nombres de expedientes, carpetas y metadatos de documentos; no lee archivos PDF." },
   { key: "suppliers", label: "Proveedores", description: "Proveedores, categorías y términos comerciales; no incluye credenciales." },

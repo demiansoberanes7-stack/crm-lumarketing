@@ -1,3 +1,4 @@
+import { providerFetch } from "@/server/providers/fetch";
 import { createHash } from "node:crypto";
 import { and, count, eq, isNull, ne, sql } from "drizzle-orm";
 import { generateRequestDetails, generateVAPIDKeys } from "web-push";
@@ -116,7 +117,7 @@ async function pushTo(row: typeof d.$inferSelect, payload: Payload, urgent: bool
     topic: createHash("sha256").update(payload.tag).digest("base64url").slice(0, 32),
   });
   try {
-    const response = await fetch(request.endpoint, { method: "POST", headers: request.headers as Record<string, string>, body: new Uint8Array(request.body as Buffer), redirect: "error", signal: AbortSignal.timeout(TIMEOUT_MS) });
+    const response = await providerFetch("push", request.endpoint, { method: "POST", headers: request.headers as Record<string, string>, body: new Uint8Array(request.body as Buffer), redirect: "error", signal: AbortSignal.timeout(TIMEOUT_MS) });
     await response.body?.cancel();
     if (response.ok) return "ok";
     return response.status === 404 || response.status === 410 ? "gone" : `El servicio de avisos contestó ${response.status}`;

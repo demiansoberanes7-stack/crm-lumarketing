@@ -107,13 +107,6 @@ try {
     name: `Propiedad vinculada ${suffix}`, tipo: "inmueble", price: 25_000_000,
   });
   check("crear propiedad para vínculo de expediente", linkedProperty.status === 201);
-  const linkedOffer = await api("/api/ofertas", "POST", {
-    contactId: customerId, propertyId: linkedProperty.data.product.id,
-  });
-  check("vincular cliente y propiedad mediante oferta", linkedOffer.status === 201);
-  const catalogAfterOffer = await api("/api/catalog");
-  const offeredProperty = catalogAfterOffer.data.products.find((product) => product.id === linkedProperty.data.product.id);
-  check("el catálogo no expone al cliente de la oferta", Boolean(offeredProperty) && !JSON.stringify(offeredProperty).includes(customerId));
   const moduleProduct = await api("/api/catalog", "POST", { name: `Producto Insumos ${suffix}`, price: 100 });
   check("crear producto para historial de elaboraciones", moduleProduct.status === 201);
   const moduleMaterial = await api("/api/modulo-insumos", "POST", {

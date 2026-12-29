@@ -108,7 +108,7 @@ try {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const paths = ["/dashboard", "/inicio", "/inbox", "/pipeline", "/prospectos", "/contacts", "/bookings", "/tareas", "/projects", "/catalog", "/quotes", "/balance", "/expedientes", "/contratos",
-    "/suppliers", "/branches", "/modulo-insumos", "/ofertas", "/volantes", "/broadcasts", "/segmentos", "/hojas", "/notificaciones", "/agent", "/automations", "/cuenta", "/settings", "/settings/team", "/settings/business", ...["activity", "agent", "branding", "calendar", "connections", "data-cleanup", "email", "google", "intel", "marketing", "modules", "notifications", "pipelines", "plan", "roles", "security", "sessions", "suppliers", "whatsapp", "zernio"].map((name) => `/settings/${name}`), "/settings/integrations"];
+    "/suppliers", "/branches", "/modulo-insumos", "/volantes", "/broadcasts", "/segmentos", "/hojas", "/notificaciones", "/agent", "/automations", "/cuenta", "/settings", "/settings/team", "/settings/business", ...["activity", "agent", "branding", "calendar", "connections", "data-cleanup", "email", "google", "intel", "marketing", "modules", "notifications", "pipelines", "plan", "roles", "security", "sessions", "suppliers", "whatsapp", "zernio"].map((name) => `/settings/${name}`), "/settings/integrations"];
   for (const width of [390, 360]) {
     await page.setViewportSize({ width, height: 844 });
     for (const path of paths) {

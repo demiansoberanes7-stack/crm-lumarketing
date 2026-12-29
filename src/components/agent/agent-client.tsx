@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Package, Plus, Trash2, Clock, Globe, Building2, GripVertical, ArrowUp, ArrowDown } from "lucide-react";
 import { AiProviderCard } from "@/components/settings/ai-provider-card";
+import { AiBackupCard } from "@/components/settings/ai-backup-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -379,6 +380,7 @@ export function AgentClient() {
             <>
               <div className="min-w-0 space-y-4 sm:space-y-6">
                 <AiProviderCard />
+                <AiBackupCard />
               </div>
               <div className="min-w-0 space-y-4 sm:space-y-6">
                 <Card>

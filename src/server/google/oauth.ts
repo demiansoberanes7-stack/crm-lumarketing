@@ -1,3 +1,4 @@
+import { providerFetch } from "@/server/providers/fetch";
 import { createHash, randomBytes } from "node:crypto";
 import { getEnv } from "@/lib/env";
 import { sealSecret } from "@/lib/crypto";
@@ -57,7 +58,7 @@ export function readIdentity(idToken: string | undefined, clientId: string, now 
 
 export async function finishServiceOAuth(input: { organizationId: string; userId: string; code: string; pending: GoogleOAuthPending & { service: GoogleService; verifier: string } }): Promise<string> {
   const { pending } = input;
-  const response = await fetch(`${getEnv().GOOGLE_OAUTH_BASE_URL}/token`, {
+  const response = await providerFetch("google_oauth", `${getEnv().GOOGLE_OAUTH_BASE_URL}/token`, {
     method: "POST", signal: AbortSignal.timeout(20_000), headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ code: input.code, client_id: pending.clientId, client_secret: pending.clientSecret, redirect_uri: googleOAuthRedirectUri(), grant_type: "authorization_code", code_verifier: pending.verifier }).toString(),
   }).catch(() => null);

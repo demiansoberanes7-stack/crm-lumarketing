@@ -1,3 +1,4 @@
+import { providerFetch } from "@/server/providers/fetch";
 import { createHash } from "node:crypto";
 import { googleApi, type GoogleTarget } from "@/server/google/api";
 import { serviceLink } from "@/server/google/connections";
@@ -171,7 +172,7 @@ function tokenErrorMessage(status: number, payload: TokenFailure | null): string
 /** `fetch` con corte: nunca deja una petición abierta para siempre. */
 async function boundedFetch(url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
   try {
-    return await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+    return await providerFetch("google_analytics", url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
   } catch (error) {
     const timedOut = error instanceof Error && error.name === "TimeoutError";
     throw new Ga4Error(

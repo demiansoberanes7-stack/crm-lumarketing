@@ -89,7 +89,7 @@ final class Wppc_Panel_View {
             'leads' => ['prospectos', '♙', __('Prospectos', 'wordpress-panel-crm')],
             'inventory' => ['inventario', '◇', __('Inventario', 'wordpress-panel-crm')],
             'work' => ['tareas', '☷', __('Proyectos y tareas', 'wordpress-panel-crm')],
-            'commercial' => ['comercial', '⇄', __('Ofertas y contratos', 'wordpress-panel-crm')],
+            'commercial' => ['comercial', '⇄', __('Contratos', 'wordpress-panel-crm')],
             'finance' => ['finanzas', '$', __('Finanzas', 'wordpress-panel-crm')],
         ] as $source => [$key, $icon, $label]) {
             // El CRM omite las vistas que este usuario no puede consultar.
@@ -281,28 +281,11 @@ final class Wppc_Panel_View {
     }
 
     private function commercial(array $data): string {
-        $offers = array_map(static fn($row) => (array) $row, (array) ($data['offers'] ?? []));
-        $labels = ['negociacion' => __('En negociación', 'wordpress-panel-crm')];
-        $out = self::heading(__('CRM · NEGOCIACIÓN', 'wordpress-panel-crm'), __('Ofertas y contratos', 'wordpress-panel-crm'), __('Consulta el avance de las negociaciones vinculadas a tu negocio.', 'wordpress-panel-crm'), $this->create_button('offer'));
-        $out .= self::metrics([
-            [__('Ofertas registradas', 'wordpress-panel-crm'), self::number($data['totalOffers'] ?? 0), ''],
-            [__('En negociación', 'wordpress-panel-crm'), self::number($data['negotiating'] ?? 0), ''],
-            [__('Contratos', 'wordpress-panel-crm'), self::number($data['contracts'] ?? 0), sprintf(_n('%s renta vigente', '%s rentas vigentes', (int) ($data['activeRentals'] ?? 0), 'wordpress-panel-crm'), self::number($data['activeRentals'] ?? 0))],
-        ], true);
-        $rows = '';
-        foreach ($offers as $row) {
-            $status = self::text($row, 'status');
-            $label = $labels[$status] ?? self::label($status);
-            $rows .= sprintf('<tr data-wppc-item data-status="%s"><td><strong>%s</strong></td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>',
-                esc_attr($label), esc_html(self::text($row, 'code')), esc_html(self::text($row, 'contact')), esc_html(self::text($row, 'property')),
-                esc_html(self::money($row['amountCents'] ?? 0, 0) . ' ' . self::text($row, 'currency', 'MXN')), self::pill($label, ['negociacion' => 'attention', 'aceptada' => 'available', 'rechazada' => 'danger'][$status] ?? 'neutral'),
-                esc_html($this->date(self::text($row, 'updatedAt'), true)));
-        }
-        $head = '';
-        foreach ([__('Folio', 'wordpress-panel-crm'), __('Prospecto', 'wordpress-panel-crm'), __('Propiedad', 'wordpress-panel-crm'), __('Oferta', 'wordpress-panel-crm'), __('Estado', 'wordpress-panel-crm'), __('Último cambio', 'wordpress-panel-crm')] as $label) $head .= '<th>' . esc_html($label) . '</th>';
-        return $out . self::listing('', self::card(__('Actividad comercial', 'wordpress-panel-crm'), __('Negociaciones recientes', 'wordpress-panel-crm'),
-            self::table($head, $rows) . self::empty_filter(__('No hay ofertas para mostrar.', 'wordpress-panel-crm'), !$offers) . self::pager(__('ofertas', 'wordpress-panel-crm')),
-            self::select('status', __('Todas', 'wordpress-panel-crm'), array_map(static fn($row) => $labels[self::text($row, 'status')] ?? self::label(self::text($row, 'status')), $offers))), 15);
+        return self::heading(__('CRM · CONTRATOS', 'wordpress-panel-crm'), __('Contratos', 'wordpress-panel-crm'), __('Consulta los contratos y las rentas vigentes de tu negocio.', 'wordpress-panel-crm'), $this->crm_link('/contratos', __('Abrir contratos ↗', 'wordpress-panel-crm')))
+            . self::metrics([
+                [__('Contratos', 'wordpress-panel-crm'), self::number($data['contracts'] ?? 0), ''],
+                [__('Rentas vigentes', 'wordpress-panel-crm'), self::number($data['activeRentals'] ?? 0), ''],
+            ], true);
     }
 
     private function finance(array $data): string {
@@ -341,7 +324,7 @@ final class Wppc_Panel_View {
             [in_array('price.read', $granted, true) && in_array('photo.read', $granted, true), __('Publicar precios y fotos', 'wordpress-panel-crm')],
             [true, __('Consultar prospectos y métricas', 'wordpress-panel-crm')],
             [$this->admin, __('Consultar finanzas', 'wordpress-panel-crm')],
-            [$this->writes, __('Crear prospectos, tareas y ofertas', 'wordpress-panel-crm')],
+            [$this->writes, __('Crear prospectos y tareas', 'wordpress-panel-crm')],
             [in_array('lead.create', $granted, true), __('Recibir el formulario de prospectos', 'wordpress-panel-crm')],
             [false, __('Editar o borrar registros (se hace en el CRM)', 'wordpress-panel-crm')],
         ];
@@ -399,7 +382,6 @@ final class Wppc_Panel_View {
         [$label, $path] = [
             'lead' => [__('Nuevo prospecto', 'wordpress-panel-crm'), '/contacts'],
             'task' => [__('Nueva tarea', 'wordpress-panel-crm'), '/tareas'],
-            'offer' => [__('Nueva oferta', 'wordpress-panel-crm'), '/ofertas'],
         ][$kind];
         $this->dialogs[$kind] ??= $this->writes ? $this->create_dialog($kind, $label) : $this->locked_dialog($kind, $label, $path);
         return '<button class="wppc-button wppc-button-primary" type="button" data-wppc-open="' . esc_attr($kind) . '"><span aria-hidden="true">＋</span> ' . esc_html($label) . '</button>';
@@ -440,33 +422,12 @@ final class Wppc_Panel_View {
                 . self::field(__('Notas', 'wordpress-panel-crm'), '<textarea name="notes" rows="2" maxlength="2000"></textarea>', $optional);
             return self::dialog($kind, $title, $intro, $this->create_form($kind, $fields, __('Crear prospecto', 'wordpress-panel-crm')));
         }
-        if ($kind === 'task') {
-            $fields = self::field(__('Título', 'wordpress-panel-crm'), '<input name="title" required minlength="2" maxlength="255" autocomplete="off" placeholder="Ej. Llamar para confirmar visita">')
-                . ($members ? self::field(__('Responsable', 'wordpress-panel-crm'), self::options('assigneeId', $members, __('Sin asignar', 'wordpress-panel-crm'))) : '')
-                . '<div class="wppc-field-pair">' . self::field(__('Fecha límite', 'wordpress-panel-crm'), '<input name="dueDate" type="date">', $optional)
-                . self::field(__('Prioridad', 'wordpress-panel-crm'), self::options('priority', ['media' => __('Media', 'wordpress-panel-crm'), 'alta' => __('Alta', 'wordpress-panel-crm'), 'baja' => __('Baja', 'wordpress-panel-crm')])) . '</div>'
-                . self::field(__('Descripción', 'wordpress-panel-crm'), '<textarea name="description" rows="3" maxlength="4000"></textarea>', $optional);
-            return self::dialog($kind, $title, $this->admin ? __('Aparecerá en las tareas pendientes del CRM.', 'wordpress-panel-crm') : $mine . '.', $this->create_form($kind, $fields, __('Crear tarea', 'wordpress-panel-crm')));
-        }
-
-        $contacts = [];
-        foreach ((array) ($this->panel['leads']['items'] ?? []) as $row) {
-            $row = (array) $row;
-            $contacts[self::text($row, 'contactId')] = trim(self::text($row, 'name') . ' · ' . self::text($row, 'phone'), ' ·');
-        }
-        $priced = [];
-        foreach ($properties as $row) {
-            if (($row['kind'] ?? '') !== 'inmueble' || empty($row['priceCents'])) continue;
-            $priced[self::text($row, 'id')] = self::text($row, 'name') . ' · ' . self::money($row['priceCents'], 0) . ' ' . self::text($row, 'currency', 'MXN');
-        }
-        if (!$contacts || !$priced) {
-            return self::dialog($kind, $title, __('Para crear una oferta necesitas al menos un prospecto y una propiedad con precio.', 'wordpress-panel-crm'),
-                '<div class="wppc-dialog-actions">' . $this->crm_link('/ofertas', __('Abrir ofertas en el CRM ↗', 'wordpress-panel-crm'), 'wppc-button wppc-button-outline') . '</div>');
-        }
-        $fields = self::field(__('Prospecto', 'wordpress-panel-crm'), self::options('contactId', $contacts, __('Selecciona un prospecto', 'wordpress-panel-crm'), true))
-            . self::field(__('Propiedad', 'wordpress-panel-crm'), self::options('propertyId', $priced, __('Selecciona una propiedad', 'wordpress-panel-crm'), true))
-            . self::field(__('Mensaje', 'wordpress-panel-crm'), '<textarea name="message" rows="3" maxlength="4000"></textarea>', $optional);
-        return self::dialog($kind, $title, __('La oferta empieza con el precio de la propiedad y queda en negociación.', 'wordpress-panel-crm'), $this->create_form($kind, $fields, __('Crear oferta', 'wordpress-panel-crm')));
+        $fields = self::field(__('Título', 'wordpress-panel-crm'), '<input name="title" required minlength="2" maxlength="255" autocomplete="off" placeholder="Ej. Llamar para confirmar visita">')
+            . ($members ? self::field(__('Responsable', 'wordpress-panel-crm'), self::options('assigneeId', $members, __('Sin asignar', 'wordpress-panel-crm'))) : '')
+            . '<div class="wppc-field-pair">' . self::field(__('Fecha límite', 'wordpress-panel-crm'), '<input name="dueDate" type="date">', $optional)
+            . self::field(__('Prioridad', 'wordpress-panel-crm'), self::options('priority', ['media' => __('Media', 'wordpress-panel-crm'), 'alta' => __('Alta', 'wordpress-panel-crm'), 'baja' => __('Baja', 'wordpress-panel-crm')])) . '</div>'
+            . self::field(__('Descripción', 'wordpress-panel-crm'), '<textarea name="description" rows="3" maxlength="4000"></textarea>', $optional);
+        return self::dialog($kind, $title, $this->admin ? __('Aparecerá en las tareas pendientes del CRM.', 'wordpress-panel-crm') : $mine . '.', $this->create_form($kind, $fields, __('Crear tarea', 'wordpress-panel-crm')));
     }
 
     private function create_form(string $kind, string $fields, string $submit): string {

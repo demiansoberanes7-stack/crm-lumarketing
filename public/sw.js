@@ -59,7 +59,7 @@ const SAVEABLE = [
   ["Tarea de proyecto", `projects/${ID}/tasks(/${ID}(/step)?)?`],
   ["Plantilla de proyecto", `project-templates(/${ID})?`],
   ["Propiedad o producto", `catalog(/${ID})?`], ["Costos", `catalog/${ID}/costs`], ["Fotos", `catalog/${ID}/images`],
-  ["Cotización", `quotes(/${ID}(/status)?)?`], ["Oferta", `ofertas(/${ID}/events)?`],
+  ["Cotización", `quotes(/${ID}(/status)?)?`],
   ["Oportunidad", `pipeline/leads(/${ID})?`],
   ["Deuda", `debts(/${ID})?`], ["Pago", `debts/${ID}/payments`], ["Cobro", "charges"], ["Gasto", "expenses"],
   ["Meta", `finances/goals(/${ID})?`], ["Cuenta por cobrar", "finances/receivables"],

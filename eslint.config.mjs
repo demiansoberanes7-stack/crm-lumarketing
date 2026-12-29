@@ -12,7 +12,6 @@ const config = [
       "scripts/**",
       // Bibliotecas de terceros ya compiladas (ver LICENCIAS.txt).
       "public/modelos/**",
-      "postiz-audit/**",
       "next-env.d.ts",
       ".tmp-seed-demo.mjs",
       ".tmp-backup-runner.mjs",

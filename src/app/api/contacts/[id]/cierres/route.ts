@@ -12,7 +12,6 @@ const cents = z.number().int().positive().max(100_000_000_000);
 const optionalId = z.string().min(1).max(255).nullable().optional();
 const closingSchema = z.object({
   productId: optionalId,
-  offerId: optionalId,
   quoteId: optionalId,
   advisorUserId: optionalId,
   amountCents: cents.nullable().optional(),
@@ -43,7 +42,6 @@ export const POST = withPermission("contacts:access", async (session, req: Reque
   if (input.earningCents && !hasPermission(session.role, "charges:access")) return apiError(403, "forbidden", "Solo administración registra lo que se va a cobrar.");
   if (!canManageTeam(session.role) && input.advisorUserId && input.advisorUserId !== session.userId) return apiError(403, "forbidden", "Solo administración puede poner el cierre a otro asesor.");
   if (input.productId && !(await canAccess(session, "visibleProduct", input.productId))) return apiError(422, "invalid_property", "La propiedad ya no está en el inventario.");
-  if (input.offerId && !(await canAccess(session, "offer", input.offerId))) return apiError(404, "not_found", "Oferta no encontrada.");
   if (input.quoteId && !(await canAccess(session, "quote", input.quoteId))) return apiError(404, "not_found", "Cotización no encontrada.");
   try {
     const closingId = await createClosing(session.organizationId, session.userId, { ...input, contactId: id, closedAt: closedAt ? new Date(closedAt) : undefined });

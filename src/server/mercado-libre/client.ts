@@ -8,6 +8,8 @@
  * - pack:     GET  /marketplace/messages/packs/{packId}?mark_as_read=false&tag=post_sale
  * - send:     POST /marketplace/messages/packs/{packId}  { text }
  */
+import { providerFetch } from "@/server/providers/fetch";
+
 
 const API_BASE = "https://api.mercadolibre.com";
 const TIMEOUT_MS = 20_000;
@@ -31,7 +33,7 @@ async function fetchJson(
 ): Promise<FetchResult> {
   let res: Response;
   try {
-    res = await fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    res = await providerFetch("mercado_libre", url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
   } catch (error) {
     const timedOut = error instanceof Error && error.name === "TimeoutError";
     return {

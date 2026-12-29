@@ -1,3 +1,4 @@
+import { providerFetch } from "@/server/providers/fetch";
 import { dashboardRange } from "@/server/dashboard/metrics";
 import { linkTouches, saveAdTree } from "@/server/attribution/ad-tree";
 import { getIntegration } from "@/server/integrations";
@@ -56,7 +57,7 @@ function normalizeCustomerId(value: string): string | null {
 }
 
 async function jsonFetch(url: string, init: RequestInit) {
-  const response = await fetch(url, { ...init, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+  const response = await providerFetch("google_ads", url, { ...init, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
   const body = await response.json().catch(() => null) as unknown;
   return { response, body };
 }

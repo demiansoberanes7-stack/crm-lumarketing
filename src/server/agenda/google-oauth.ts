@@ -9,6 +9,7 @@
  *
  * Sin SDK: la constitución no admite dependencias nuevas para esto.
  */
+import { providerFetch } from "@/server/providers/fetch";
 import { randomUUID } from "node:crypto";
 import { and, eq, lt } from "drizzle-orm";
 import { decryptSecret, encryptSecret, unsealSecret } from "@/lib/crypto";
@@ -164,7 +165,7 @@ export async function exchangeGoogleAuthCode(input: {
 }): Promise<{ refreshToken: string }> {
   let res: Response;
   try {
-    res = await fetch(`${getEnv().GOOGLE_OAUTH_BASE_URL}/token`, {
+    res = await providerFetch("google_oauth", `${getEnv().GOOGLE_OAUTH_BASE_URL}/token`, {
       method: "POST",
       signal: AbortSignal.timeout(20_000),
       headers: { "content-type": "application/x-www-form-urlencoded" },

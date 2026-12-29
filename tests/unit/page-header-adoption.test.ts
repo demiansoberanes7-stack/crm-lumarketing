@@ -24,8 +24,6 @@ const PANTALLAS: Array<[string, string]> = [
   ["src/components/suppliers/suppliers-client.tsx", "Trabajo · Proveedores"],
   ["src/components/broadcasts/broadcasts-client.tsx", "Trabajo · Envíos masivos"],
   ["src/components/inteligencia/intel-client.tsx", "Inteligencia · Mercado"],
-  ["src/components/analytics/analytics-client.tsx", "Inteligencia · Marketing"],
-  ["src/components/automations/automations-client.tsx", "Operación · Automatizaciones"],
   ["src/components/segmentos/segmentos-client.tsx", "Operación · Segmentos"],
   ["src/components/modulo-insumos/modulo-insumos-client.tsx", "Comercial · Insumos"],
   ["src/components/contratos/contratos-client.tsx", "Comercial · Contratos"],

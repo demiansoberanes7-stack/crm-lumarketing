@@ -1,3 +1,4 @@
+import { providerFetch } from "@/server/providers/fetch";
 import { normalizeText } from "@/server/intel/stats";
 
 /**
@@ -73,7 +74,7 @@ async function listMostPopular(
   });
   let response: Response;
   try {
-    response = await fetch(`${YOUTUBE_BASE}/videos?${params.toString()}`, {
+    response = await providerFetch("youtube", `${YOUTUBE_BASE}/videos?${params.toString()}`, {
       signal: AbortSignal.timeout(15_000),
     });
   } catch {
@@ -154,7 +155,7 @@ export async function searchVideos(
   });
   let response: Response;
   try {
-    response = await fetch(`${YOUTUBE_BASE}/search?${searchParams.toString()}`, {
+    response = await providerFetch("youtube", `${YOUTUBE_BASE}/search?${searchParams.toString()}`, {
       signal: AbortSignal.timeout(15_000),
     });
   } catch {
@@ -187,7 +188,7 @@ export async function searchVideos(
   });
   let detailResponse: Response;
   try {
-    detailResponse = await fetch(`${YOUTUBE_BASE}/videos?${detailParams.toString()}`, {
+    detailResponse = await providerFetch("youtube", `${YOUTUBE_BASE}/videos?${detailParams.toString()}`, {
       signal: AbortSignal.timeout(15_000),
     });
   } catch {

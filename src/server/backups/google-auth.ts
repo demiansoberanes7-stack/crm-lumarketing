@@ -1,3 +1,4 @@
+import { providerFetch } from "@/server/providers/fetch";
 import { getEnv } from "@/lib/env";
 
 /**
@@ -49,7 +50,7 @@ type TokenResponse = {
 };
 
 async function requestToken(params: Record<string, string>): Promise<{ ok: boolean; body: TokenResponse }> {
-  const response = await fetch(`${getEnv().GOOGLE_OAUTH_BASE_URL}/token`, {
+  const response = await providerFetch("google_oauth", `${getEnv().GOOGLE_OAUTH_BASE_URL}/token`, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams(params).toString(),

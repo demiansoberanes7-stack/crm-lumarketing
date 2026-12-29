@@ -25,8 +25,6 @@ function contactIsMine(organizationId: PgColumn, contactId: PgColumn, userId: st
 export const mine = {
   quote: (userId: string) =>
     or(eq(schema.quote.createdBy, userId), contactIsMine(schema.quote.organizationId, schema.quote.contactId, userId))!,
-  offer: (userId: string) =>
-    or(eq(schema.propertyOffer.advisorUserId, userId), contactIsMine(schema.propertyOffer.organizationId, schema.propertyOffer.contactId, userId))!,
   rental: (userId: string) =>
     or(eq(schema.rentalContract.assignedUserId, userId), contactIsMine(schema.rentalContract.organizationId, schema.rentalContract.contactId, userId))!,
   booking: (userId: string) =>
@@ -45,7 +43,6 @@ export const mine = {
 
 const TABLES = {
   quote: schema.quote,
-  offer: schema.propertyOffer,
   rental: schema.rentalContract,
   booking: schema.booking,
   task: schema.projectTask,

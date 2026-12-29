@@ -15,7 +15,6 @@ import { ensureCatalogFichaSchema } from "@/server/catalog/ficha-schema";
 import { ensureRentasSchema } from "@/server/rentas/schema";
 import { ensureExpedientesSchema } from "@/server/expedientes/schema";
 import { listRentalContracts } from "@/server/rentas/service";
-import { listPropertyOffers } from "@/server/offers/service";
 import { canManageTeam } from "@/lib/auth/team-roles";
 
 export type CopilotSourceStatus = {
@@ -110,7 +109,6 @@ export async function buildCopilotContext(
       `Resultado neto: $${(d.profitability.netIncome / 100).toLocaleString("es-MX")} MXN`,
       `Cuentas por cobrar: $${(d.receivables.totalPending / 100).toLocaleString("es-MX")} MXN (${d.receivables.overdueCount} vencidas)`,
       `Cotizaciones: ${d.quotes.total} en el periodo, ${d.quotes.sent} enviadas, ${d.quotes.approved} aceptadas`,
-      `Ofertas inmobiliarias: ${d.offers.negotiating} en negociación por $${(d.offers.currentValue / 100).toLocaleString("es-MX")} MXN; ${d.offers.accepted} aceptadas`,
       `Proyectos: ${d.projects.active} activos, ${d.projects.completed} terminados; tareas: ${d.tasks.pending} pendientes, ${d.tasks.overdue} vencidas`,
       `Clientes: ${d.contacts.total}; nuevos en periodo: ${d.contacts.newThisPeriod}; conversaciones activas: ${d.inbox.active}`,
     ].join("\n");
@@ -325,12 +323,6 @@ export async function buildCopilotContext(
         .join("; ");
       return `- ${row.name} · ${row.tipo === "inmueble" ? "Propiedad" : "Producto"} · ${row.estado} · $${(row.price / 100).toLocaleString("es-MX")} ${row.currency} · existencias ${row.stock ?? "consultar"}${known ? ` · ${known}` : ""}`;
     }).join("\n");
-  });
-
-  await collect("offers", async () => {
-    const offers = await listPropertyOffers(organizationId, advisorId);
-    const { contactTypeLabels } = await getBusinessSettings(organizationId);
-    return offers.slice(0, 30).map((offer) => `- ${offer.code} · ${offer.propertyName} · ${offer.contactName} (${contactTypeLabels[offer.contactType]}) · ${offer.status} · precio publicado $${(offer.askingPriceCents / 100).toLocaleString("es-MX")} ${offer.currency} · última oferta $${(offer.currentAmountCents / 100).toLocaleString("es-MX")} ${offer.currency} · asesor ${offer.advisorName ?? "sin asignar"}`).join("\n");
   });
 
   await collect("rentas", async () => {

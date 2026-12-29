@@ -18,7 +18,7 @@ WhatsApp. Sin `WP_BASE_URL` solo corre US1. Para el navegador hace falta un Word
 
 ## US1 — La clave decide qué datos salen del CRM
 
-1. Con la clave del propietario, `GET /api/connect/v1/panel` trae prospectos, citas, ofertas, tareas y finanzas de toda la organización.
+1. Con la clave del propietario, `GET /api/connect/v1/panel` trae prospectos, citas, tareas y finanzas de toda la organización.
 2. Con la clave de una asesora trae solo lo asignado a ella, sin finanzas ni nombres de otros asesores.
 3. Las características privadas de una propiedad nunca salen. Una clave falsa recibe 401.
 
@@ -45,7 +45,7 @@ WhatsApp. Sin `WP_BASE_URL` solo corre US1. Para el navegador hace falta un Word
 
 ## US4 — Los botones y el formulario guardan en el CRM
 
-1. Desde el panel se crean un prospecto, una tarea y una oferta, y aparecen al volver a cargar la sección.
+1. Desde el panel se crean un prospecto y una tarea, y aparecen al volver a cargar la sección.
 2. Un teléfono repetido muestra el error dentro del diálogo y conserva lo escrito.
 3. Con «Recibir datos desde WordPress» apagado, el CRM rechaza las altas con 403.
 4. El formulario público crea el prospecto con su propiedad de interés; si el teléfono ya existe, solo agrega una nota y no cambia los datos del cliente.

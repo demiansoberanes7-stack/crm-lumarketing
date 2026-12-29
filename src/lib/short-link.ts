@@ -2,7 +2,7 @@
 export const RESERVED_SLUGS = new Set([
   "agent", "automations", "balance", "bookings", "branches", "broadcasts", "catalog", "commercial", "contacts", "contratos", "copiloto", "cuenta",
   "dashboard", "email", "expedientes", "fotos", "hojas", "ia-automatizacion", "inbox", "inicio", "inteligencia", "lab", "modulo-insumos", "notificaciones",
-  "ofertas", "pipeline", "projects", "prospectos", "publicaciones", "quotes", "recordatorios", "segmentos", "settings", "suppliers", "tareas", "volantes",
+  "pipeline", "projects", "prospectos", "publicaciones", "quotes", "recordatorios", "segmentos", "settings", "suppliers", "tareas", "volantes",
   "crear-negocio", "login", "recuperar", "register", "suspendido",
   "api", "avance", "c", "embed", "entrega", "inventario", "l", "legal", "mcp", "oauth", "brand", "manuales", "modelos", "plugin", "widget", "advisor-web-template",
   "admin", "calendario", "clientes", "www",

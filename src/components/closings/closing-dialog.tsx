@@ -9,12 +9,12 @@ import { Textarea } from "@/components/ui/textarea";
 type Property = { id: string; name: string; tipo: "producto" | "inmueble"; price: number; currency: string };
 type Member = { userId: string; name: string };
 type PropertyStatus = "vendido" | "rentado" | "igual";
-export type ClosingPrefill = { offerId?: string; quoteId?: string; productId?: string | null; amountCents?: number | null; currency?: string; advisorUserId?: string | null };
+export type ClosingPrefill = { quoteId?: string; productId?: string | null; amountCents?: number | null; currency?: string; advisorUserId?: string | null };
 
 const today = () => { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`; };
 const cents = (value: string) => (Number(value) > 0 ? Math.round(Number(value) * 100) : null);
 
-/** Captura de un cierre. Desde una oferta o cotización aceptada llega con sus datos puestos. */
+/** Captura de un cierre. Desde una cotización aceptada llega con sus datos puestos. */
 export function ClosingDialog({ contactId, contactName, prefill = {}, canCharge, canAssign, onSaved, onClose }: {
   contactId: string;
   contactName: string;
@@ -51,7 +51,7 @@ export function ClosingDialog({ contactId, contactName, prefill = {}, canCharge,
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        offerId: prefill.offerId, quoteId: prefill.quoteId, productId: productId || null, amountCents: cents(amount), currency,
+        quoteId: prefill.quoteId, productId: productId || null, amountCents: cents(amount), currency,
         // El día elegido, a mediodía local: así no cambia de fecha por la zona horaria.
         closedAt: date === today() ? undefined : new Date(`${date}T12:00:00`).toISOString(),
         ...(canAssign ? { advisorUserId: advisorUserId || null } : {}),
@@ -80,8 +80,8 @@ export function ClosingDialog({ contactId, contactName, prefill = {}, canCharge,
           hint: contactName,
           check: () => (!date || date > today() ? "Elige la fecha del cierre; no puede ser futura." : null),
           content: <>
-            <Field label="Propiedad" hint={prefill.offerId ? "Es la de la oferta." : "Opcional."}>
-              <select aria-label="Propiedad" className={SELECT_CLASS} value={productId} disabled={Boolean(prefill.offerId)} onChange={(event) => {
+            <Field label="Propiedad" hint="Opcional.">
+              <select aria-label="Propiedad" className={SELECT_CLASS} value={productId} onChange={(event) => {
                 setProductId(event.target.value);
                 const next = properties.find((item) => item.id === event.target.value);
                 if (next && !prefill.quoteId) { setAmount((next.price / 100).toFixed(2)); setCurrency(next.currency); }
@@ -104,7 +104,7 @@ export function ClosingDialog({ contactId, contactName, prefill = {}, canCharge,
           hint: property?.name,
           content: <>
             <Field label="Monto de la operación" hint="Opcional. Es el precio de la propiedad o del trato, no tu ganancia."><MoneyInput label="Monto de la operación" value={amount} onChange={setAmount} /></Field>
-            <CurrencyField value={currency} onChange={setCurrency} disabled={Boolean(prefill.offerId || prefill.quoteId)} />
+            <CurrencyField value={currency} onChange={setCurrency} disabled={Boolean(prefill.quoteId)} />
             {canCharge && !prefill.quoteId && <Field label="Lo que vas a cobrar" hint="Opcional. Crea la cuenta por cobrar en Crédito y Balance."><MoneyInput label="Lo que vas a cobrar" value={earning} onChange={setEarning} /></Field>}
             {prefill.quoteId && <p className="text-sm text-text-2">La cotización ya creó su cuenta por cobrar: queda ligada a este cierre.</p>}
             {property && <Choice label="La propiedad queda" value={propertyStatus} onChange={setPropertyStatus} options={[{ value: "vendido", label: "Vendida" }, { value: "rentado", label: "Rentada" }, { value: "igual", label: "Como está" }]} />}

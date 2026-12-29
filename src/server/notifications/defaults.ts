@@ -24,7 +24,6 @@ export const DEFAULT_RULES: DefaultRule[] = [
   { type: "supply.out", name: "Insumo agotado", recipients: ADMINS, cooldownMinutes: 1440 },
   { type: "production.created", name: "Elaboración registrada", recipients: ADMINS, cooldownMinutes: 0, active: false },
   { type: "branch.product_out", name: "Producto agotado en una sucursal", recipients: ADMINS, cooldownMinutes: 1440 },
-  { type: "offer.created", name: "Oferta nueva por una propiedad", recipients: BOTH, cooldownMinutes: 0 },
   { type: "contact.customer", name: "Cliente nuevo", recipients: ADMINS, cooldownMinutes: 0 },
   { type: "contact.birthday", name: "Cumpleaños de un cliente", recipients: RESPONSIBLE, cooldownMinutes: 1440 },
   { type: "email.received", name: "Correo nuevo en el buzón", recipients: ADMINS, cooldownMinutes: 15, maxPerDay: 40, active: false },
@@ -82,6 +81,7 @@ export const DEFAULT_RULES: DefaultRule[] = [
   // Un webhook se reintenta solo: un tropiezo aislado no amerita un aviso.
   { type: "webhook.failed", name: "Webhooks con fallos repetidos", recipients: ADMINS, minCount: 3, windowMinutes: 60, cooldownMinutes: 240 },
   { type: "system.error", name: "Errores internos repetidos", recipients: ADMINS, minCount: 3, windowMinutes: 10, cooldownMinutes: 60 },
+  { type: "provider.down", name: "Servicio externo sin respuesta", recipients: ADMINS, cooldownMinutes: 60 },
   { type: "system.worker_stopped", name: "Tarea interna detenida", recipients: ADMINS, cooldownMinutes: 240 },
 ];
 

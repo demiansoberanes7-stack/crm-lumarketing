@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, inArray, isNull, lt, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, isNull, lt, ne, or, sql, type SQL } from "drizzle-orm";
 import { roleCanSee } from "@/config/nav";
 import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
 import { BUSINESS_TIMEZONE, zonedDateInput } from "@/lib/dates";
@@ -14,7 +14,6 @@ import type { ConnectUserAuth } from "@/server/connect/user-auth";
 import { queryOps } from "@/server/dashboard/ops";
 import { getMonthlyBalance } from "@/server/finances/service";
 import { getNavPreferences } from "@/server/nav-preferences";
-import { ensurePropertyOffersSchema } from "@/server/offers/schema";
 import { listProjectMembers } from "@/server/projects/members";
 import { listAllTasks } from "@/server/projects/tasks";
 import { ensureReadSchema } from "@/server/read-schema";
@@ -190,10 +189,9 @@ async function dashboardView(user: ConnectUserAuth) {
 }
 
 async function leadsView(user: ConnectUserAuth) {
-  await ensurePropertyOffersSchema();
   const db = getDb();
   const org = user.organizationId;
-  const { catalogProduct, contact, lead, pipelineStage, propertyOffer } = schema;
+  const { contact, lead, pipelineStage } = schema;
   const where = scoped(
     lead.organizationId,
     org,
@@ -231,26 +229,11 @@ async function leadsView(user: ConnectUserAuth) {
     db.select({ total: count() }).from(lead).innerJoin(contact, joinContact).innerJoin(pipelineStage, joinStage).where(where),
   ]);
 
-  // El interés es la propiedad de su oferta más reciente o, sin oferta, la que pidió al registrarse.
-  const contactIds = [...new Set(rows.map((row) => row.contactId))];
-  const offers = contactIds.length
-    ? await db
-        .select({ contactId: propertyOffer.contactId, property: catalogProduct.name })
-        .from(propertyOffer)
-        .innerJoin(
-          catalogProduct,
-          and(eq(catalogProduct.id, propertyOffer.propertyId), eq(catalogProduct.organizationId, org))
-        )
-        .where(scoped(propertyOffer.organizationId, org, inArray(propertyOffer.contactId, contactIds)))
-        .orderBy(asc(propertyOffer.updatedAt))
-    : [];
-  const interest = new Map(offers.map((row) => [row.contactId, row.property]));
-
   return {
     total: totals[0]?.total ?? 0,
     items: rows.map(({ channel, source, ficha, createdAt, ...row }) => ({
       ...row,
-      interest: interest.get(row.contactId) ?? requestedProperty(ficha),
+      interest: requestedProperty(ficha),
       origin: isSourceValue(source) ? SOURCE_LABELS[source] : CHANNEL_LABEL[channel as Channel] ?? channel,
       createdAt: createdAt.toISOString(),
     })),
@@ -346,32 +329,13 @@ async function workView(user: ConnectUserAuth) {
 }
 
 async function commercialView(user: ConnectUserAuth) {
-  await Promise.all([ensurePropertyOffersSchema(), ensureRentasSchema()]);
+  await ensureRentasSchema();
   const db = getDb();
   const org = user.organizationId;
-  const { catalogProduct, contact, contractDocument, propertyOffer, rentalContract } = schema;
+  const { contact, contractDocument, rentalContract } = schema;
   const own = (...conditions: SQL[]) => (user.scope === "advisor" ? or(...conditions) : undefined);
   const mine = eq(contact.assignedUserId, user.userId);
-  const [offers, documents, rentals] = await Promise.all([
-    db
-      .select({
-        id: propertyOffer.id,
-        code: propertyOffer.code,
-        contact: contact.name,
-        property: catalogProduct.name,
-        amountCents: propertyOffer.currentAmountCents,
-        currency: propertyOffer.currency,
-        status: propertyOffer.status,
-        updatedAt: propertyOffer.updatedAt,
-      })
-      .from(propertyOffer)
-      .innerJoin(contact, and(eq(contact.id, propertyOffer.contactId), eq(contact.organizationId, org)))
-      .innerJoin(
-        catalogProduct,
-        and(eq(catalogProduct.id, propertyOffer.propertyId), eq(catalogProduct.organizationId, org))
-      )
-      .where(scoped(propertyOffer.organizationId, org, own(eq(propertyOffer.advisorUserId, user.userId), mine)))
-      .orderBy(desc(propertyOffer.updatedAt)),
+  const [documents, rentals] = await Promise.all([
     db
       .select({ total: count() })
       .from(contractDocument)
@@ -391,11 +355,8 @@ async function commercialView(user: ConnectUserAuth) {
       ),
   ]);
   return {
-    totalOffers: offers.length,
-    negotiating: offers.filter((offer) => offer.status === "negociacion").length,
     contracts: documents[0]?.total ?? 0,
     activeRentals: rentals[0]?.total ?? 0,
-    offers: offers.slice(0, ROWS_LIMIT).map((offer) => ({ ...offer, updatedAt: offer.updatedAt.toISOString() })),
   };
 }
 

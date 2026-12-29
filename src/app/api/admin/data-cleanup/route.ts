@@ -29,14 +29,14 @@ const REQUIRED_CONFIRMATIONS = [
 // fallar la transacción por FKs ni pierde los conteos por cascadas prematuras.
 const DELETE_ORDER = [
   "messages", "contactNotes", "leadStageEvents", "projectStageEvents",
-  "projectTasks", "quoteEvents", "propertyOfferEvents", "serviceOrderEvents",
+  "projectTasks", "quoteEvents", "serviceOrderEvents",
   "productImages", "productCostLines", "branchInventories", "expedienteDocuments",
   "expedienteFolders", "payments", "offeredSlots", "outboundDeliveries",
   "agentTestCases", "emailMessages", "conversations", "leads", "charges",
   "caltodoTasks", "mediaAssets", "agentTestRuns", "automationExecutions",
   "inboundWebhookEvents", "bookings", "expenses", "adCreatives", "adSets",
   "conversionEvents", "adAttributions", "contractDocuments", "marketplaceOrders",
-  "quotes", "projects", "closings", "propertyOffers", "contacts", "mcpAuthorizationCodes", "mcpAccessTokens",
+  "quotes", "projects", "closings", "contacts", "mcpAuthorizationCodes", "mcpAccessTokens",
   "mcpActionAudit",
   "serviceCosts", "supplierServices", "suppliers", "catalogProducts", "branches", "campaigns",
   "attributionEvents", "activityEvents", "googleAdsMetrics",

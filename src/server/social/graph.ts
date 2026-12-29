@@ -1,3 +1,4 @@
+import { providerFetch } from "@/server/providers/fetch";
 import { graphRequest, MetaApiError } from "@/lib/meta/client";
 import { getEnv } from "@/lib/env";
 import type { SocialConnection } from "@/lib/social-posts";
@@ -89,7 +90,7 @@ export async function uploadPageMoment(token: string, pageId: string, kind: "ree
   }
   let response: Response;
   try {
-    response = await fetch(target, { method: "POST", headers: { Authorization: `OAuth ${token}`, file_url: url }, redirect: "error", signal: AbortSignal.timeout(120_000) });
+    response = await providerFetch("meta", target, { method: "POST", headers: { Authorization: `OAuth ${token}`, file_url: url }, redirect: "error", signal: AbortSignal.timeout(120_000) });
   } catch (cause) {
     throw new MetaApiError("No se pudo mandar el video a Meta", { status: 0, details: cause });
   }

@@ -5,6 +5,7 @@
  * Documentación: https://waha.devlike.pro/docs/
  */
 import { outboundRequest } from "@/server/net/outbound-request";
+import { noteOutcome, outcomeOf, outcomeOfError } from "@/server/providers/health";
 import { validateWahaUrl, wahaHostTrusted } from "./url";
 
 export type WahaSessionStatus =
@@ -41,6 +42,8 @@ export async function wahaRequest(
   await validateWahaUrl(baseUrl);
   const url = new URL(path, baseUrl);
   if (url.origin !== new URL(baseUrl).origin) throw new WahaError("Origen WAHA inválido");
+  // Servidor propio de cada negocio: se mide, pero nunca se le corta el paso.
+  const startedAt = performance.now();
   try {
     const res = await outboundRequest(url, {
       method: opts?.method ?? "GET",
@@ -53,7 +56,11 @@ export async function wahaRequest(
         Accept: opts?.binary ? "image/png" : "application/json",
       },
       body: opts?.body ? JSON.stringify(opts.body) : undefined,
+    }).catch((error: unknown) => {
+      noteOutcome("waha", outcomeOfError(error), performance.now() - startedAt);
+      throw error;
     });
+    noteOutcome("waha", outcomeOf(res.status), performance.now() - startedAt);
     if (res.status < 200 || res.status >= 300) {
       throw new WahaError(
         res.status === 401 || res.status === 403 ? "WAHA rechazó la API key o sus permisos" : `WAHA respondió HTTP ${res.status}`,

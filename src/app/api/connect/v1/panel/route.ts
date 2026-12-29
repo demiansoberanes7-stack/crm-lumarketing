@@ -91,7 +91,7 @@ export async function GET(req: Request): Promise<Response> {
 }
 
 /**
- * POST /api/connect/v1/panel — alta de prospecto, tarea u oferta desde WordPress.
+ * POST /api/connect/v1/panel — alta de prospecto o tarea desde WordPress.
  * Exige que el dueño haya encendido `panel.write` y aplica las reglas del CRM
  * para quien firma: un asesor solo crea a su nombre y con sus clientes.
  */

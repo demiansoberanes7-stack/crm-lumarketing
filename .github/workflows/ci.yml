@@ -157,6 +157,7 @@ jobs:
       ZERNIO_BASE_URL: http://127.0.0.1:4011/zernio
       OPENROUTER_BASE_URL: http://127.0.0.1:4011/llm
       OPENROUTER_MODEL: simulador
+      AI_BACKUP_BASE_URL: http://127.0.0.1:4011/respaldo
       TRANSCRIPTION: "on"
       TRANSCRIPTION_BASE_URL: http://127.0.0.1:4011/stt
 
@@ -290,6 +291,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: $RECORRIDO scripts/e2e-voz.mjs
 
+      - name: servicios externos que fallan, se recuperan y se sustituyen
+        if: ${{ !cancelled() }}
+        run: $RECORRIDO scripts/e2e-resiliencia.mjs
+
       - name: panel SaaS, planes y suspensión
         if: ${{ !cancelled() }}
         run: $RECORRIDO scripts/e2e-saas.mjs
@@ -305,6 +310,10 @@ jobs:
       - name: ciclo del cliente, cifras que cuentan solo lo que existe
         if: ${{ !cancelled() }}
         run: $RECORRIDO scripts/e2e-ciclo-cliente.mjs
+
+      - name: cierres, precios, rentas y metas inmobiliarias
+        if: ${{ !cancelled() }}
+        run: $RECORRIDO scripts/e2e-inmobiliario.mjs
 
       - name: caída del servidor
         if: ${{ !cancelled() }}

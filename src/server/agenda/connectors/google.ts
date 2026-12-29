@@ -1,3 +1,4 @@
+import { providerFetch } from "@/server/providers/fetch";
 import { createHash } from "node:crypto";
 import { getEnv } from "@/lib/env";
 import {
@@ -77,7 +78,7 @@ async function getAccessToken(creds: GoogleCreds): Promise<string> {
 
   let res: Response;
   try {
-    res = await fetch(`${getEnv().GOOGLE_OAUTH_BASE_URL}/token`, {
+    res = await providerFetch("google_oauth", `${getEnv().GOOGLE_OAUTH_BASE_URL}/token`, {
       method: "POST",
       signal: AbortSignal.timeout(20_000),
       headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -127,7 +128,7 @@ export async function googleFetch(
   const token = await getAccessToken(creds);
   let res: Response;
   try {
-    res = await fetch(`${getEnv().GOOGLE_CAL_BASE_URL}${path}`, {
+    res = await providerFetch("google_calendar", `${getEnv().GOOGLE_CAL_BASE_URL}${path}`, {
       ...init,
       signal: init.signal ?? AbortSignal.timeout(20_000),
       headers: {

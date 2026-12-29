@@ -1,3 +1,4 @@
+import { providerFetch } from "@/server/providers/fetch";
 import { decryptSecret } from "@/lib/crypto";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
@@ -53,7 +54,7 @@ async function apifyFetch(
   const url = new URL(`${APIFY_API}${path}`);
   let res: Response;
   try {
-    res = await fetch(url.toString(), {
+    res = await providerFetch("apify", url.toString(), {
       ...init,
       signal: AbortSignal.timeout(30_000),
       headers: {

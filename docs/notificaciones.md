@@ -8,7 +8,7 @@ motor decide a quién, cuándo y por dónde.
 1. **Evento.** Llega por `publishWebhook`, por `recordEvent` o de la revisión de cada minuto
    (`src/server/notifications/scans.ts`), que detecta lo que depende del tiempo.
    Lo que nace con plazo 0 avisa al momento: quien lo guarda llama a `notifySoon` y se revisa solo
-   ese evento. Hoy lo hacen mensaje, correo, comentario, reseña, oferta, contrato, encuesta y
+   ese evento. Hoy lo hacen mensaje, correo, comentario, reseña, contrato, encuesta y
    persona nueva; los demás esperan a la revisión de cada minuto, que también recoge lo que se pierda.
    Si a la IA le toca contestar un mensaje, tiene 30 segundos antes de que se avise a una persona.
 2. **Regla.** Cada negocio tiene las suyas en Ajustes → Notificaciones: evento, condiciones,
@@ -30,7 +30,7 @@ La lista completa es `EVENTS` en `src/lib/notifications/catalog.ts`; las pantall
 | --- | --- |
 | Prospectos y clientes | contacto asignado, prospecto nuevo, cliente nuevo, cumpleaños, cambios de prioridad, monto y etapa, ganado, perdido, sin seguimiento, cliente en riesgo |
 | Bandeja | mensaje nuevo, sin respuesta, la IA pide una persona, mensaje sin enviar, correo nuevo, comentario nuevo, reseña de Google |
-| Inventario | propiedad por aprobar, oferta nueva, producto agotado en una sucursal |
+| Inventario | propiedad por aprobar, producto agotado en una sucursal |
 | Insumos | por terminarse (llegó a su mínimo), agotado, elaboración registrada |
 | Cotizaciones y contratos | contrato guardado; cotización enviada, aceptada, rechazada, por vencer, vencida |
 | Proyectos y tareas | proyecto nuevo, cambio de etapa, entrega próxima, atrasado, encuesta contestada; tarea asignada, terminada, por vencer, vencida |

@@ -148,8 +148,9 @@ try {
   const lateOut = await until(() => sent.find((body) => body.message?.text === "Seguimos en contacto"));
   check("sale a su hora, ya sin etiqueta", lateOut && !lateOut.tag, lateOut);
 
-  const mark = (text) => bubble(text).getByText("Programado", { exact: true });
-  check("el chat lo marca «Programado» en vivo", await mark("Seguimos en contacto").waitFor({ timeout: 10_000 }).then(() => true, () => false));
+  const mark = (text) => bubble(text).getByRole("img", { name: "Programado" });
+  check("el chat lo marca con el calendario en vivo", await mark("Seguimos en contacto").waitFor({ timeout: 10_000 }).then(() => true, () => false));
+  check("solo el icono, sin la palabra", !(await bubble("Seguimos en contacto").innerText()).includes("Programado"));
   await api(`/api/conversations/${beto.chat}/messages`, "POST", { text: "Escrito a mano" });
   await bubble("Escrito a mano").waitFor();
   check("lo escrito a mano no lleva la marca", (await mark("Escrito a mano").count()) === 0);

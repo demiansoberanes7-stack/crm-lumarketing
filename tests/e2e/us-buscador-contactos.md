@@ -10,7 +10,7 @@
    oportunidad en el Pipeline.
 3. **Créditos, pagos, cuentas por cobrar, gastos, tareas, proyectos y citas**:
    se puede elegir o agregar un cliente, prospecto o proveedor.
-4. Ofertas, cotizaciones y contratos usan el mismo buscador. En contratos,
+4. Cotizaciones y contratos usan el mismo buscador. En contratos,
    elegir al cliente sigue llenando sus datos.
 5. Permisos: una asesora solo encuentra y liga a sus propios contactos, y no da
    de alta proveedores. Un registro nunca queda con contacto y proveedor a la vez.

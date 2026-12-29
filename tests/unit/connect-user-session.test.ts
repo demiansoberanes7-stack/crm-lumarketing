@@ -33,8 +33,6 @@ const panelUi = read("src", "components", "settings", "wordpress-panel-crm-clien
 const admin = read("plugin", "lumark-connect", "admin", "class-lumark-admin.php");
 const boot = read("plugin", "lumark-connect", "lumark-connect.php");
 const buildScript = read("scripts", "build-wordpress-connect-plugin.mjs");
-const preview = read("public", "wordpress-connect-preview.html");
-const previewJs = read("public", "wordpress-connect-preview.js");
 
 describe("WordPress Connect — sesión individual por usuario del CRM", () => {
   it("declara token opaco, header y endpoints de descubrimiento", () => {
@@ -78,9 +76,6 @@ describe("WordPress Connect — sesión individual por usuario del CRM", () => {
     expect(panelSettingsApi).toContain("/api/connect/v1/panel");
     expect(integrationsUi).toContain("<WordPressPanelCrmClient />");
     expect(panelSettingsApi).not.toContain("password");
-    expect(preview).not.toContain('type="password"');
-    expect(preview).toContain("Clave de acceso del CRM");
-    expect(previewJs).toContain('token.startsWith("lmkp1.")');
   });
 
   it("exige API Key y token del mismo usuario e integración", () => {

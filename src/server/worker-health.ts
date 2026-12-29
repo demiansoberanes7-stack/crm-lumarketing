@@ -80,6 +80,14 @@ export function stoppedWorkers(now = Date.now()): string[] {
     .map(([id]) => WORKERS[id].label);
 }
 
+/** Última señal de cada tarea, para el panel de quien opera la instancia. */
+export function workersSnapshot(now = Date.now()): { id: WorkerId; label: string; stopped: boolean; lastBeatAt: string }[] {
+  const stopped = new Set(stoppedWorkers(now));
+  return [...registry].map(([id, worker]) => ({
+    id, label: WORKERS[id].label, stopped: stopped.has(WORKERS[id].label), lastBeatAt: new Date(worker.lastBeat).toISOString(),
+  }));
+}
+
 /** Solo pruebas: olvida lo registrado y detiene el pulso. */
 export function resetWorkerHealth(): void {
   registry.clear();
