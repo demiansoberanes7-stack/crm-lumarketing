@@ -3,7 +3,7 @@
 import { Loading } from "@/components/ui/loading";
 import { useRemembered } from "@/lib/remembered";
 import { useCallback, useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, Clapperboard, ExternalLink, Pencil, RotateCcw, Share2, Trash2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Clapperboard, CopyPlus, ExternalLink, Pencil, RotateCcw, Share2, Trash2, X } from "lucide-react";
 import { LoadError } from "@/components/load-error";
 import { PageHeader } from "@/components/page-header";
 import { taskRequest } from "@/components/tasks/api";
@@ -86,6 +86,18 @@ export function SocialClient() {
     const names = (Object.keys(SOCIAL_CHANNELS) as SocialChannel[]).filter((channel) => post.channels[channel].status === "failed").map((channel) => SOCIAL_CHANNELS[channel]).join(" y ");
     if (await confirmAction({ title: `¿Volver a enviar a ${names}?`, description: "Antes revisa que no haya salido ya, para no publicarla dos veces.", confirmLabel: "Reintentar" })) await act(post, () => send(post, "reintentar"));
   }
+  /** Abre la copia lista para cambiarla: otra red, otro texto u otra fecha. */
+  async function reuse(post: SocialPostDto) {
+    setBusy(post.id);
+    try {
+      const requestKey = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 14)}`;
+      const { id } = await taskRequest<{ id: string }>(`${URL_BASE}/${post.id}/reusar`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ requestKey }) });
+      const fresh = await taskRequest<SocialBoard>(URL_BASE);
+      setBoard(fresh);
+      setEditing(fresh.posts.find((item) => item.id === id) ?? null);
+    } catch (error) { void showProblem("No se pudo copiar", error instanceof Error ? error.message : undefined); }
+    setBusy(null);
+  }
   async function remove(post: SocialPostDto) {
     const out = Object.values(post.channels).some((channel) => channel.status === "published");
     if (await confirmAction({
@@ -144,7 +156,7 @@ export function SocialClient() {
             ) : null}
             {visible.length > 0 ? (
               <ul className="grid gap-3 lg:grid-cols-2">
-                {visible.map((post) => <PostCard key={post.id} post={post} board={board} busy={busy === post.id} onEdit={() => setEditing(post)} onCancel={() => void cancel(post)} onRetry={() => void retry(post)} onRemove={() => void remove(post)} />)}
+                {visible.map((post) => <PostCard key={post.id} post={post} board={board} busy={busy === post.id} onEdit={() => setEditing(post)} onReuse={() => void reuse(post)} onCancel={() => void cancel(post)} onRetry={() => void retry(post)} onRemove={() => void remove(post)} />)}
               </ul>
             ) : board.posts.length === 0 ? (
               <EmptyState icon={Share2} title="Todavía no hay publicaciones" description="Una publicación con fotos, un reel o una historia. Si eliges una propiedad te proponemos el texto y las fotos; tú decides qué cambiar y cuándo sale." action={<AddButton onClick={() => setEditing("new")}>Preparar la primera</AddButton>} />
@@ -214,11 +226,12 @@ function MonthGrid({ anchor, today, selected, posts, dayOf, timezone, onSelect, 
   );
 }
 
-function PostCard({ post, board, busy, onEdit, onCancel, onRetry, onRemove }: {
+function PostCard({ post, board, busy, onEdit, onReuse, onCancel, onRetry, onRemove }: {
   post: SocialPostDto;
   board: SocialBoard;
   busy: boolean;
   onEdit: () => void;
+  onReuse: () => void;
   onCancel: () => void;
   onRetry: () => void;
   onRemove: () => void;
@@ -257,6 +270,7 @@ function PostCard({ post, board, busy, onEdit, onCancel, onRetry, onRemove }: {
       ) : null)}
       <div className="mt-auto flex flex-wrap items-center justify-end gap-2 pt-3">
         {removable ? <Button type="button" variant="ghost" size="icon" className="max-md:h-11 max-md:w-11" aria-label={`Eliminar ${title(post)}`} disabled={busy} onClick={onRemove}><Trash2 className="h-4 w-4" aria-hidden /></Button> : null}
+        {post.state !== "borrador" ? <Button type="button" variant="outline" className="max-md:h-11" disabled={busy} onClick={onReuse}><CopyPlus className="h-4 w-4" aria-hidden />Usar de nuevo</Button> : null}
         {channels.map((channel) => post.channels[channel].url ? (
           <a key={channel} href={post.channels[channel].url!} target="_blank" rel="noreferrer" className={cn(buttonVariants({ variant: "outline" }), "max-md:h-11")}><ExternalLink className="h-4 w-4" aria-hidden />Ver en {SOCIAL_CHANNELS[channel]}</a>
         ) : null)}

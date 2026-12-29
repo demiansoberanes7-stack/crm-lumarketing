@@ -1,6 +1,7 @@
-import { createHash, createSign } from "node:crypto";
+import { createHash } from "node:crypto";
 import { googleApi, type GoogleTarget } from "@/server/google/api";
 import { serviceLink } from "@/server/google/connections";
+import { signServiceJwt } from "@/server/google/service-account";
 import { dashboardRange } from "@/server/dashboard/metrics";
 
 /**
@@ -48,16 +49,13 @@ export interface Ga4ServiceAccount {
   propertyId: string;
   serviceAccountJson: string;
 }
-/** Con la cuenta de Google del negocio (OAuth): lo normal. La service account queda para quien ya la tenía. */
+/** `oauth`: lo conectado en Ajustes → Google, con cuenta o con archivo. Lo otro es el JSON que ya estaba en Marketing. */
 export type Ga4Credentials = Ga4ServiceAccount | { propertyId: string; oauth: GoogleTarget };
-
-/** Service accounts nuevas: solo si quien opera el sistema lo decide. Nunca como respaldo automático. */
-export const serviceAccountsEnabled = () => process.env.GOOGLE_SERVICE_ACCOUNT_ENABLED?.trim().toLowerCase() === "true";
 
 /** Con qué se lee Analytics. Si hay cuenta conectada, esa manda, aunque falle: cambiar de camino escondería el problema. */
 export async function resolveGa4(organizationId: string, credentials: Record<string, unknown>): Promise<Ga4Credentials | null> {
   const link = await serviceLink(organizationId, "analytics");
-  if (link) return link.resourceId ? { propertyId: link.resourceId, oauth: { organizationId, connectionId: link.connectionId, service: "analytics" } } : null;
+  if (link) return link.resourceId ? { propertyId: link.resourceId, oauth: { organizationId, connectionId: link.connectionId, service: "analytics", file: link.file } } : null;
   return parseGa4Credentials(credentials);
 }
 
@@ -121,25 +119,6 @@ function parseServiceAccount(json: string): ServiceAccount {
   return { client_email: account.client_email, private_key: account.private_key };
 }
 
-/** JWT firmado con RS256 para el flujo de service account. */
-function signJwt(account: ServiceAccount): string {
-  const now = Math.floor(Date.now() / 1000);
-  const header = Buffer.from(JSON.stringify({ alg: "RS256", typ: "JWT" })).toString("base64url");
-  const payload = Buffer.from(
-    JSON.stringify({
-      iss: account.client_email,
-      scope: SCOPE,
-      aud: TOKEN_URL,
-      iat: now,
-      exp: now + TOKEN_TTL_S,
-    })
-  ).toString("base64url");
-  const signer = createSign("RSA-SHA256");
-  signer.update(`${header}.${payload}`);
-  const signature = signer.sign(account.private_key).toString("base64url");
-  return `${header}.${payload}.${signature}`;
-}
-
 /** Huella de la credencial completa: sin poseerla no se llega a lo que otro dejó en caché. */
 function credentialKey(...secret: string[]): string {
   return createHash("sha256").update(JSON.stringify(secret)).digest("hex");
@@ -201,7 +180,7 @@ async function getAccessToken(account: ServiceAccount): Promise<string> {
   const cached = tokenCache.get(cacheKey);
   if (cached && cached.expiresAt - Date.now() > TOKEN_EXPIRY_MARGIN_MS) return cached.token;
 
-  const body = new URLSearchParams({ grant_type: JWT_BEARER_GRANT, assertion: signJwt(account) });
+  const body = new URLSearchParams({ grant_type: JWT_BEARER_GRANT, assertion: signServiceJwt(account, SCOPE) });
   const response = await boundedFetch(
     TOKEN_URL,
     {

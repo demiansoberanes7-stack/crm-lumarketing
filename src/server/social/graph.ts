@@ -47,6 +47,13 @@ export function createPagePost(token: string, pageId: string, input: { message: 
   });
 }
 
+/** Facebook descarga el video de su dirección y lo procesa después de contestar. */
+export const createPageVideo = (token: string, pageId: string, input: { message: string; link: string | null; url: string }): Promise<string> =>
+  post(`${pageId}/videos`, token, { file_url: input.url, description: input.link && !input.message.includes(input.link) ? [input.message, input.link].filter(Boolean).join("\n\n") : input.message });
+
+export const readPageVideo = (token: string, videoId: string) =>
+  graphRequest<{ status?: { video_status?: string }; permalink_url?: string }>(`${videoId}?fields=status,permalink_url`, { token });
+
 export const readPagePost = (token: string, postId: string) =>
   graphRequest<{ is_published?: boolean; permalink_url?: string }>(`${postId}?fields=is_published,permalink_url`, { token });
 
@@ -72,7 +79,7 @@ export async function publishPagePhotoStory(token: string, pageId: string, photo
 const videoEdge = { reel: "video_reels", story: "video_stories" } as const;
 
 /** Meta descarga el video de su dirección pública. Todavía nadie lo ve. */
-export async function uploadPageVideo(token: string, pageId: string, kind: "reel" | "story", url: string): Promise<string> {
+export async function uploadPageMoment(token: string, pageId: string, kind: "reel" | "story", url: string): Promise<string> {
   const session = await graphRequest<{ video_id?: string; upload_url?: string }>(`${pageId}/${videoEdge[kind]}`, { method: "POST", token, body: { upload_phase: "start" } });
   if (!session?.video_id || !session.upload_url) throw new MetaApiError("Meta no abrió la subida del video", { status: 502 });
   // El token solo viaja a Meta, aunque la respuesta traiga otra dirección.
@@ -94,7 +101,7 @@ export async function uploadPageVideo(token: string, pageId: string, kind: "reel
 }
 
 /** Desde aquí sí sale a la vista, en cuanto Meta termina de procesarlo. */
-export const publishPageVideo = (token: string, pageId: string, kind: "reel" | "story", videoId: string, description: string) =>
+export const publishPageMoment = (token: string, pageId: string, kind: "reel" | "story", videoId: string, description: string) =>
   graphRequest(`${pageId}/${videoEdge[kind]}`, {
     method: "POST", token,
     body: { upload_phase: "finish", video_id: videoId, ...(kind === "reel" ? { video_state: "PUBLISHED", ...(description ? { description } : {}) } : {}) },
@@ -102,7 +109,7 @@ export const publishPageVideo = (token: string, pageId: string, kind: "reel" | "
 
 type VideoPhase = { status?: string; error?: { message?: string }; errors?: { message?: string }[] };
 /** ¿Ya salió el video, sigue en proceso o Meta lo rechazó? */
-export async function readPageVideo(token: string, videoId: string): Promise<{ state: "published" | "processing" | "error"; reason: string | null; url: string | null }> {
+export async function readPageMoment(token: string, videoId: string): Promise<{ state: "published" | "processing" | "error"; reason: string | null; url: string | null }> {
   const body = await graphRequest<{ permalink_url?: string; status?: { video_status?: string; uploading_phase?: VideoPhase; processing_phase?: VideoPhase; publishing_phase?: VideoPhase } }>(`${videoId}?fields=status,permalink_url`, { token });
   const status = body?.status;
   const phases = [status?.uploading_phase, status?.processing_phase, status?.publishing_phase];
@@ -116,10 +123,10 @@ export async function readPageVideo(token: string, videoId: string): Promise<{ s
 }
 
 /** Prepara la publicación de Instagram. Nadie la ve hasta `publishInstagram`. */
-export async function createInstagramContainer(token: string, instagramId: string, caption: string, urls: string[], media: { kind: "post" | "reel" | "story"; video: string | null } = { kind: "post", video: null }): Promise<string> {
+export async function createInstagramContainer(token: string, instagramId: string, caption: string, urls: string[], video: string | null = null, story = false): Promise<string> {
   const path = `${instagramId}/media`;
-  if (media.kind === "reel") return post(path, token, { media_type: "REELS", video_url: media.video, caption, share_to_feed: true });
-  if (media.kind === "story") return post(path, token, { media_type: "STORIES", ...(media.video ? { video_url: media.video } : { image_url: urls[0] }) });
+  if (story) return post(path, token, { media_type: "STORIES", ...(video ? { video_url: video } : { image_url: urls[0] }) });
+  if (video) return post(path, token, { media_type: "REELS", video_url: video, caption, share_to_feed: true });
   if (urls.length === 1) return post(path, token, { image_url: urls[0], caption });
   const children: string[] = [];
   for (const url of urls) children.push(await post(path, token, { image_url: url, is_carousel_item: true }));

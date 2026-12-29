@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Clapperboard, CircleDashed, Images, ImagePlus, Package, PencilLine, Trash2, Video } from "lucide-react";
+import { Check, CircleDashed, Clapperboard, Images, ImagePlus, Package, PencilLine, Trash2, Video } from "lucide-react";
 import { taskRequest } from "@/components/tasks/api";
 import { Button } from "@/components/ui/button";
+import { confirmAction } from "@/components/ui/confirm";
 import { ChoiceField } from "@/components/ui/choice-field";
 import { Input } from "@/components/ui/input";
 import { StepDialog } from "@/components/ui/step-dialog";
@@ -13,7 +14,6 @@ import { matchesAllTerms } from "@/lib/search";
 import { publishProblem, scheduleProblem, SOCIAL_KINDS, SOCIAL_LIMITS, SOCIAL_VIDEO, videoProblem, type SocialBoard, type SocialKind, type SocialPhoto, type SocialPostDto } from "@/lib/social-posts";
 import { dayIsoInTz, timeInTz, zonedWallClockToUtc } from "@/lib/time/slots";
 import { cn } from "@/lib/utils";
-import { Loading } from "@/components/ui/loading";
 
 const URL_BASE = "/api/publicaciones";
 type Photo = { url: string } & ({ image: string } | { file: string });
@@ -44,8 +44,8 @@ function measureVideo(file: File): Promise<{ seconds: number; width: number; hei
 function sendVideo(file: File, onProgress: (percent: number) => void): Promise<SocialPhoto> {
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest();
-    request.open("POST", `${URL_BASE}/videos`);
-    request.setRequestHeader("content-type", file.type || "video/mp4");
+    request.open("POST", `${URL_BASE}/video`);
+    request.setRequestHeader("content-type", "application/octet-stream");
     request.upload.onprogress = (event) => { if (event.lengthComputable) onProgress(Math.floor((event.loaded / event.total) * 100)); };
     request.onerror = () => reject(new Error("Se cortó la conexión al subir el video. Inténtalo de nuevo."));
     request.onload = () => {
@@ -68,13 +68,18 @@ export function SocialPostDialog({ post, board, onClose, onSaved }: {
   const { connection, canPublish, timezone } = board;
   const [requestKey] = useState(() => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 14)}`);
   const [kind, setKind] = useState<SocialKind>(post?.kind ?? "post");
-  const [video, setVideo] = useState<SocialPhoto | null>(post?.video ?? null);
   const [products, setProducts] = useState<Product[] | null>(null);
   const [search, setSearch] = useState("");
   const [productId, setProductId] = useState<string | null>(post?.productId ?? null);
   const [productName, setProductName] = useState(post?.productName ?? "");
   const [body, setBody] = useState(post?.body ?? "");
   const [proposed, setProposed] = useState("");
+  /** La propuesta del CRM y las plantillas del negocio, ya llenas con la propiedad. */
+  const [texts, setTexts] = useState<{ id: string; name: string; body: string }[]>([]);
+  const [template, setTemplate] = useState("");
+  const [ownInstagram, setOwnInstagram] = useState(Boolean(post?.instagramBody));
+  const [instagramBody, setInstagramBody] = useState(post?.instagramBody ?? "");
+  const [video, setVideo] = useState(post?.video ?? null);
   const [link, setLink] = useState(post?.link ?? "");
   const [pool, setPool] = useState<Photo[]>(post?.photos ?? []);
   const [chosen, setChosen] = useState<string[]>(post?.photos.map((photo) => photo.url) ?? []);
@@ -89,8 +94,9 @@ export function SocialPostDialog({ post, board, onClose, onSaved }: {
   const [error, setError] = useState("");
   const files = useRef<HTMLInputElement>(null);
   const videoInput = useRef<HTMLInputElement>(null);
-  const limit = kind === "post" ? SOCIAL_LIMITS.photos : 1;
   const latest = useRef(productId);
+  /** Una historia lleva una sola foto. */
+  const limit = kind === "story" ? 1 : SOCIAL_LIMITS.photos;
 
   useEffect(() => {
     taskRequest<{ products: Product[] }>(`${URL_BASE}/propiedades`).then((data) => setProducts(data.products), () => setProducts([]));
@@ -112,6 +118,8 @@ export function SocialPostDialog({ post, board, onClose, onSaved }: {
     setProductId(product?.id ?? null);
     setProductName(product?.name ?? "");
     setError("");
+    setTexts([]);
+    setTemplate("");
     // Las fotos de otra ficha se van con ella; las que subió la persona se quedan.
     const own = pool.filter((photo) => "file" in photo);
     setPool(own);
@@ -120,7 +128,7 @@ export function SocialPostDialog({ post, board, onClose, onSaved }: {
     if (!product) return;
     setLoading("Trayendo el texto y las fotos…");
     try {
-      const data = await taskRequest<{ body: string; link: string | null; photos: Photo[] }>(`${URL_BASE}/propiedades/${product.id}`);
+      const data = await taskRequest<{ body: string; link: string | null; photos: Photo[]; templates: { id: string; name: string; body: string }[] }>(`${URL_BASE}/propiedades/${product.id}`);
       if (latest.current !== product.id) return;
       setPool([...own, ...data.photos]);
       setChosen((now) => [...now, ...data.photos.map((photo) => photo.url)].slice(0, limit));
@@ -128,6 +136,7 @@ export function SocialPostDialog({ post, board, onClose, onSaved }: {
       setBody((now) => (!now.trim() || now === proposed ? data.body : now));
       setLink(data.link ?? "");
       setProposed(data.body);
+      setTexts(data.templates.length > 0 ? [{ id: "", name: "Propuesta del CRM", body: data.body }, ...data.templates] : []);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No se pudo leer la propiedad.");
     } finally {
@@ -135,28 +144,13 @@ export function SocialPostDialog({ post, board, onClose, onSaved }: {
     }
   }
 
-  function chooseKind(next: SocialKind) {
-    setKind(next);
-    setError("");
-    if (next === "story") setChosen((now) => now.slice(0, 1));
-  }
-
-  async function uploadVideo(file: File | undefined) {
-    if (videoInput.current) videoInput.current.value = "";
-    if (!file) return;
-    setError("");
-    setLoading("Revisando el video…");
-    try {
-      const size = await measureVideo(file);
-      // Si el navegador no lo puede abrir, Facebook e Instagram deciden.
-      const problem = size ? videoProblem(kind, { bytes: file.size, ...size }) : file.size > SOCIAL_VIDEO.maxBytes ? `El video pesa más de ${SOCIAL_VIDEO.maxBytes / 1024 / 1024} MB.` : null;
-      if (problem) throw new Error(problem);
-      setLoading("Subiendo el video…");
-      setVideo(await sendVideo(file, (percent) => setLoading(percent < 100 ? `Subiendo el video: ${percent}%` : "Guardando el video…")));
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "No se pudo subir el video.");
-    }
-    setLoading("");
+  async function applyTemplate(id: string) {
+    const next = texts.find((text) => text.id === id);
+    if (!next) return;
+    if (body.trim() && body !== proposed && !await confirmAction({ title: "¿Cambiar tu texto por la plantilla?", description: "Lo que escribiste se reemplaza.", confirmLabel: "Cambiar texto" })) return;
+    setTemplate(id);
+    setBody(next.body);
+    setProposed(next.body);
   }
 
   async function upload(list: FileList | null) {
@@ -178,16 +172,40 @@ export function SocialPostDialog({ post, board, onClose, onSaved }: {
     if (files.current) files.current.value = "";
   }
 
-  // Un reel solo lleva video; en una historia el video toma el lugar de la foto.
-  const photos = kind === "reel" || (kind === "story" && video) ? [] : chosen.flatMap((url) => pool.find((photo) => photo.url === url) ?? []);
+  function chooseKind(next: SocialKind) {
+    setKind(next);
+    setError("");
+    if (next === "story") setChosen((now) => now.slice(0, 1));
+  }
+
+  async function uploadVideo(file: File | undefined) {
+    if (videoInput.current) videoInput.current.value = "";
+    if (!file) return;
+    setError("");
+    setLoading("Revisando el video…");
+    try {
+      if (file.size > SOCIAL_LIMITS.videoBytes) throw new Error(`El video pesa más de ${SOCIAL_LIMITS.videoBytes / 1024 / 1024} MB. Recórtalo o bájale la calidad.`);
+      // Si este navegador no lo puede abrir, lo revisan el servidor y Meta.
+      const size = kind === "post" ? null : await measureVideo(file);
+      const problem = size && videoProblem(kind, { bytes: file.size, ...size });
+      if (problem) throw new Error(problem);
+      setVideo(await sendVideo(file, (percent) => setLoading(percent < 100 ? `Subiendo el video: ${percent}%` : "Guardando el video…")));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "No se pudo subir el video.");
+    }
+    setLoading("");
+  }
+
+  // Con video no van fotos; las elegidas se conservan por si lo quita.
+  const photos = video || kind === "reel" ? [] : chosen.flatMap((url) => pool.find((photo) => photo.url === url) ?? []);
   const input = {
-    requestKey, kind, video: kind === "post" ? null : video?.file ?? null, body: kind === "story" ? "" : body, link: kind === "post" ? link.trim() : "", productId, facebook, instagram, action, day, time,
+    requestKey, kind, body: kind === "story" ? "" : body, instagramBody: kind !== "story" && instagram && ownInstagram ? instagramBody : null, video: video?.file ?? null, link: kind === "post" ? link.trim() : "", productId, facebook, instagram, action, day, time,
     photos: photos.map((photo) => ("image" in photo ? { image: photo.image } : { file: photo.file })),
   };
   const at = zonedWallClockToUtc(day, time, timezone);
   const contentProblem = () => loading || (kind === "reel" ? (video ? null : "Sube el video del reel.")
     : kind === "story" ? (video || photos.length > 0 ? null : "Elige una foto o sube un video.")
-    : !body.trim() && photos.length === 0 ? "Escribe un texto o elige una foto."
+    : !body.trim() && photos.length === 0 && !video ? "Escribe un texto o elige una foto o un video."
     : link.trim() && !/^https?:\/\/[^\s/]+\.[^\s]+$/i.test(link.trim()) ? "El enlace debe empezar con https://" : null);
   const sendProblem = () => action === "borrador" ? null
     : !connection ? "Primero conecta tu página de Facebook. Por ahora guárdala como borrador."
@@ -221,33 +239,27 @@ export function SocialPostDialog({ post, board, onClose, onSaved }: {
       steps={[
         {
           title: "¿Qué quieres publicar?",
-          content: (
-            <div className="space-y-2">
+          hint: "Elige una propiedad y te proponemos el texto, el enlace y las fotos.",
+          check: () => loading || null,
+          content: <>
+            <div role="group" aria-label="Qué publicar" className="grid grid-cols-3 gap-2">
               {(Object.keys(SOCIAL_KINDS) as SocialKind[]).map((id) => {
                 const Icon = KIND_ICON[id];
                 return (
-                  <button key={id} type="button" data-social-kind={id} aria-pressed={kind === id} onClick={() => chooseKind(id)} className={cn(row, mark(kind === id))}>
-                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-brand text-brand-fg"><Icon className="h-5 w-5" aria-hidden /></span>
-                    <span className="min-w-0 flex-1">{SOCIAL_KINDS[id].label}<span className="block text-xs font-normal text-text-2">{SOCIAL_KINDS[id].help}</span></span>
-                    {kind === id ? <Check className="h-5 w-5 shrink-0 text-brand" aria-hidden /> : null}
+                  <button key={id} type="button" data-social-kind={id} aria-pressed={kind === id} onClick={() => chooseKind(id)} className={cn("flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-xl border p-2 text-[13px] font-medium", mark(kind === id))}>
+                    <Icon className="h-6 w-6 text-brand" aria-hidden />{SOCIAL_KINDS[id].label}
                   </button>
                 );
               })}
             </div>
-          ),
-        },
-        {
-          title: "¿De qué trata?",
-          hint: "Elige una propiedad y te proponemos el texto, el enlace y las fotos.",
-          check: () => loading || null,
-          content: <>
+            <p className="text-xs text-text-2">{SOCIAL_KINDS[kind].help}.</p>
             <button type="button" data-social-free aria-pressed={productId === null} onClick={() => void pick(null)} className={cn(row, mark(productId === null))}>
               <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-brand text-brand-fg"><PencilLine className="h-5 w-5" aria-hidden /></span>Publicación libre
             </button>
             <label className="block text-sm">O una propiedad de tu inventario
               <Input type="search" className="mt-1" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar por nombre" />
             </label>
-            {products === null ? <Loading kind="list" rows={4} label="Cargando inventario…" /> : found.length === 0 ? <p className="text-sm text-text-2">{search ? "Nada coincide con tu búsqueda." : "No hay propiedades disponibles en tu inventario."}</p> : (
+            {products === null ? <p role="status" className="text-sm text-text-2">Cargando inventario…</p> : found.length === 0 ? <p className="text-sm text-text-2">{search ? "Nada coincide con tu búsqueda." : "No hay propiedades disponibles en tu inventario."}</p> : (
               <ul className="space-y-2">
                 {found.slice(0, VISIBLE_PRODUCTS).map((product) => (
                   <li key={product.id}>
@@ -267,28 +279,24 @@ export function SocialPostDialog({ post, board, onClose, onSaved }: {
           </>,
         },
         {
-          title: kind === "post" ? "Fotos y texto" : kind === "reel" ? "Video y texto" : "Foto o video",
+          title: kind === "post" ? "Fotos o video y texto" : kind === "reel" ? "Video y texto" : "Foto o video",
           hint: kind === "story" ? "Las historias salen sin texto. Si quieres uno, ponlo en la foto o en el video." : productName ? `Propuesta para ${productName}. Cambia lo que quieras.` : undefined,
           check: contentProblem,
           content: <>
-            {kind !== "post" ? (
-              <div data-social-video>
+            {video ? (
+              <div data-social-video className="space-y-2">
                 <p className="text-sm">Video</p>
-                <p className="text-xs text-text-2">Vertical, de {SOCIAL_VIDEO.minSeconds} a {kind === "reel" ? SOCIAL_VIDEO.reelSeconds : SOCIAL_VIDEO.storySeconds} segundos y hasta {SOCIAL_VIDEO.maxBytes / 1024 / 1024} MB.</p>
-                {video ? (
-                  <div className="mt-2 flex items-end gap-3">
-                    <video src={video.url} controls playsInline preload="metadata" className="aspect-[9/16] w-36 rounded-xl bg-overlay object-contain" aria-label="Video elegido" />
-                    <Button type="button" variant="outline" className="max-md:h-11" onClick={() => setVideo(null)}><Trash2 className="h-4 w-4" aria-hidden />Quitar video</Button>
-                  </div>
-                ) : (
-                  <button type="button" disabled={Boolean(loading)} onClick={() => videoInput.current?.click()} className="mt-2 flex min-h-24 w-full flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-input text-sm font-medium text-text-2 hover:bg-accent disabled:opacity-60"><Video className="h-6 w-6" aria-hidden />Subir video</button>
-                )}
-                <input ref={videoInput} type="file" hidden accept="video/mp4,video/quicktime" aria-label="Subir video" onChange={(event) => void uploadVideo(event.target.files?.[0])} />
+                <video src={video.url} aria-label="Video elegido" controls playsInline preload="metadata" className="max-h-72 w-full rounded-xl bg-black" />
+                <Button type="button" variant="outline" size="sm" className="max-md:h-11" onClick={() => setVideo(null)}><Trash2 className="h-4 w-4" aria-hidden />{kind === "reel" ? "Quitar video" : "Quitar video y usar fotos"}</Button>
               </div>
-            ) : null}
-            {kind === "reel" || (kind === "story" && video) ? null : <div>
-              <p className="text-sm">{kind === "story" ? "O una foto" : "Fotos"} <span className="tabular-nums text-text-2">{photos.length} de {limit}</span></p>
-              <p className="text-xs text-text-2">{kind === "story" ? "Toca la que quieres publicar." : "Toca una para ponerla o quitarla. El número es su orden."}</p>
+            ) : kind === "reel" ? (
+              <button type="button" disabled={Boolean(loading)} onClick={() => videoInput.current?.click()} className="flex min-h-28 w-full flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-input p-3 text-sm font-medium text-text-2 hover:bg-accent disabled:opacity-60">
+                <Video className="h-6 w-6" aria-hidden />Subir video
+                <span className="text-xs font-normal">Vertical, de {SOCIAL_VIDEO.minSeconds} a {SOCIAL_VIDEO.reelSeconds} segundos y hasta {SOCIAL_VIDEO.maxBytes / 1024 / 1024} MB</span>
+              </button>
+            ) : <div>
+              <p className="text-sm">{kind === "story" ? "Foto" : "Fotos"} <span className="tabular-nums text-text-2">{photos.length} de {limit}</span></p>
+              <p className="text-xs text-text-2">{kind === "story" ? `Toca la que quieres publicar, o usa un video vertical de hasta ${SOCIAL_VIDEO.storySeconds} segundos.` : "Toca una para ponerla o quitarla. El número es su orden."}</p>
               <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4">
                 {pool.map((photo, index) => {
                   const order = chosen.indexOf(photo.url);
@@ -303,15 +311,32 @@ export function SocialPostDialog({ post, board, onClose, onSaved }: {
                   );
                 })}
                 <button type="button" onClick={() => files.current?.click()} className="flex aspect-square flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-input text-xs font-medium text-text-2 hover:bg-accent"><ImagePlus className="h-5 w-5" aria-hidden />Subir fotos</button>
+                <button type="button" onClick={() => videoInput.current?.click()} className="flex aspect-square flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-input text-xs font-medium text-text-2 hover:bg-accent"><Video className="h-5 w-5" aria-hidden />Usar un video</button>
               </div>
               {post && productId === post.productId && productId && pool.every((photo) => "file" in photo) ? <Button type="button" variant="outline" size="sm" className="mt-2 max-md:h-11" onClick={() => void morePhotos()}>Ver todas las fotos de la propiedad</Button> : null}
               <input ref={files} type="file" multiple={limit > 1} hidden accept="image/jpeg,image/png,image/webp" aria-label="Subir fotos" onChange={(event) => void upload(event.target.files)} />
             </div>}
+            <input ref={videoInput} type="file" hidden accept="video/mp4,video/quicktime" aria-label="Subir video" onChange={(event) => void uploadVideo(event.target.files?.[0])} />
             {loading ? <p role="status" className="text-sm text-text-2">{loading}</p> : null}
+            {kind !== "story" && texts.length > 0 ? (
+              <div className="text-sm">
+                <p className="mb-1">Plantilla</p>
+                <ChoiceField label="Plantilla" value={template} onChange={(value) => void applyTemplate(value)} options={texts.map((text) => ({ value: text.id, label: text.name }))} />
+              </div>
+            ) : null}
             {kind !== "story" ? <label className="block text-sm">Texto
               <Textarea data-social-body className="mt-1" rows={9} maxLength={SOCIAL_LIMITS.facebookText} value={body} onChange={(event) => setBody(event.target.value)} placeholder="Escribe lo que quieres contar" />
               <span className={cn("mt-1 block text-xs tabular-nums", body.length > SOCIAL_LIMITS.instagramText ? "text-warning-text" : "text-text-2")}>{body.length} caracteres. Instagram admite {SOCIAL_LIMITS.instagramText}.</span>
             </label> : null}
+            {kind !== "story" && instagram ? <>
+              <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-primary" checked={ownInstagram} onChange={(event) => { setOwnInstagram(event.target.checked); if (event.target.checked && !instagramBody) setInstagramBody(body.slice(0, SOCIAL_LIMITS.instagramText)); }} />Escribir otro texto para Instagram</label>
+              {ownInstagram ? (
+                <label className="block text-sm">Texto para Instagram
+                  <Textarea data-social-instagram-body className="mt-1" rows={7} maxLength={SOCIAL_LIMITS.instagramText} value={instagramBody} onChange={(event) => setInstagramBody(event.target.value)} />
+                  <span className="mt-1 block text-xs tabular-nums text-text-2">{instagramBody.length} de {SOCIAL_LIMITS.instagramText}. Si lo dejas vacío, sale el mismo.</span>
+                </label>
+              ) : null}
+            </> : null}
             {kind === "post" ? <label className="block text-sm">Enlace para Facebook (opcional)
               <Input type="url" inputMode="url" className="mt-1" value={link} onChange={(event) => setLink(event.target.value)} placeholder="https://" />
               <span className="mt-1 block text-xs text-text-2">En Instagram no se agrega, porque ahí los enlaces no se pueden tocar.</span>
@@ -354,7 +379,7 @@ export function SocialPostDialog({ post, board, onClose, onSaved }: {
                   <span className="min-w-0"><span className="block truncate text-sm font-semibold">{connection?.pageName ?? "Tu página"}</span><span className="block text-xs text-text-2">{action === "programar" && at ? reminderMoment(at, timezone) : "Ahora"}</span></span>
                 </div>
                 {input.body.trim() || (facebook && input.link) ? <p className="max-h-48 overflow-y-auto whitespace-pre-line px-3 pb-3 text-sm [overflow-wrap:anywhere]">{input.body.trim()}{facebook && input.link ? <span className="mt-2 block text-info-text">{link}</span> : null}</p> : null}
-                {input.video && video ? <video src={video.url} controls playsInline preload="metadata" className="max-h-96 w-full bg-overlay object-contain" /> : null}
+                {video ? <video src={video.url} controls playsInline preload="metadata" className="max-h-72 w-full bg-black" /> : null}
                 {photos.length > 0 ? (
                   <div className={cn("grid gap-0.5", photos.length > 1 && "grid-cols-2")}>
                     {photos.slice(0, 4).map((photo, index) => (
@@ -367,6 +392,7 @@ export function SocialPostDialog({ post, board, onClose, onSaved }: {
                   </div>
                 ) : null}
               </article>
+              {kind !== "story" && instagram && ownInstagram && instagramBody.trim() ? <p className="mt-2 max-h-40 overflow-y-auto whitespace-pre-line rounded-xl border p-3 text-sm [overflow-wrap:anywhere]"><strong className="block font-semibold">En Instagram dirá</strong>{instagramBody.trim()}</p> : null}
             </div>
           </>,
         },

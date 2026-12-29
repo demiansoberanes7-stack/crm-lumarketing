@@ -8,6 +8,7 @@ import { answersToFicha, checkAnswers, QUESTION_IDS, QUESTIONS, type AttentionRe
 import { publicAdvisors } from "@/server/advisor-portal/profile";
 import { recordDeclaredTouch } from "@/server/attribution/touch";
 import { upsertFicha } from "@/server/bot/ficha";
+import { ADS_CONSENT } from "@/server/consents/ads";
 import { ensureConsentSchema } from "@/server/consents/schema";
 import { createContact } from "@/server/contacts";
 import { applyRulePriority, assignTo, distributeContact } from "@/server/distribution/assign";
@@ -92,8 +93,9 @@ export async function requestAttention(business: LandingBusiness, config: Distri
 
   await recordDeclaredTouch({ organizationId, contactId, source: input.origin || "landing", medium: "sitio_web", campaignName: input.campaign || null });
   await ensureConsentSchema();
-  await db.insert(schema.contactConsentEvent).values({
-    id: newId("contactConsentEvent"), organizationId, contactId, consent: "contacto_solicitud", action: "granted", source: "Página del inventario", recordedBy: null,
-  });
+  const consents = ["contacto_solicitud", ...(input.adsConsent && config.page.adsConsent ? [ADS_CONSENT] : [])];
+  await db.insert(schema.contactConsentEvent).values(consents.map((consent) => ({
+    id: newId("contactConsentEvent"), organizationId, contactId, consent, action: "granted", source: "Página del inventario", recordedBy: null,
+  })));
   return { ok: true };
 }

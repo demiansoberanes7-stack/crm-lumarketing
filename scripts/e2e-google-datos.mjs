@@ -5,7 +5,7 @@
  * GOOGLE_ACCOUNTS_BASE_URL y GOOGLE_OAUTH_BASE_URL a http://127.0.0.1:4014 y
  * GOOGLE_APIS_BASE_URL a http://127.0.0.1:4014/apis. No sustituye a Google real.
  */
-import { createHash } from "node:crypto";
+import { createHash, generateKeyPairSync, verify } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { createServer } from "node:http";
@@ -24,6 +24,11 @@ const run = Date.now().toString(36);
 const PASSWORD = "password-e2e-123";
 const PORT = Number(process.env.GOOGLE_MOCK_PORT ?? 4014);
 const CLIENT = "123-abc.apps.googleusercontent.com";
+/** Cuenta de servicio de mentira: el simulador comprueba la firma, como Google. */
+const pair = generateKeyPairSync("rsa", { modulusLength: 2048 });
+const FILE_EMAIL = "arveo-crm@proyecto-e2e.iam.gserviceaccount.com";
+const FILE_KEY = pair.privateKey.export({ type: "pkcs8", format: "pem" }).toString();
+const keyFile = (extra = {}) => JSON.stringify({ type: "service_account", project_id: "proyecto-e2e", client_email: FILE_EMAIL, private_key: FILE_KEY, token_uri: "http://127.0.0.1:1/robo", ...extra });
 const sql = postgres(DB, { max: 1, onnotice: () => undefined });
 const browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE } : {});
 
@@ -45,6 +50,13 @@ const server = createServer((req, res) => {
     if (url.pathname === "/revoke") { google.revokes++; return json(200, {}); }
     if (url.pathname === "/token") {
       const issue = (key, scope, extra) => { const access = `access-${key}-${++google.n}`; google.valid.add(access); return json(200, { access_token: access, expires_in: 3600, scope, ...extra }); };
+      if (form.get("grant_type") === "urn:ietf:params:oauth:grant-type:jwt-bearer") {
+        google.files = (google.files ?? 0) + 1;
+        const [head, claims, signature] = (form.get("assertion") ?? "").split(".");
+        const { iss, scope } = JSON.parse(Buffer.from(claims, "base64url").toString());
+        const signed = verify("RSA-SHA256", Buffer.from(`${head}.${claims}`), pair.publicKey, Buffer.from(signature, "base64url"));
+        return signed && iss === FILE_EMAIL && !google.fileRevoked && scope === "https://www.googleapis.com/auth/analytics.readonly" ? issue("archivo", scope) : json(400, { error: "invalid_grant", error_description: "Invalid JWT Signature." });
+      }
       if (form.get("grant_type") === "refresh_token") {
         google.refreshes++;
         if (google.slow) await new Promise((r) => setTimeout(r, google.slow));
@@ -61,7 +73,7 @@ const server = createServer((req, res) => {
     const access = req.headers.authorization?.slice(7);
     if (!google.valid.has(access)) return json(401, { error: { status: "UNAUTHENTICATED" } });
     if (google.api) { const answer = google.api(url.pathname); if (answer) return json(...answer); }
-    if (url.pathname.endsWith("/accountSummaries")) return json(200, { accountSummaries: [{ displayName: "Inmobiliaria", propertySummaries: [{ property: "properties/111", displayName: "Sitio principal" }, { property: "properties/222", displayName: "Blog" }] }] });
+    if (url.pathname.endsWith("/accountSummaries")) return json(200, { accountSummaries: [{ displayName: "Inmobiliaria", propertySummaries: [{ property: "properties/111", displayName: "Sitio principal" }, { property: "properties/222", displayName: "Blog" }, { property: "properties/5550001", displayName: "Sitio nuevo" }] }] });
     if (url.pathname.endsWith(":runReport")) return json(200, { rows: [{ dimensionValues: [{ value: "google / organic" }], metricValues: Array.from({ length: 7 }, (_, i) => ({ value: String(100 + i) })) }] });
     if (url.pathname.endsWith("/webmasters/v3/sites")) return json(200, { siteEntry: [{ siteUrl: "sc-domain:casas.test", permissionLevel: "siteOwner" }, { siteUrl: "https://ajeno.test/", permissionLevel: "siteUnverifiedUser" }] });
     if (url.pathname.endsWith("/searchAnalytics/query")) return json(200, { rows: [{ keys: ["casas en renta"], clicks: 12, impressions: 340, ctr: 0.035, position: 8.4 }] });
@@ -97,6 +109,67 @@ const outcome = (location) => new URL(location, BASE).searchParams.get("resultad
 try {
   const owner = await company("google", devices["iPhone 13"]);
   check("sin app registrada lo dice", (await owner.call("/api/google/connect", "POST", { service: "analytics" })).status === 409);
+
+  // Con archivo JSON: no hace falta la app registrada.
+  const filePage = await owner.context.newPage();
+  await filePage.goto("/settings/google-datos");
+  const fileCard = filePage.locator('[data-google-service="analytics"]');
+  check("sin app el botón sigue apagado", await fileCard.getByRole("button", { name: "Conectar" }).isDisabled());
+  check("Search Console no ofrece archivo", await filePage.locator('[data-google-service="search-console"]').getByText("Usar un archivo JSON").count() === 0);
+  await fileCard.getByText("Usar un archivo JSON").click();
+  const upload = (text) => fileCard.locator('input[type="file"]').setInputFiles({ name: "clave.json", mimeType: "application/json", buffer: Buffer.from(text) });
+  await upload(JSON.stringify({ web: { client_id: CLIENT, client_secret: "SECRETO" } }));
+  await fileCard.getByText("Ese JSON es del ID de cliente").waitFor();
+  const stranger = generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey.export({ type: "pkcs8", format: "pem" }).toString();
+  await upload(keyFile({ private_key: stranger }));
+  await fileCard.getByText("Google ya no acepta ese archivo").waitFor();
+  check("un archivo que Google rechaza no se guarda", (await sql`select 1 from google_connection where organization_id = ${owner.org}`).length === 0);
+  if (SHOTS) await filePage.screenshot({ path: `${SHOTS}/1-archivo.png`, fullPage: true });
+  google.api = (path) => path.endsWith("/accountSummaries") ? [403, { error: { status: "PERMISSION_DENIED", details: [{ reason: "SERVICE_DISABLED" }] } }] : null;
+  await upload(keyFile());
+  await fileCard.getByText("Falta activar Analytics Data").waitFor();
+  const number = fileCard.getByLabel("Número de la propiedad");
+  await number.fill("G-ABC123");
+  check("el número con G- no se puede guardar", await fileCard.getByRole("button", { name: "Guardar" }).isDisabled());
+  check("los enlaces llevan al proyecto del archivo", (await fileCard.getByRole("link", { name: "Analytics Admin" }).getAttribute("href")).endsWith("?project=proyecto-e2e"));
+  if (SHOTS) await filePage.screenshot({ path: `${SHOTS}/2-numero.png`, fullPage: true });
+  await number.fill("556920206");
+  await fileCard.getByRole("button", { name: "Guardar" }).click();
+  await fileCard.getByText("Conectado", { exact: true }).waitFor();
+  check("sin lista, el número de la propiedad alcanza", (await owner.must("/api/google/connections")).services[0].resourceId === "556920206");
+  google.api = null;
+  await fileCard.getByRole("button", { name: "Cambiar propiedad" }).click();
+  await fileCard.getByLabel("Elige qué ver").selectOption({ label: "Sitio nuevo" });
+  await fileCard.getByText("Sitio nuevo").waitFor();
+  await fileCard.getByText("Ver cifras").click();
+  await fileCard.getByText("google / organic").first().waitFor();
+  check("con archivo se ven las cifras", (await fileCard.innerText()).includes(FILE_EMAIL));
+  check("la tarjeta cabe en el teléfono", await filePage.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  if (SHOTS) await filePage.screenshot({ path: `${SHOTS}/3-conectado.png`, fullPage: true });
+  check("el Dashboard lee con el archivo", (await owner.must("/api/analytics/dashboard?period=7d")).connections.ga4.status === "connected");
+  google.api = (path) => path.includes("runReport") ? [403, { error: { status: "PERMISSION_DENIED" } }] : null;
+  const noReader = await owner.call("/api/google/report?service=analytics");
+  check("sin acceso pide agregar el correo como Lector", noReader.status === 403 && noReader.json.error.message.includes("Lector"), noReader.json);
+  google.api = null;
+  const [stored] = await sql`select * from google_connection where organization_id = ${owner.org}`;
+  check("la clave del archivo queda cifrada", !JSON.stringify(stored).includes("PRIVATE KEY") && stored.client_id === "service_account");
+  await sql`update google_connection set access_expires_at = now() - interval '1 hour' where organization_id = ${owner.org}`;
+  google.files = 0;
+  const fileBurst = await Promise.all(Array.from({ length: 4 }, () => owner.call("/api/google/resources?service=analytics")));
+  check("con archivo, varias consultas renuevan una sola vez", fileBurst.every((r) => r.status === 200) && google.files === 1, [fileBurst.map((r) => r.status), google.files]);
+  await sql`update google_connection set access_expires_at = now() - interval '1 hour' where organization_id = ${owner.org}`;
+  google.fileRevoked = true;
+  const lost = await owner.call("/api/google/report?service=analytics");
+  check("clave borrada en Google: pide otra", lost.status === 409 && lost.json.error.message.includes("clave nueva"), lost.json);
+  await filePage.reload();
+  await fileCard.getByText("Reconectar").waitFor();
+  google.fileRevoked = false;
+  await fileCard.getByText("Usar un archivo JSON").click();
+  await fileCard.getByLabel("O pega su contenido").fill(keyFile());
+  await fileCard.getByRole("button", { name: "Conectar con este JSON" }).click();
+  await fileCard.getByText("Conectado", { exact: true }).waitFor();
+  check("pegar una clave nueva arregla y conserva la propiedad", (await owner.must("/api/google/connections")).services[0].resourceId === "5550001");
+  await filePage.close();
   await owner.must("/api/settings/google/app", "PUT", { clientId: CLIENT, clientSecret: "SECRETO-app" });
   const other = await company("ajeno");
   const advisor = await person("asesor-g");
@@ -104,10 +177,19 @@ try {
   await advisor.must("/api/auth/sign-in/email", "POST", { email: advisor.email, password: PASSWORD });
   check("un asesor no entra", (await advisor.call("/api/google/connections")).status === 403 && (await advisor.call("/api/google/connect", "POST", { service: "analytics" })).status === 403);
 
+  check("un asesor no carga archivos", (await advisor.call("/api/google/service-account", "POST", { json: keyFile() })).status === 403);
+  const [fileRow] = (await owner.must("/api/google/connections")).connections;
+  check("un archivo no sirve para pedir permisos por el botón", (await owner.call("/api/google/connect", "POST", { service: "search-console", connectionId: fileRow.id })).status === 404);
+  await owner.must("/api/google/disconnect", "POST", { service: "analytics" });
+  check("al desconectar se borra la clave del archivo", (await sql`select 1 from google_connection where organization_id = ${owner.org}`).length === 0 && google.revokes === 0);
+  await owner.must("/api/google/service-account", "POST", { json: keyFile() });
+
   const page = await owner.context.newPage();
   await page.goto("/settings/google-datos");
   const card = page.locator('[data-google-service="analytics"]');
-  await card.getByRole("button", { name: "Conectar" }).click();
+  await card.getByRole("button", { name: "Desconectar" }).click();
+  await page.getByRole("alertdialog").or(page.getByRole("dialog")).getByRole("button", { name: "Desconectar" }).click();
+  await card.getByRole("button", { name: "Conectar", exact: true }).click();
   await page.getByText("Cuenta conectada.").waitFor();
   const [consent] = google.consents;
   check("pide solo lectura de Analytics, con PKCE", consent.scope === "openid email https://www.googleapis.com/auth/analytics.readonly" && consent.code_challenge_method === "S256" && consent.state.length >= 40, consent);
@@ -170,14 +252,19 @@ try {
   check("y el resto del CRM sigue", (await owner.call("/api/health")).status === 200);
   google.revoked.clear();
   const doctor = (() => { try { return execFileSync("node", ["scripts/doctor-google.mjs"], { env: process.env }).toString(); } catch (error) { return error.stdout.toString(); } })();
-  check("el diagnóstico lo detecta sin mostrar claves", /GOOGLE OAUTH: OK/.test(doctor) && /ANALYTICS \[.*NEEDS_REAUTH/.test(doctor) && /SERVICE ACCOUNT: DISABLED/.test(doctor) && !doctor.includes("SECRETO"), doctor);
+  check("el diagnóstico lo detecta sin mostrar claves", /GOOGLE OAUTH: OK/.test(doctor) && /ANALYTICS \[.*NEEDS_REAUTH/.test(doctor) && !doctor.includes("SECRETO"), doctor);
   const again = await authorize(owner, "analytics", first.id);
   check("reconectar arregla y conserva lo elegido", outcome(again.done.location) === "ok" && (await owner.must("/api/google/connections")).services.find((s) => s.service === "analytics").resourceId === "111");
+  await owner.must("/api/google/service-account", "POST", { json: keyFile() });
+  const swapped = await owner.must("/api/google/connections");
+  check("cambiar a archivo no arrastra la propiedad ni toca Search Console", swapped.connections.length === 2 && swapped.services.find((s) => s.service === "analytics").resourceId === null && swapped.services.find((s) => s.service === "search-console").connectionId === first.id, swapped);
+  await authorize(owner, "analytics", first.id);
+  check("al volver a la cuenta se borra el archivo", (await owner.must("/api/google/connections")).connections.every((c) => !c.file));
   await owner.must("/api/google/disconnect", "POST", { service: "analytics" });
   check("quitar un servicio deja el otro", (await owner.must("/api/google/connections")).services.length === 1 && google.revokes === 0);
   await owner.must("/api/google/disconnect", "POST", { service: "search-console" });
   check("al quitar el último se borran las claves", (await sql`select 1 from google_connection where organization_id = ${owner.org}`).length === 0);
-  check("ninguna respuesta trajo una clave", !seen.some((text) => /SECRETO|access-(r|1)-/.test(text)));
+  check("ninguna respuesta trajo una clave", !seen.some((text) => /SECRETO|PRIVATE KEY|access-(r|1|archivo)-/.test(text)));
 } catch (error) {
   check("la prueba terminó", false, String(error?.stack ?? error));
 } finally {

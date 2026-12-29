@@ -6,11 +6,11 @@
 | Qué | Cuántas |
 | --- | --- |
 | Pantallas | 103 |
-| Direcciones de API | 397 |
+| Direcciones de API | 403 |
 | Tablas declaradas en `schema.ts` | 188 |
-| Migraciones registradas | 183 (última: `0192_social_kinds`, `when` 1798700000049) |
-| Procesos de fondo | 24 |
-| Variables de entorno | 87 |
+| Migraciones registradas | 184 (última: `0193_social_kinds`, `when` 1798700000050) |
+| Procesos de fondo | 25 |
+| Variables de entorno | 86 |
 
 ## Pantallas
 
@@ -439,6 +439,7 @@
 | `/api/google/disconnect` | POST | Propietario |
 | `/api/google/report` | GET | Propietario |
 | `/api/google/resources` | GET, POST | Propietario |
+| `/api/google/service-account` | POST | Propietario |
 
 ### /api/google-ads
 
@@ -653,10 +654,12 @@
 | `/api/publicaciones/[id]` | PATCH, DELETE | Propio de la ruta |
 | `/api/publicaciones/[id]/cancelar` | POST | Propio de la ruta |
 | `/api/publicaciones/[id]/reintentar` | POST | Propio de la ruta |
+| `/api/publicaciones/[id]/reusar` | POST | Propio de la ruta |
 | `/api/publicaciones/fotos` | POST | Propio de la ruta |
+| `/api/publicaciones/plantillas` | GET, PUT | Propio de la ruta |
 | `/api/publicaciones/propiedades` | GET | Propio de la ruta |
 | `/api/publicaciones/propiedades/[id]` | GET | Propio de la ruta |
-| `/api/publicaciones/videos` | POST | Propio de la ruta |
+| `/api/publicaciones/video` | POST | Propio de la ruta |
 
 ### /api/quotes
 
@@ -754,6 +757,7 @@
 | `/api/settings/google-business` | GET, PUT, DELETE | Propietario |
 | `/api/settings/google-business/locations` | GET | Propietario |
 | `/api/settings/google-business/sync` | POST | Propietario |
+| `/api/settings/google-leads` | GET, POST, DELETE | Propietario |
 | `/api/settings/google/app` | PUT | Propietario |
 | `/api/settings/google/calendars` | GET | Sesión |
 | `/api/settings/google/oauth/callback` | GET | Sesión |
@@ -773,6 +777,7 @@
 | `/api/settings/mercado-libre` | GET, PUT, DELETE | Propietario |
 | `/api/settings/messenger` | GET, PUT, DELETE | Propietario |
 | `/api/settings/messenger/webhook` | GET, POST | Propietario |
+| `/api/settings/meta-audiences` | GET, POST, PUT, DELETE | Propietario |
 | `/api/settings/meta-leads` | GET, POST, PUT, DELETE | Propietario |
 | `/api/settings/modules` | GET, PATCH | Propietario |
 | `/api/settings/notifications/devices` | GET | Administración |
@@ -854,6 +859,7 @@
 
 | Dirección | Métodos | Acceso |
 | --- | --- | --- |
+| `/api/webhooks/google-leads/[org]` | POST | Propio de la ruta |
 | `/api/webhooks/ig/[webhookToken]` | GET, POST | Propio de la ruta |
 | `/api/webhooks/messenger/[webhookToken]` | GET, POST | Propio de la ruta |
 | `/api/webhooks/wa/[webhookToken]` | GET, POST | Propio de la ruta |
@@ -1072,6 +1078,7 @@ Arrancan con la aplicación desde `src/instrumentation.ts`.
 - worker de Google Business
 - worker de Meta Ads
 - formularios de Meta
+- públicos de Meta
 - reparto de prospectos
 - worker de comentarios
 - worker de Mercado Libre
@@ -1126,7 +1133,6 @@ La guía de cada una está en `.env.example`. Los valores reales nunca se escrib
 | `GOOGLE_CAL_BASE_URL` | No |
 | `GOOGLE_DRIVE_BASE_URL` | No |
 | `GOOGLE_OAUTH_BASE_URL` | No |
-| `GOOGLE_SERVICE_ACCOUNT_ENABLED` | No |
 | `GOOGLE_SHEETS_BASE_URL` | No |
 | `IG_GRAPH_BASE_URL` | No |
 | `INTEL` | No |

@@ -10,6 +10,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { GoogleLeadsCard } from "@/components/settings/google-leads-card";
+import { MetaAudiencesCard } from "@/components/settings/meta-audiences-card";
+import { SocialTemplatesCard } from "@/components/settings/social-templates-card";
 import { MetaLeadsCard } from "@/components/settings/meta-leads-card";
 import { Loading } from "@/components/ui/loading";
 
@@ -143,7 +146,7 @@ async function persistIntegration(provider: string, body: unknown): Promise<bool
   return res.ok;
 }
 
-export function MarketingClient({ serviceAccounts = false }: { serviceAccounts?: boolean }) {
+export function MarketingClient() {
   const router = useRouter();
   const [googleAds, setGoogleAds] = useState<GoogleAdsCreds>({
     customerId: "", developerToken: "", clientId: "", clientSecret: "", refreshToken: "",
@@ -479,6 +482,12 @@ export function MarketingClient({ serviceAccounts = false }: { serviceAccounts?:
       {/* La conexión de Meta cambia al guardar o probar arriba: la llave la vuelve a leer. */}
       <MetaLeadsCard key={String(tests.meta_ads.state === "connected")} />
 
+      <MetaAudiencesCard key={`publicos-${tests.meta_ads.state === "connected"}`} />
+
+      <SocialTemplatesCard />
+
+      <GoogleLeadsCard />
+
       {/* ── Google Analytics 4 ── */}
       <div className="rounded-xl border bg-card space-y-4 p-4 shadow-sm sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -491,9 +500,9 @@ export function MarketingClient({ serviceAccounts = false }: { serviceAccounts?:
           <StatusBadge status={tests.ga4} />
         </div>
 
-        <p className="text-sm">Se conecta con tu cuenta de Google, sin archivos ni claves. <Link href="/settings/google-datos" className="font-semibold underline underline-offset-4">Conectar Google Analytics</Link></p>
+        <p className="text-sm">Se conecta con tu cuenta de Google o con un archivo JSON. <Link href="/settings/google-datos" className="font-semibold underline underline-offset-4">Conectar Google Analytics</Link></p>
 
-        {(ga4.serviceAccountConfigured || serviceAccounts) && <details className="space-y-4 rounded-lg border p-3" open={serviceAccounts && !ga4.serviceAccountConfigured}>
+        {ga4.serviceAccountConfigured && <details className="space-y-4 rounded-lg border p-3">
           <summary className="min-h-11 cursor-pointer content-center text-sm font-semibold">Conexión anterior con archivo JSON</summary>
         <div className="max-w-sm">
           <Label htmlFor="marketing-property-id">Property ID</Label>

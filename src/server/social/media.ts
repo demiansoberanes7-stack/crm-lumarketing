@@ -1,12 +1,12 @@
 import { existsSync } from "node:fs";
-import { mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { eq, inArray } from "drizzle-orm";
 import sharp from "sharp";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
-import { isSocialPhoto, isSocialVideo, SOCIAL_VIDEO, type SocialKind } from "@/lib/social-posts";
+import { isSocialFile, isSocialPhoto, type SocialKind } from "@/lib/social-posts";
 import { mediaRootDir, resolveMediaFile } from "@/server/media-path";
 
 /**
@@ -56,41 +56,8 @@ export async function storeSocialPhoto(organizationId: string, bytes: Uint8Array
   return file;
 }
 
-/**
- * Guarda el video según llega, sin tenerlo entero en memoria.
- * Solo entra MP4 o MOV de verdad: se mira su firma, no el nombre.
- */
-export async function storeSocialVideo(organizationId: string, body: ReadableStream<Uint8Array>): Promise<{ file: string } | { problem: "size" | "type" }> {
-  const id = newId("socialVideo");
-  const part = resolveMediaFile(organizationId, SOCIAL_DIR, `${id}.part`)!;
-  await mkdir(dirname(part), { recursive: true });
-  const handle = await open(part, "wx");
-  let size = 0;
-  let head = Buffer.alloc(0);
-  let stored = false;
-  try {
-    for await (const chunk of body as unknown as AsyncIterable<Uint8Array>) {
-      size += chunk.byteLength;
-      if (size > SOCIAL_VIDEO.maxBytes) return { problem: "size" };
-      if (head.length < 12) {
-        head = Buffer.concat([head, chunk.subarray(0, 12)]);
-        if (head.length >= 12 && head.toString("latin1", 4, 8) !== "ftyp") return { problem: "type" };
-      }
-      await handle.writeFile(chunk);
-    }
-    if (head.length < 12) return { problem: "type" };
-    const file = `${id}.${head.toString("latin1", 8, 10) === "qt" ? "mov" : "mp4"}`;
-    await rename(part, resolveMediaFile(organizationId, SOCIAL_DIR, file)!);
-    stored = true;
-    return { file };
-  } finally {
-    await handle.close();
-    if (!stored) await rm(part, { force: true }).catch(() => undefined);
-  }
-}
-
 export function socialPhotoExists(organizationId: string, file: string): boolean {
-  const path = isSocialPhoto(file) || isSocialVideo(file) ? resolveMediaFile(organizationId, SOCIAL_DIR, file) : null;
+  const path = isSocialFile(file) ? resolveMediaFile(organizationId, SOCIAL_DIR, file) : null;
   return path !== null && existsSync(path);
 }
 
@@ -109,10 +76,22 @@ export async function copyProductPhotos(organizationId: string, productId: strin
   return copies;
 }
 
-const ours = (file: string) => isSocialPhoto(file) || isSocialVideo(file) || /^spv_[A-Za-z0-9_-]+\.part$/.test(file);
+/** Copia propia para otra publicación: borrar una nunca deja a la otra sin fotos. */
+export async function duplicateSocialPhotos(organizationId: string, files: string[]): Promise<string[]> {
+  const copies: string[] = [];
+  for (const file of files) {
+    const from = isSocialPhoto(file) ? resolveMediaFile(organizationId, SOCIAL_DIR, file) : null;
+    const bytes = from ? await readFile(from).catch(() => null) : null;
+    if (!bytes) continue;
+    const copy = `${newId("socialPhoto")}.jpg`;
+    await writeFile(resolveMediaFile(organizationId, SOCIAL_DIR, copy)!, bytes, { flag: "wx" });
+    copies.push(copy);
+  }
+  return copies;
+}
 
 export async function removeSocialPhotos(organizationId: string, files: string[]): Promise<void> {
-  await Promise.all(files.filter(ours).map(async (file) => {
+  await Promise.all(files.filter(isSocialFile).map(async (file) => {
     const path = resolveMediaFile(organizationId, SOCIAL_DIR, file);
     if (path) await rm(path, { force: true }).catch(() => undefined);
   }));
@@ -120,21 +99,21 @@ export async function removeSocialPhotos(organizationId: string, files: string[]
 
 const ORPHAN_MS = 24 * 60 * 60_000;
 
-/** Fotos y videos que se subieron y nunca se guardaron en una publicación. */
+/** Fotos que se subieron y nunca se guardaron en una publicación. */
 export async function removeOrphanPhotos(now = Date.now()): Promise<number> {
   const post = schema.socialPost;
   let removed = 0;
   for (const organizationId of await readdir(mediaRootDir()).catch(() => [] as string[])) {
     const dir = resolveMediaFile(organizationId, SOCIAL_DIR);
-    const files = dir ? (await readdir(dir).catch(() => [] as string[])).filter(ours) : [];
+    const files = dir ? (await readdir(dir).catch(() => [] as string[])).filter((file) => isSocialFile(file) || /^spv_.*\.part(\.2)?$/.test(file)) : [];
     if (files.length === 0) continue;
     const rows = await getDb().select({ photos: post.photos, video: post.video }).from(post).where(scoped(post.organizationId, organizationId));
-    const used = new Set(rows.flatMap((row) => [...row.photos, row.video]));
+    const used = new Set(rows.flatMap((row) => (row.video ? [...row.photos, row.video] : row.photos)));
     for (const file of files) {
       if (used.has(file)) continue;
       const age = now - ((await stat(resolveMediaFile(organizationId, SOCIAL_DIR, file)!).catch(() => null))?.mtimeMs ?? now);
       if (age < ORPHAN_MS) continue;
-      await removeSocialPhotos(organizationId, [file]);
+      await rm(resolveMediaFile(organizationId, SOCIAL_DIR, file)!, { force: true }).catch(() => undefined);
       removed += 1;
     }
   }
