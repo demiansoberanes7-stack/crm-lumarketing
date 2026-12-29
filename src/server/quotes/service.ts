@@ -54,6 +54,8 @@ export type QuoteInput = {
   taxRate?: number;
   validDays?: number;
   notes?: string;
+  /** Sin indicarla, la de los productos; si no hay productos, pesos. */
+  currency?: string;
   paymentConditions?: string;
   paymentMethod?: Record<string, unknown>;
 };
@@ -147,15 +149,17 @@ function discountPair(input: {
 /** Tx dentro de getDb().transaction(...) — el helper corre SIEMPRE dentro de una. */
 type QuoteTx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
 
+type QuotedProduct = { id: string; name: string; stock: number | null; currency: string | null };
+
 async function assertStockAvailable(
   db: QuoteTx,
   organizationId: string,
   items: QuoteInput["items"]
-): Promise<void> {
+): Promise<QuotedProduct[]> {
   const productIds = [...new Set(items.map((i) => i.productId).filter((id): id is string => Boolean(id)))];
-  if (!productIds.length) return;
+  if (!productIds.length) return [];
   const stocks = await db
-    .select({ id: schema.catalogProduct.id, name: schema.catalogProduct.name, stock: schema.catalogProduct.stock })
+    .select({ id: schema.catalogProduct.id, name: schema.catalogProduct.name, stock: schema.catalogProduct.stock, currency: schema.catalogProduct.currency })
     .from(schema.catalogProduct)
     .where(scoped(schema.catalogProduct.organizationId, organizationId, inArray(schema.catalogProduct.id, productIds)))
     .for("share");
@@ -171,6 +175,19 @@ async function assertStockAvailable(
       );
     }
   }
+  return stocks;
+}
+
+/**
+ * Una cotización va en una sola moneda. El precio de un producto en dólares no
+ * puede entrar como si fueran pesos: antes se copiaba el número tal cual.
+ */
+function quoteCurrency(products: QuotedProduct[], wanted?: string): string {
+  const of = (product: QuotedProduct) => product.currency ?? "MXN";
+  const currency = wanted ?? (products[0] ? of(products[0]) : "MXN");
+  const other = products.find((product) => of(product) !== currency);
+  if (other) throw new Error(`«${other.name}» tiene su precio en ${of(other)} y la cotización va en ${currency}. Haz una cotización por moneda.`);
+  return currency;
 }
 
 /**
@@ -221,7 +238,7 @@ export async function createQuote(
     if (!contact) throw new Error("Contacto no válido");
   }
   // Inventario: contra el stock vigente. null = sin control (no valida).
-  await assertStockAvailable(db, organizationId, input.items);
+  const currency = quoteCurrency(await assertStockAvailable(db, organizationId, input.items), input.currency);
   const id = newId("quote");
   const quoteNumber = await nextQuoteNumber(db, organizationId);
   const totals = calculateTotals(input.items, {
@@ -241,7 +258,7 @@ export async function createQuote(
     leadId: await openLeadOf(organizationId, input.contactId, db),
     clientPhone: normalizeClientPhone(input.clientPhone),
     status: "draft",
-    currency: "MXN",
+    currency,
     validUntil,
     subtotal: totals.subtotal,
     ...discountPair(input),
@@ -269,7 +286,7 @@ export async function createQuote(
       description: item.description ?? null,
       quantity: item.quantity,
       unitPrice: item.unitPrice,
-      currency: "MXN",
+      currency,
       position: i,
       imageStoragePath: cover?.storagePath ?? null,
       imageMimeType: cover?.mimeType ?? null,
@@ -350,7 +367,11 @@ export async function updateQuote(
   // Aislamiento: los productId de las partidas nuevas tienen que existir en
   // ESTA organización, y el stock vigente tiene que alcanzar — sin esto, un
   // draft con qty 1 se editaba a qty 100 y se aprobaba directo al clamp.
-  await assertStockAvailable(db, organizationId, input.items ?? []);
+  const products = await assertStockAvailable(db, organizationId, input.items ?? []);
+  // Editar solo una nota no reabre la moneda; cambiar partidas o moneda, sí.
+  const currency = patch.items || patch.currency
+    ? quoteCurrency(products, patch.currency ?? (patch.items ? undefined : quote.currency))
+    : quote.currency;
 
   const totals = calculateTotals(input.items!, {
     discountType: input.discountType,
@@ -372,6 +393,7 @@ export async function updateQuote(
       taxRate: input.taxRate ?? 16,
       taxAmount: totals.taxAmount,
       total: totals.total,
+      currency,
       paymentMethod:
         input.paymentConditions !== undefined
           ? { ...(quote.paymentMethod as Record<string, unknown> ?? {}), ...(input.paymentMethod ?? {}), conditions: input.paymentConditions }
@@ -396,7 +418,7 @@ export async function updateQuote(
       description: item.description ?? null,
       quantity: item.quantity,
       unitPrice: item.unitPrice,
-      currency: "MXN",
+      currency,
       position: i,
       imageStoragePath: cover?.storagePath ?? null,
       imageMimeType: cover?.mimeType ?? null,
@@ -428,11 +450,11 @@ async function quoteSummaryLines(
   const { money } = await import("@/server/documents/pdf");
   return [
     `Cotización ${quote.quoteNumber}`,
-    ...full.items.map((item) => `${item.quantity} x ${item.name}: ${money(item.unitPrice * item.quantity)}`),
-    `Subtotal: ${money(quote.subtotal)}`,
-    `Descuento: ${money(quote.discountAmount)}`,
-    `IVA: ${money(quote.taxAmount)}`,
-    `Total: ${money(quote.total)} MXN`,
+    ...full.items.map((item) => `${item.quantity} x ${item.name}: ${money(item.unitPrice * item.quantity, quote.currency)}`),
+    `Subtotal: ${money(quote.subtotal, quote.currency)}`,
+    `Descuento: ${money(quote.discountAmount, quote.currency)}`,
+    `IVA: ${money(quote.taxAmount, quote.currency)}`,
+    `Total: ${money(quote.total, quote.currency)} ${quote.currency}`,
     `Vigencia: ${quote.validUntil?.toLocaleDateString("es-MX") ?? "Sin fecha"}`,
     ...(quote.message ? [quote.message] : []),
   ];

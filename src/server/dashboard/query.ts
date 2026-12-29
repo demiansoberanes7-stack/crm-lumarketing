@@ -120,17 +120,20 @@ async function readDashboard(
       po as (
         select status, current_amount_cents, currency, created_at from property_offer
         where organization_id = ${orgId} and created_at <= ${to}
+          -- Igual que la lista de Ofertas: sin cliente o sin propiedad no es una negociación viva.
+          and exists (select 1 from contact where contact.id = property_offer.contact_id and contact.organization_id = ${orgId})
+          and exists (select 1 from catalog_product where catalog_product.id = property_offer.property_id and catalog_product.organization_id = ${orgId})
           ${ownContact(sql`property_offer.contact_id`)}
       ),
       c as (
         select charge.id, quote_id, total_amount, paid_amount, charge.created_at, status, due_date, concept
         from charge left join q_currency on q_currency.id = charge.quote_id
-        where ${scope(schema.charge)} and (q_currency.id is null or q_currency.currency = 'MXN')
+        where ${scope(schema.charge)} and charge.currency = 'MXN' and (q_currency.id is null or q_currency.currency = 'MXN')
           ${ownContact(sql`charge.contact_id`)}
       ),
       pay as (
         select charge_id, fecha, monto, metodo, comprobante_url from payment
-        where ${scope(schema.payment)} and fecha >= ${from}
+        where ${scope(schema.payment)} and currency = 'MXN' and fecha >= ${from}
       ),
       future_paid as (select charge_id, sum(monto) as amount from pay where fecha > ${to} group by charge_id),
       balances as (
@@ -147,7 +150,18 @@ async function readDashboard(
       ),
       exp as (
         select fecha, monto, categoria, proveedor from expense
-        where ${scope(schema.expense)} and fecha between ${from} and ${to} ${managersOnly}
+        where ${scope(schema.expense)} and currency = 'MXN' and fecha between ${from} and ${to} ${managersOnly}
+      ),
+      -- Lo que no está en pesos se informa aparte, con su moneda: nunca se suma ni se convierte.
+      other_money as (
+        select currency, sum(income) as income, sum(spent) as spent from (
+          select currency, monto as income, 0 as spent from payment
+            where ${scope(schema.payment)} and currency <> 'MXN' and fecha between ${from} and ${to}
+              ${ownContact(sql`coalesce(payment.contact_id, (select charge.contact_id from charge where charge.id = payment.charge_id))`)}
+          union all
+          select currency, 0, monto from expense
+            where ${scope(schema.expense)} and currency <> 'MXN' and fecha between ${from} and ${to} ${managersOnly}
+        ) m group by 1
       ),
       msg_in as (
         select message.conversation_id, message.created_at, conversation.channel
@@ -169,7 +183,7 @@ async function readDashboard(
       ),
       svc as (
         select service, cost_cents from service_cost
-        where ${scope(schema.serviceCost)} and (effective_to is null or effective_to >= ${from}) ${managersOnly}
+        where ${scope(schema.serviceCost)} and (effective_from is null or effective_from <= ${to}) and (effective_to is null or effective_to >= ${from}) ${managersOnly}
       ),
       auto_err as (
         select count(*) as n from automation_execution
@@ -437,6 +451,7 @@ async function readDashboard(
         'period', ${range.label}::text,
         'range', jsonb_build_object('from', ${range.from.toISOString()}::text, 'to', ${now.toISOString()}::text, 'timezone', ${timezone}::text),
         'currency', 'MXN',
+        'otherCurrencies', ${list(sql`select currency, income, spent from other_money order by currency`)},
         'projects', (select jsonb_build_object(
           'total', count(*) filter (where archived_at is null),
           'active', count(*) filter (where archived_at is null and estado = 'activo'),

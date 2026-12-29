@@ -173,7 +173,7 @@ línea pide un token de desarrollador aprobado y una acción de conversión. El
 
 ## Migración y regreso
 
-`drizzle/0196_traceability.sql` solo agrega columnas, índices y la tabla
+`drizzle/0198_traceability.sql` solo agrega columnas, índices y la tabla
 `contact_match`, y llena fechas y ligas que ya se podían saber. El titular del
 anuncio, que estaba guardado como nombre de campaña, pasa a su propio campo. No
 borra registros. La versión anterior del CRM funciona con ella aplicada, así que

@@ -8,7 +8,7 @@
 | Pantallas | 104 |
 | Direcciones de API | 408 |
 | Tablas declaradas en `schema.ts` | 191 |
-| Migraciones registradas | 187 (última: `0196_traceability`, `when` 1798700000053) |
+| Migraciones registradas | 189 (última: `0198_traceability`, `when` 1798700000055) |
 | Procesos de fondo | 27 |
 | Variables de entorno | 92 |
 

@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { StepDialog } from "@/components/ui/step-dialog";
 import { zonedDateInput } from "@/lib/dates";
-import { Field, FIELD_CLASS, MoreOptions, PAYMENT_METHODS, SELECT_CLASS } from "./form-dialog";
+import { CurrencyField, Field, FIELD_CLASS, MoreOptions, PAYMENT_METHODS, SELECT_CLASS } from "./form-dialog";
 
 const CATEGORIES = ["Publicidad", "Operaciones", "Salarios", "Servicios", "Otros"].map((value) => ({ value, label: value }));
 
@@ -29,6 +29,7 @@ export function NewExpenseDialog({ onClose, onBack, onSaved, timezone, expedient
   const [descripcion, setDescripcion] = useState("");
   const [categoria, setCategoria] = useState("Operaciones");
   const [monto, setMonto] = useState("");
+  const [currency, setCurrency] = useState("MXN");
   const [metodo, setMetodo] = useState("Efectivo");
   const [proveedor, setProveedor] = useState("");
   const [notas, setNotas] = useState("");
@@ -63,6 +64,7 @@ export function NewExpenseDialog({ onClose, onBack, onSaved, timezone, expedient
         descripcion: descripcion.trim(),
         categoria,
         monto: Math.round(Number(monto) * 100),
+        currency,
         metodo,
         proveedor: proveedor.trim() || undefined,
         notas: notas.trim() || undefined,
@@ -117,7 +119,7 @@ export function NewExpenseDialog({ onClose, onBack, onSaved, timezone, expedient
           check: () => Number(monto) > 0 ? fecha ? null : "Elige la fecha del gasto." : "Escribe cuánto se gastó.",
           content: <>
             <div className="space-y-1.5">
-              <Label htmlFor="expense-monto">Monto (MXN)</Label>
+              <Label htmlFor="expense-monto">Monto</Label>
               <NumberInput id="expense-monto" className={FIELD_CLASS} min={0} placeholder="0.00" value={monto} onValueChange={setMonto} />
             </div>
             <div className="space-y-1.5">
@@ -125,6 +127,7 @@ export function NewExpenseDialog({ onClose, onBack, onSaved, timezone, expedient
               <ChoiceField id="expense-metodo" label="Método de pago" value={metodo} onChange={setMetodo} options={PAYMENT_METHODS} className={SELECT_CLASS} />
             </div>
             <Field label="Fecha"><Input className={FIELD_CLASS} type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} /></Field>
+            <CurrencyField value={currency} onChange={setCurrency} />
             <MoreOptions>
               <div className="space-y-1.5">
                 <Label htmlFor="expense-proveedor">Proveedor</Label>

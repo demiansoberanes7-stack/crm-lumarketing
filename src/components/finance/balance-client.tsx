@@ -19,6 +19,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { zonedMonthBounds } from "@/lib/dates";
+import { formatMoneyCents } from "@/lib/money";
+import type { CurrencyTotals } from "@/lib/money-totals";
 import { NewPaymentDialog } from "./new-payment-dialog";
 import { NewExpenseDialog } from "./new-expense-dialog";
 import { NewReceivable } from "./new-receivable";
@@ -45,6 +47,8 @@ interface Balance {
   ingresos: number;
   egresos: number;
   balance: number;
+  currency: string;
+  porMoneda: CurrencyTotals[];
   periodo: string;
 }
 
@@ -54,12 +58,14 @@ interface CuentaPorCobrar {
   contactName: string | null;
   totalAmount: number;
   paidAmount: number;
+  currency: string;
   status: string;
 }
 
 interface Pago {
   id: string;
   monto: number;
+  currency: string;
   metodo: string;
   referencia: string | null;
   contactName: string | null;
@@ -75,6 +81,7 @@ interface Gasto {
   expedienteTitle: string | null;
   projectName: string | null;
   monto: number;
+  currency: string;
   metodo: string;
   fecha: string;
 }
@@ -96,8 +103,26 @@ interface BalanceData {
   canManageRecords?: boolean;
 }
 
-function formatCurrency(amount: number): string {
-  return `${amount < 0 ? "−" : ""}$${(Math.abs(amount) / 100).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+function formatCurrency(amount: number, currency = "MXN"): string {
+  return `${amount < 0 ? "−" : ""}${formatMoneyCents(Math.abs(amount), currency)}`;
+}
+
+/** Lo que entró y salió en otra moneda. Va aparte: nunca se suma con el neto del negocio. */
+function OtherCurrencies({ totals }: { totals: CurrencyTotals[] | undefined }) {
+  const others = (totals ?? []).slice(1);
+  if (others.length === 0) return null;
+  return (
+    <div data-otras-monedas className="mt-3 space-y-2 border-t pt-3">
+      <p className="text-xs text-text-2">En otra moneda, sin convertir ni sumar</p>
+      {others.map((row) => (
+        <DataFields key={row.currency} columns={3} items={[
+          { label: `Neto ${row.currency}`, value: formatCurrency(row.balance, row.currency) },
+          { label: "Ingresos", value: formatCurrency(row.ingresos, row.currency), tone: "text-success-text" },
+          { label: "Egresos", value: formatCurrency(row.egresos, row.currency), tone: "text-danger-text" },
+        ]} />
+      ))}
+    </div>
+  );
 }
 
 function formatDate(dateStr: string, timezone: string): string {
@@ -181,6 +206,7 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
   const monthlyGoal = fromMonth === toMonth
     ? goals?.find((goal) => goal.targetDate?.slice(0, 7) === fromMonth) ?? null
     : null;
+  const main = data?.balance.currency ?? "MXN";
   const netResult = data?.balance.balance ?? 0;
   const goalDifference = monthlyGoal ? netResult - monthlyGoal.targetAmount : null;
   const goalPercent = monthlyGoal && monthlyGoal.targetAmount > 0
@@ -238,8 +264,8 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
   const none = (empty: string) => query.trim() ? `Nada coincide con «${query.trim()}».` : empty;
   /** Entradas y salidas juntas, de la más reciente a la más antigua. */
   const movements = [
-    ...payments.map((item) => ({ id: item.id, kind: "payment" as const, title: item.contactName ?? "Pago", date: item.fecha, amount: item.monto, detail: [{ label: "Método", value: item.metodo }, { label: "Referencia", value: item.referencia }, { label: "Proyecto", value: item.projectName }] })),
-    ...expenses.map((item) => ({ id: item.id, kind: "expense" as const, title: item.descripcion, date: item.fecha, amount: item.monto, detail: [{ label: "Método", value: item.metodo }, { label: "Categoría", value: item.categoria }, { label: "Proveedor", value: item.proveedor }, { label: "Expediente", value: item.expedienteTitle }, { label: "Proyecto", value: item.projectName }] })),
+    ...payments.map((item) => ({ id: item.id, kind: "payment" as const, title: item.contactName ?? "Pago", date: item.fecha, amount: item.monto, currency: item.currency, detail: [{ label: "Método", value: item.metodo }, { label: "Referencia", value: item.referencia }, { label: "Proyecto", value: item.projectName }] })),
+    ...expenses.map((item) => ({ id: item.id, kind: "expense" as const, title: item.descripcion, date: item.fecha, amount: item.monto, currency: item.currency, detail: [{ label: "Método", value: item.metodo }, { label: "Categoría", value: item.categoria }, { label: "Proveedor", value: item.proveedor }, { label: "Expediente", value: item.expedienteTitle }, { label: "Proyecto", value: item.projectName }] })),
   ].sort((a, b) => b.date.localeCompare(a.date));
 
   const registerProps = {
@@ -275,18 +301,19 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
         {phone && (
           <section aria-label="Neto del periodo" className="mb-6 rounded-[16px] border bg-card p-4 shadow-xs" data-net-card>
             <p className="text-sm text-text-2">{period ? "Neto del periodo" : "Neto de este mes"}</p>
-            <p className="mt-0.5 text-[30px] font-bold leading-tight tabular-nums">{formatCurrency(netResult)}</p>
+            <p className="mt-0.5 text-[30px] font-bold leading-tight tabular-nums">{formatCurrency(netResult, main)}</p>
             <DataFields className="mt-2" items={[
-              { label: "Ingresos", value: formatCurrency(data?.balance.ingresos ?? 0), tone: "text-success-text" },
-              { label: "Egresos", value: formatCurrency(data?.balance.egresos ?? 0), tone: "text-danger-text" },
+              { label: "Ingresos", value: formatCurrency(data?.balance.ingresos ?? 0, main), tone: "text-success-text" },
+              { label: "Egresos", value: formatCurrency(data?.balance.egresos ?? 0, main), tone: "text-danger-text" },
             ]} />
+            <OtherCurrencies totals={data?.balance.porMoneda} />
             {monthlyGoal && (
               <div role="progressbar" aria-label="Cumplimiento de la meta mensual" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.max(0, Math.min(100, Math.round(goalPercent ?? 0)))} className="mt-3 h-2 overflow-hidden rounded-full bg-accent">
                 <div className="h-full rounded-full bg-brand" style={{ width: `${Math.max(0, Math.min(100, goalPercent ?? 0))}%` }} />
               </div>
             )}
             <p className="mt-3 text-sm">
-              {monthlyGoal ? <>Meta del mes: <strong className="tabular-nums">{formatCurrency(monthlyGoal.targetAmount)}</strong> ({Math.round(goalPercent ?? 0)}%) </> : "Sin meta para este mes. "}
+              {monthlyGoal ? <>Meta del mes: <strong className="tabular-nums">{formatCurrency(monthlyGoal.targetAmount, main)}</strong> ({Math.round(goalPercent ?? 0)}%) </> : "Sin meta para este mes. "}
               <button type="button" className="min-h-11 text-text-2 underline underline-offset-4" onClick={() => {
                 if (monthlyGoal) {
                   setEditingGoalId(monthlyGoal.id);
@@ -310,7 +337,7 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
                     valueTone={item.kind === "payment" ? "text-success-text" : "text-danger-text"}
                     title={item.title}
                     fields={[{ label: "Fecha", value: formatDate(item.date, timezone) }, ...item.detail.filter((field) => field.value)]}
-                    value={`${item.kind === "payment" ? "+" : "−"} ${formatCurrency(item.amount)}`}
+                    value={`${item.kind === "payment" ? "+" : "−"} ${formatCurrency(item.amount, item.currency)}`}
                     expanded={data?.canManageRecords ? openId === item.id : undefined}
                     onOpen={data?.canManageRecords ? () => setOpenId(openId === item.id ? null : item.id) : undefined}
                   >
@@ -329,20 +356,20 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <Card>
               <CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground"><TrendingUp className="h-4 w-4" />Ingresos del periodo</CardTitle></CardHeader>
-              <CardContent><p className="text-2xl font-bold text-success-text">{formatCurrency(data?.balance.ingresos ?? 0)}</p></CardContent>
+              <CardContent><p className="text-2xl font-bold text-success-text">{formatCurrency(data?.balance.ingresos ?? 0, main)}</p></CardContent>
             </Card>
             <Card>
               <CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground"><TrendingDown className="h-4 w-4" />Egresos del periodo</CardTitle></CardHeader>
-              <CardContent><p className="text-2xl font-bold text-danger-text">{formatCurrency(data?.balance.egresos ?? 0)}</p></CardContent>
+              <CardContent><p className="text-2xl font-bold text-danger-text">{formatCurrency(data?.balance.egresos ?? 0, main)}</p></CardContent>
             </Card>
             <Card>
               <CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground"><DollarSign className="h-4 w-4" />Meta mensual</CardTitle></CardHeader>
               <CardContent>
                 {monthlyGoal ? <div className="space-y-2">
-                <p className="text-xs text-muted-foreground">Objetivo · {formatCurrency(monthlyGoal.targetAmount)}</p>
-                <p className={`text-xl font-bold ${goalDifference !== null && goalDifference >= 0 ? "text-success-text" : "text-danger-text"}`}>{formatCurrency(netResult)} netos</p>
+                <p className="text-xs text-muted-foreground">Objetivo · {formatCurrency(monthlyGoal.targetAmount, main)}</p>
+                <p className={`text-xl font-bold ${goalDifference !== null && goalDifference >= 0 ? "text-success-text" : "text-danger-text"}`}>{formatCurrency(netResult, main)} netos</p>
                 <p className={`text-sm font-medium ${goalDifference !== null && goalDifference >= 0 ? "text-success-text" : "text-danger-text"}`}>
-                  Diferencia {formatCurrency(goalDifference ?? 0)} ({Math.round(goalPercent ?? 0)}% cumplido)
+                  Diferencia {formatCurrency(goalDifference ?? 0, main)} ({Math.round(goalPercent ?? 0)}% cumplido)
                 </p>
                 <div role="progressbar" aria-label="Cumplimiento de la meta mensual" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.max(0, Math.min(100, Math.round(goalPercent ?? 0)))} className="h-2 overflow-hidden rounded-full bg-subtle">
                   <div className={`h-full ${goalDifference !== null && goalDifference >= 0 ? "bg-success" : "bg-danger"}`} style={{ width: `${Math.max(0, Math.min(100, goalPercent ?? 0))}%` }} />
@@ -355,11 +382,12 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
                 </div> : <div>
                 <p className="text-sm font-semibold">Meta sin establecer</p>
                 <p className="mt-1 text-xs text-muted-foreground">Selecciona un solo mes para consultar o configurar su objetivo.</p>
-                <p className={`mt-2 text-sm font-medium ${(data?.balance.balance ?? 0) >= 0 ? "text-success-text" : "text-danger-text"}`}>Resultado neto: {formatCurrency(data?.balance.balance ?? 0)}</p>
+                <p className={`mt-2 text-sm font-medium ${(data?.balance.balance ?? 0) >= 0 ? "text-success-text" : "text-danger-text"}`}>Resultado neto: {formatCurrency(data?.balance.balance ?? 0, main)}</p>
                 </div>}
               </CardContent>
             </Card>
           </div>
+          <OtherCurrencies totals={data?.balance.porMoneda} />
         </CollapsibleSection>}
 
         <div className="mt-8">
@@ -377,9 +405,9 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
                     <p className="break-words text-sm font-semibold">{cuenta.concept}</p>
                     {cuenta.contactName && <p className="break-words text-xs text-text-2">{cuenta.contactName}</p>}
                     <DataFields className="mt-2" columns={3} items={[
-                      { label: "Total", value: formatCurrency(cuenta.totalAmount) },
-                      { label: "Pagado", value: formatCurrency(cuenta.paidAmount) },
-                      { label: "Pendiente", value: formatCurrency(cuenta.totalAmount - cuenta.paidAmount) },
+                      { label: "Total", value: formatCurrency(cuenta.totalAmount, cuenta.currency) },
+                      { label: "Pagado", value: formatCurrency(cuenta.paidAmount, cuenta.currency) },
+                      { label: "Pendiente", value: formatCurrency(cuenta.totalAmount - cuenta.paidAmount, cuenta.currency) },
                     ]} />
                   </div>
                   <Badge variant={cuenta.status === "pagado" ? "success" : "warning"}>
@@ -420,7 +448,7 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
                     </p>
                   </div>
                   <span className="text-sm font-semibold text-success-text">
-                    {formatCurrency(pago.monto)}
+                    {formatCurrency(pago.monto, pago.currency)}
                   </span>
                   <span className="text-xs text-muted-foreground">{pago.metodo}</span>
                   {pago.referencia && (
@@ -467,7 +495,7 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
                     ]} />
                   </div>
                   <span className="text-sm font-semibold text-danger-text">
-                    {formatCurrency(gasto.monto)}
+                    {formatCurrency(gasto.monto, gasto.currency)}
                   </span>
                   <span className="text-xs text-muted-foreground">{gasto.metodo}</span>
                   {data?.canManageRecords && <Button

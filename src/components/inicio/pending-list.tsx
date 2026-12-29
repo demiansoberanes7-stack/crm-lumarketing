@@ -54,7 +54,7 @@ export function PendingList() {
                   <span className="block truncate text-sm font-semibold">{title}</span>
                   {note && <span className="block truncate text-[13px] text-text-2">{note}</span>}
                 </span>
-                {item.cents !== null && <span className="shrink-0 text-sm font-semibold tabular-nums">{formatMoneyCents(item.cents, "MXN")}</span>}
+                {item.cents !== null && <span className="shrink-0 text-sm font-semibold tabular-nums">{formatMoneyCents(item.cents, item.currency ?? "MXN")}</span>}
                 <ChevronRight className="h-4 w-4 shrink-0 text-text-3" aria-hidden />
               </Link>
             </li>

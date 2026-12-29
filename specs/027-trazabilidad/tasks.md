@@ -1,7 +1,7 @@
 # Tareas
 
 - [x] Auditar tablas, relaciones, identificadores e integraciones
-- [x] Migración 0196 y esquema
+- [x] Migración 0198 y esquema
 - [x] Identificadores de Meta y Google en formularios, clics y página de inventario
 - [x] Campaña de un anuncio que llega sin ella
 - [x] Venta desde cotización y expediente, con revisión cada 15 minutos

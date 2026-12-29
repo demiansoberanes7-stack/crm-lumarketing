@@ -2,7 +2,7 @@ import { getDb, schema } from "@/lib/db";
 import { encryptSecret } from "@/lib/crypto";
 import { newId } from "@/lib/db/ids";
 import type { CleanupFileArchive } from "@/server/data-cleanup-files";
-import { and, eq, getTableColumns, gte, isNull, lt, lte, or } from "drizzle-orm";
+import { and, eq, getTableColumns, gte, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { getTableConfig } from "drizzle-orm/pg-core";
 import { scoped } from "@/lib/db/tenant";
 
@@ -213,6 +213,18 @@ export type CleanupPlan = {
   cascadeCounts: Record<string, number>;
   totalCount: number;
 };
+
+/** Tras borrar pagos, cada cobro vuelve a decir lo que de verdad tiene pagado. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function recalculateCharges(tx: any, organizationId: string): Promise<void> {
+  await tx.execute(sql`
+    update charge c set paid_amount = p.paid, updated_at = now(),
+      status = case when c.status = 'cancelado' then 'cancelado' when p.paid >= c.total_amount then 'pagado' when p.paid > 0 then 'parcial' else 'pendiente' end
+    from (select k.id, least(k.total_amount, coalesce(sum(m.monto), 0)) as paid from charge k
+      left join payment m on m.charge_id = k.id and m.organization_id = k.organization_id
+      where k.organization_id = ${organizationId} group by k.id, k.total_amount) p
+    where p.id = c.id and c.organization_id = ${organizationId} and c.paid_amount <> p.paid`);
+}
 
 /** Filas elegidas directamente, bajo la clave de `TABLE_MAP` de su tabla. */
 export type CleanupSelection = Record<string, Record<string, unknown>[]>;

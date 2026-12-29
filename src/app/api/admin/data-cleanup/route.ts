@@ -4,7 +4,7 @@ import { unlink } from "node:fs/promises";
 import { gte, lte, and, eq } from "drizzle-orm";
 import { parseBody, withOwner } from "@/lib/api";
 import { getDb } from "@/lib/db";
-import { buildCleanupPlan, CleanupSnapshotTooLargeError, CrossOrganizationCascadeError, insertCleanupBackup, sealLegacyCleanupBackups, TABLE_MAP } from "@/server/data-cleanup";
+import { buildCleanupPlan, CleanupSnapshotTooLargeError, CrossOrganizationCascadeError, insertCleanupBackup, recalculateCharges, sealLegacyCleanupBackups, TABLE_MAP } from "@/server/data-cleanup";
 import { allowLongStatements } from "@/server/statement-timeout";
 import { buildCleanupFileArchive, CleanupAttachmentError } from "@/server/data-cleanup-files";
 import { requireVerifiedBackupBeforeCleanup } from "@/server/backups/service";
@@ -115,6 +115,7 @@ export const POST = withOwner(async (session, req: Request) => {
             end ? lte(mapping.dateColumn, end) : undefined
           ));
         }
+        if (tables.some((key) => key === "payments" || key === "charges")) await recalculateCharges(tx, session.organizationId);
         return { snapshot, fileArchive, backupId };
       });
     } catch (error) {

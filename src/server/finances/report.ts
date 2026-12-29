@@ -3,6 +3,8 @@ import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { BUSINESS_TIMEZONE, zonedMonthBounds } from "@/lib/dates";
 import { partyName } from "@/server/party";
+import { getBranding } from "@/server/branding";
+import { totalsByCurrency } from "@/lib/money-totals";
 export function reportPeriod(search: URLSearchParams, timezone = BUSINESS_TIMEZONE) {
   const start = search.get("from"); const end = search.get("to");
   if (!!start !== !!end) throw new Error("Indica ambas fechas");
@@ -20,6 +22,7 @@ export function reportPeriod(search: URLSearchParams, timezone = BUSINESS_TIMEZO
   return { from: new Date(`${from}T00:00:00Z`), to: new Date(`${to}T23:59:59.999Z`) };
 }
 export async function financialReport(organizationId: string, period: { from: Date; to: Date }) {
+  const { currency } = await getBranding(organizationId);
   return getDb().transaction(async (db) => {
     // Las tres en una sola vuelta a la base, sobre la misma foto de los datos.
     // `SET TRANSACTION` va primero en la fila: tiene que correr antes que cualquier lectura.
@@ -38,8 +41,7 @@ export async function financialReport(organizationId: string, period: { from: Da
       .where(scoped(schema.charge.organizationId, organizationId))]);
     // El abono a una cuenta no repite quién paga: lo dice la cuenta.
     const chargeParty = new Map(charges.map((c) => [c.id, c.contactName]));
-    const ingresos = payments.reduce((total, p) => total + p.monto, 0);
-    const egresos = expenses.reduce((total, p) => total + p.monto, 0);
-    return { balance: { ingresos, egresos, balance: ingresos - egresos, periodo: period }, pagosRecientes: payments.map((p) => ({ ...p, contactName: p.contactName ?? chargeParty.get(p.chargeId ?? "") ?? null })), gastosRecientes: expenses, cuentasPorCobrar: charges.filter((c) => c.status !== "cancelado" && c.totalAmount > c.paidAmount) };
+    const porMoneda = totalsByCurrency(currency, payments, expenses);
+    return { balance: { ...porMoneda[0]!, porMoneda, periodo: period }, pagosRecientes: payments.map((p) => ({ ...p, contactName: p.contactName ?? chargeParty.get(p.chargeId ?? "") ?? null })), gastosRecientes: expenses, cuentasPorCobrar: charges.filter((c) => c.status !== "cancelado" && c.totalAmount > c.paidAmount) };
   });
 }

@@ -2,7 +2,7 @@
 
 - **Datos**: ampliar `attribution_event`, `quote`, `expediente`, `expense`,
   `conversion_event`, `app_event`, `meta_form_lead` y `ad_creative`; tabla nueva
-  `contact_match`. Migración 0196, solo agrega.
+  `contact_match`. Migración 0198, solo agrega.
 - **Reglas puras**: `src/lib/attribution.ts`, `src/lib/trace-report.ts`,
   `src/lib/trace-quality.ts`. Se prueban sin base.
 - **Captura**: `src/server/attribution/` (llegada, anuncio, árbol de campañas) y

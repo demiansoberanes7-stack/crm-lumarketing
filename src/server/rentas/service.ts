@@ -116,6 +116,7 @@ export async function createRentalContract(input: CreateRentalContractInput) {
         supplierId: input.contactId ? null : input.supplierId ?? null,
         concept: `Renta ${tenantName} · ${month}`,
         totalAmount: input.monthlyRent,
+        currency: input.currency ?? "MXN",
         paidAmount: 0,
         dueDate,
         status: "pendiente",
@@ -209,14 +210,36 @@ export async function rentalSummary(
     charges ? Promise.resolve(charges) : listReceivableCharges(organizationId, advisorId),
   ]);
   const vigentes = cobros.filter((charge) => charge.status !== "cancelado");
-  const charged = vigentes.reduce((total, charge) => total + charge.totalAmount, 0);
-  const paid = vigentes.reduce((total, charge) => total + charge.paidAmount, 0);
-  return {
-    contratos: contracts.length,
-    rentaMensual: contracts.reduce((total, contract) => total + contract.monthlyRent, 0),
-    cobrado: paid,
-    porCobrar: Math.max(0, charged - paid),
-  };
+  const currencies = [...new Set(["MXN", ...contracts.map((row) => row.currency), ...vigentes.map((row) => row.currency)])];
+  // Un renglón por moneda: los pesos primero, sin sumarlos con lo demás.
+  const porMoneda = currencies.map((currency) => {
+    const own = vigentes.filter((charge) => charge.currency === currency);
+    const charged = own.reduce((total, charge) => total + charge.totalAmount, 0);
+    const kept = cobros.reduce((total, charge) => total + (charge.currency === currency && charge.status === "cancelado" ? charge.paidAmount : 0), 0);
+    const paid = own.reduce((total, charge) => total + charge.paidAmount, 0);
+    return {
+      currency,
+      rentaMensual: contracts.reduce((total, contract) => total + (contract.currency === currency && contract.status !== "cancelado" ? contract.monthlyRent : 0), 0),
+      cobrado: paid + kept,
+      porCobrar: Math.max(0, charged - paid),
+    };
+  });
+  const { currency: _main, ...pesos } = porMoneda[0]!;
+  void _main;
+  return { contratos: contracts.length, ...pesos, porMoneda };
+}
+
+/** Deja de cobrarse; lo que ya se cobró sigue en Balance y en la ficha del cliente. */
+export async function cancelRentalContract(organizationId: string, id: string): Promise<boolean> {
+  return getDb().transaction(async (tx) => {
+    const [contract] = await tx.update(schema.rentalContract).set({ status: "cancelado", updatedAt: new Date() })
+      .where(scoped(schema.rentalContract.organizationId, organizationId, eq(schema.rentalContract.id, id)))
+      .returning({ id: schema.rentalContract.id });
+    if (!contract) return false;
+    await tx.update(schema.charge).set({ status: "cancelado", updatedAt: new Date() })
+      .where(scoped(schema.charge.organizationId, organizationId, and(eq(schema.charge.rentalContractId, id), sql`${schema.charge.status} <> 'pagado'`)));
+    return true;
+  });
 }
 
 export async function createRentalCharge(input: {
@@ -227,13 +250,15 @@ export async function createRentalCharge(input: {
   concept: string;
   totalAmount: number;
   dueDate: Date;
+  currency?: string;
 }) {
   await ensureRentasSchema();
   let contactId = input.contactId ?? null;
   let supplierId = contactId ? null : input.supplierId ?? null;
+  let currency = input.currency ?? "MXN";
   if (input.contractId) {
     const rows = await getDb()
-      .select({ id: schema.rentalContract.id, contactId: schema.rentalContract.contactId, supplierId: schema.rentalContract.supplierId })
+      .select({ id: schema.rentalContract.id, contactId: schema.rentalContract.contactId, supplierId: schema.rentalContract.supplierId, currency: schema.rentalContract.currency })
       .from(schema.rentalContract)
       .where(
         scoped(
@@ -246,6 +271,7 @@ export async function createRentalCharge(input: {
     if (!rows[0]) return { ok: false as const, code: "contract_not_found" };
     contactId = rows[0].contactId;
     supplierId = rows[0].supplierId;
+    currency = rows[0].currency;
   } else if (contactId) {
     const [contact] = await getDb()
       .select({ id: schema.contact.id })
@@ -263,6 +289,7 @@ export async function createRentalCharge(input: {
     supplierId,
     concept: input.concept,
     totalAmount: input.totalAmount,
+    currency,
     paidAmount: 0,
     dueDate: input.dueDate,
     status: "pendiente",

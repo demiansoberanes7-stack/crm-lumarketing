@@ -247,7 +247,8 @@ encendido en Ajustes, le toca a un asesor por turnos o por desempeño.
 
 ## 6. Base de datos
 
-PostgreSQL 17 en producción. La lista de tablas está en la [referencia](REFERENCIA.md#tablas).
+PostgreSQL 17 en producción. La lista de tablas está en la [referencia](REFERENCIA.md#tablas) y
+cómo se conectan, en el [modelo de datos](modelo-datos.md).
 
 ### Crear una migración
 
@@ -264,8 +265,8 @@ PostgreSQL 17 en producción. La lista de tablas está en la [referencia](REFERE
 El último número y su `when` están al inicio de la [referencia](REFERENCIA.md). No edites una
 migración ya aplicada. Antes de tomar un número, revisa los que usan las propuestas abiertas.
 
-La base de producción tiene tablas y columnas que no nacieron de estas migraciones, y le
-faltan algunas relaciones. Revisa la tabla real antes de alterarla.
+La base de producción tiene todo lo que crean estas migraciones, y además tablas y columnas de
+una versión anterior que el código no usa. Revisa la tabla real antes de alterarla.
 
 ## 7. API
 
@@ -461,4 +462,5 @@ revisiones y únela. Si traía una migración, lee antes
 | [ADR 001](adr-001-canales-opcionales.md), [002](adr-002-conectores-de-agenda.md), [003](adr-003-canal-web-multi-instancia.md) | Decisiones de arquitectura | Vigentes |
 | [capacitacion-arveo-crm](capacitacion-arveo-crm/README.md) | Curso y manual de usuario con capturas | Vigente |
 | [deuda-tecnica](deuda-tecnica.md) | Historial de auditorías hasta diciembre | Histórico; mezcla resueltos y abiertos |
-| [DOCUMENTACION-COMPLETA-SISTEMA](DOCUMENTACION-COMPLETA-SISTEMA.md), [SISTEMA-COMPLETO](SISTEMA-COMPLETO.md), [modelo-datos](modelo-datos.md) | Descripciones de octubre | Históricos |
+| [modelo-datos](modelo-datos.md) | Cómo se conectan las tablas del ciclo comercial y sus límites | Vigente |
+| [DOCUMENTACION-COMPLETA-SISTEMA](DOCUMENTACION-COMPLETA-SISTEMA.md), [SISTEMA-COMPLETO](SISTEMA-COMPLETO.md) | Descripciones de octubre | Históricos |

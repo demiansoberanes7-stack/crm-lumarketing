@@ -15,7 +15,7 @@ import { LoadError } from "@/components/load-error";
 import { ModuleSearch } from "@/components/module-search";
 import { PageHeader } from "@/components/page-header";
 import { matchesAllTerms } from "@/lib/search";
-import { QuoteItem, STATUS_LABELS, STATUS_VARIANT, formatMXNCents, formatDate } from "./shared";
+import { QuoteItem, STATUS_LABELS, STATUS_VARIANT, formatQuoteCents, formatDate } from "./shared";
 import { confirmAction, showProblem } from "@/components/ui/confirm";
 
 interface Quote {
@@ -108,7 +108,7 @@ export function QuotesClient() {
       quote.status,
       STATUS_LABELS[quote.status] ?? quote.status,
       quote.currency,
-      formatMXNCents(quote.total),
+      formatQuoteCents(quote.total, quote.currency),
       String(Math.round(quote.total / 100)),
       quote.createdAt,
       formatDate(quote.createdAt),
@@ -208,7 +208,7 @@ export function QuotesClient() {
                           {q.contactName ?? "Sin contacto"} · {formatDate(q.createdAt)}
                         </p>
                       </div>
-                      <span className="shrink-0 text-sm font-semibold tabular-nums max-md:basis-full max-md:pl-9">{formatMXNCents(q.total)}</span>
+                      <span className="shrink-0 text-sm font-semibold tabular-nums max-md:basis-full max-md:pl-9">{formatQuoteCents(q.total, q.currency)}</span>
                     </button>
                     <div className="flex shrink-0 gap-1">
                       {activeTab === "active" ? (

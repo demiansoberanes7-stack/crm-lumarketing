@@ -38,11 +38,11 @@ export async function buildReport(organizationId: string, period: Period, now = 
       (select count(*) from quote q where q.organization_id = ${organizationId} and q.status <> 'draft' and ${inside("q.created_at", r)})::float as sent,
       (select count(*) from quote q where q.organization_id = ${organizationId} and q.status = 'accepted' and ${inside("q.updated_at", r)})::float as accepted,
       (select coalesce(sum(q.total), 0) from quote q where q.organization_id = ${organizationId} and q.status = 'accepted' and q.currency = ${currency} and ${inside("q.updated_at", r)})::float as accepted_cents,
-      (select coalesce(sum(p.monto), 0) from payment p where p.organization_id = ${organizationId} and p.supplier_id is null and ${inside("p.fecha", r)})::float as income,
-      (select coalesce(sum(x.monto), 0) from expense x where x.organization_id = ${organizationId} and ${inside("x.fecha", r)})::float as spent,
+      (select coalesce(sum(p.monto), 0) from payment p where p.organization_id = ${organizationId} and p.supplier_id is null and p.currency = ${currency} and ${inside("p.fecha", r)})::float as income,
+      (select coalesce(sum(x.monto), 0) from expense x where x.organization_id = ${organizationId} and x.currency = ${currency} and ${inside("x.fecha", r)})::float as spent,
       (select count(*) from booking b where b.organization_id = ${organizationId} and b.is_test = false and b.kind <> 'block' and b.status = 'realizada' and ${inside("b.scheduled_at", r)})::float as bookings,
       (select count(*) from catalog_product g where g.organization_id = ${organizationId} and ${inside("g.created_at", r)})::float as properties,
-      (select count(*) from property_offer o where o.organization_id = ${organizationId} and ${inside("o.created_at", r)})::float as offers,
+      (select count(*) from property_offer o join contact oc on oc.id = o.contact_id and oc.organization_id = o.organization_id join catalog_product op on op.id = o.property_id and op.organization_id = o.organization_id where o.organization_id = ${organizationId} and ${inside("o.created_at", r)})::float as offers,
       (select coalesce(sum(v.views), 0) from landing_stat v where v.organization_id = ${organizationId} and v.day between ${r.from}::date and ${r.to}::date)::float as views,
       (select coalesce(sum(v.whatsapp_clicks), 0) from landing_stat v where v.organization_id = ${organizationId} and v.day between ${r.from}::date and ${r.to}::date)::float as whatsapp,
       (select count(*) from conversation c where c.organization_id = ${organizationId} and c.is_test = false and ${inside("c.created_at", r)})::float as chats,
@@ -75,7 +75,7 @@ export async function buildReport(organizationId: string, period: Period, now = 
         where e.organization_id = ${organizationId} and e.from_stage_id is null and ${inside("e.occurred_at", range)} group by 1
       ), paid as (
         select o.name, count(distinct p.contact_id) as clients, sum(p.monto) as income from payment p join origin o on o.id = p.contact_id
-        where p.organization_id = ${organizationId} and ${inside("p.fecha", range)} group by 1
+        where p.organization_id = ${organizationId} and p.currency = ${currency} and ${inside("p.fecha", range)} group by 1
       ), spend as (
         select coalesce(i.campaign_name, i.campaign_external_id) as name, sum(i.spend_cents) as spend from campaign_insight i
         where i.organization_id = ${organizationId} and i.currency = ${currency} and i.date_start::date between ${range.from}::date and ${range.to}::date group by 1
@@ -88,7 +88,7 @@ export async function buildReport(organizationId: string, period: Period, now = 
         (select count(*) from lead_stage_event e join mine on mine.id = e.contact_id and mine.user_id = u.id where e.organization_id = ${organizationId} and e.from_stage_id is null and ${inside("e.occurred_at", range)})::float as prospects,
         (select count(*) from contact c where c.organization_id = ${organizationId} and c.assigned_user_id = u.id and c.archived_at is null and ${inside("c.closed_at", range)})::float as won,
         (select coalesce(sum(p.monto), 0) from payment p left join mine on mine.id = p.contact_id left join expediente x on x.id = p.expediente_id and x.organization_id = p.organization_id
-          where p.organization_id = ${organizationId} and ${inside("p.fecha", range)} and coalesce(mine.user_id, x.assigned_user_id) = u.id)::float as income
+          where p.organization_id = ${organizationId} and p.currency = ${currency} and ${inside("p.fecha", range)} and coalesce(mine.user_id, x.assigned_user_id) = u.id)::float as income
       from member m join "user" u on u.id = m.user_id where m.organization_id = ${organizationId} order by 4 desc, 3 desc, 1`),
   ]);
   const days = new Map<string, DayRow>();

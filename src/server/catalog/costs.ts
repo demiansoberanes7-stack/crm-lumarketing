@@ -1,4 +1,4 @@
-import { and, asc, eq, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lte, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
@@ -64,10 +64,10 @@ async function flatCostForProduct(
           sql`${schema.serviceCost.effectiveFrom} is null`,
           lte(schema.serviceCost.effectiveFrom, now)
         ),
-        or(sql`${schema.serviceCost.effectiveTo} is null`, lte(schema.serviceCost.effectiveTo, now))
+        or(sql`${schema.serviceCost.effectiveTo} is null`, gte(schema.serviceCost.effectiveTo, now))
       )
     )
-    .orderBy(asc(schema.serviceCost.updatedAt))
+    .orderBy(sql`${schema.serviceCost.effectiveFrom} desc nulls last`, desc(schema.serviceCost.updatedAt))
     .limit(1);
   return rows[0]?.costCents ?? null;
 }

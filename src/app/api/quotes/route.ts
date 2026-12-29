@@ -1,6 +1,7 @@
 import { publicMessage } from "@/lib/public-error";
 import { advisorId, contactExists } from "@/server/auth/advisor-scope";
 import { z } from "zod";
+import { CURRENCIES } from "@/lib/money";
 import { apiError, intParam, parseBody, withPermission } from "@/lib/api";
 import { listQuotes, createQuote, listQuotesForProjectLink } from "@/server/quotes/service";
 import { PDF_TEXT_LIMITS, textOverLimit } from "@/lib/pdf-text-limits";
@@ -44,6 +45,7 @@ const postSchema = z.object({
   discountValue: z.number().int().min(0).nullable().optional(),
   taxRate: z.number().int().min(0).max(100).optional(),
   validDays: z.number().int().min(1).max(365).optional(),
+  currency: z.enum(CURRENCIES).optional(),
   notes: z.string().optional(),
   paymentConditions: z.string().max(2000).optional(),
   paymentMethod: z.record(z.string(), z.unknown()).nullable().optional(),

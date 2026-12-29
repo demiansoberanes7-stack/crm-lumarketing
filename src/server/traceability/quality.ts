@@ -39,7 +39,7 @@ function rules(org: string): Rule[] {
       all: sql`select count(*) as n from attribution_event a where a.organization_id = ${org} and (a.ad_external_id is not null or a.click_id is not null)` },
     { id: "cobros-sin-cliente", title: "Cobros sin cliente", severity: "warning", source: "Crédito y Balance",
       rule: "Pagos sin contacto propio, ni en su cuenta por cobrar, su expediente o su proyecto. Cuentan en el total, no en una campaña.",
-      bad: sql`select p.id, ${pesos("p.monto")} as title, coalesce(nullif(p.referencia, ''), 'Pago') || ', ' || ${day("p.fecha")} as detail, '/balance' as href
+      bad: sql`select p.id, ${pesos("p.monto")} || ' ' || p.currency as title, coalesce(nullif(p.referencia, ''), 'Pago') || ', ' || ${day("p.fecha")} as detail, '/balance' as href
         from payment p left join charge ch on ch.id = p.charge_id and ch.organization_id = ${org} left join expediente x on x.id = p.expediente_id and x.organization_id = ${org} left join project pr on pr.id = p.project_id and pr.organization_id = ${org}
         where p.organization_id = ${org} and coalesce(p.contact_id, ch.contact_id, x.contact_id, pr.contact_id) is null order by p.fecha desc`,
       all: sql`select count(*) as n from payment where organization_id = ${org}` },
@@ -71,7 +71,7 @@ function rules(org: string): Rule[] {
       all: sql`select count(distinct quote_id) as n from project_quote where organization_id = ${org}` },
     { id: "gastos-sin-proyecto", title: "Gastos sin proyecto ni expediente", severity: "info", source: "Crédito y Balance",
       rule: "Gastos que no dicen a qué trabajo pertenecen. Los gastos generales del negocio pueden quedar así.",
-      bad: sql`select g.id, g.descripcion as title, ${pesos("g.monto")} || ', ' || coalesce(nullif(g.categoria, ''), 'sin categoría') as detail, '/balance' as href from expense g where g.organization_id = ${org} and g.project_id is null and g.expediente_id is null order by g.fecha desc`,
+      bad: sql`select g.id, g.descripcion as title, ${pesos("g.monto")} || ' ' || g.currency || ', ' || coalesce(nullif(g.categoria, ''), 'sin categoría') as detail, '/balance' as href from expense g where g.organization_id = ${org} and g.project_id is null and g.expediente_id is null order by g.fecha desc`,
       all: sql`select count(*) as n from expense where organization_id = ${org}` },
     { id: "conversiones-fallidas", title: "Conversiones que Meta no recibió", severity: "warning", source: "Reporte de conversiones a Meta",
       rule: "Calificaciones o ventas que se intentaron reportar y fallaron. Las que esperan otro intento se envían solas.",

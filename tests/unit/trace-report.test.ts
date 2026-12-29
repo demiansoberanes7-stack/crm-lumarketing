@@ -108,6 +108,8 @@ describe("del anuncio al ingreso", () => {
     expect(closed.totals).toMatchObject({ sales: 2, salesWithoutAmount: 1, contractedCents: 1_000_000 });
   });
   it("la venta y el cobro sin cliente cuentan en el total y se señalan", () => {
+    const dollars = buildTrace({ ...base, payments: [...base.payments, { id: "y8", contactId: "p1", at: at(13), cents: 900, currency: "USD", label: "Abono" }] }, range, {}, all);
+    expect(dollars.totals).toMatchObject({ collectedCents: 300_000, foreignPayments: 1 });
     const orphan = buildTrace({ ...base, quotes: [quote("Q9", null, 9)], payments: [{ id: "y9", contactId: null, at: at(9), cents: 100, label: "Pago" }] }, range, {}, all);
     expect(orphan.totals).toMatchObject({ orphanSales: 1, orphanCollectedCents: 100, sales: 1 });
     expect(orphan.bySource.find((row) => row.key === NO_CLIENT)?.sales).toBe(1);
