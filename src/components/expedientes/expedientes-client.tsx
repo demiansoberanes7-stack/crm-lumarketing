@@ -14,6 +14,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DataFields } from "@/components/ui/data-fields";
 import { Input } from "@/components/ui/input";
 import { MemberPicker, type CrmMember } from "@/components/member-picker";
+import { ContactPicker } from "@/components/contact-picker";
 import { ModuleSearch } from "@/components/module-search";
 import { PageHeader } from "@/components/page-header";
 import { matchesAllTerms } from "@/lib/search";
@@ -32,7 +33,7 @@ type Documento = {
   uploadedBy: string | null;
 };
 type ExpedienteFolder = { id: string; name: string; path: string; parentPath: string | null; scope: "contrato" | "cliente" | "expediente"; ownerId: string };
-type Dossier = { id: string; title: string; status: string; createdAt: string; assignedUserId: string | null; assignedUserName?: string | null; utilidadCents?: number | null };
+type Dossier = { id: string; title: string; status: string; createdAt: string; assignedUserId: string | null; assignedUserName?: string | null; contactId?: string | null; contactName?: string | null; utilidadCents?: number | null };
 type Selected = { scope: "contrato" | "cliente" | "expediente"; ownerId: string; title: string; assignedUserId: string | null; assignedUserName: string | null };
 
 /** Cuántos documentos del historial se ven antes de «Ver los N archivos»: el balance va después. */
@@ -96,6 +97,7 @@ export function ExpedientesClient() {
   const [showNew, setShowNew] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [newAssignedUserId, setNewAssignedUserId] = useState<string | null>(null);
+  const [newContactId, setNewContactId] = useState<string | null>(null);
   const [members, setMembers] = useState<CrmMember[]>([]);
   const [selected, setSelected] = useState<Selected | null>(null);
   const [documents, setDocuments] = useState<Documento[]>([]);
@@ -210,6 +212,18 @@ export function ExpedientesClient() {
     }
   }
 
+  async function cambiarCliente(contactId: string | null, contactName: string | null) {
+    if (!selected) return;
+    setAssignmentError("");
+    const response = await fetch(`/api/expedientes/${selected.ownerId}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ contactId }) }).catch(() => null);
+    if (!response?.ok) {
+      const data = await response?.json().catch(() => null) as { error?: { message?: string } } | null;
+      setAssignmentError(data?.error?.message ?? "No se pudo cambiar el cliente.");
+      return;
+    }
+    setDossiers((current) => current.map((dossier) => dossier.id === selected.ownerId ? { ...dossier, contactId, contactName } : dossier));
+  }
+
   function upload(files: File[], folder: string) {
     if (!selected) return;
     setUploadError("");
@@ -284,7 +298,7 @@ export function ExpedientesClient() {
     const res = await fetch("/api/expedientes", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ title, assignedUserId: newAssignedUserId }),
+      body: JSON.stringify({ title, assignedUserId: newAssignedUserId, contactId: newContactId }),
     }).catch(() => null);
     if (!res?.ok) {
       const data = await res?.json().catch(() => null) as { error?: { message?: string } } | null;
@@ -294,6 +308,7 @@ export function ExpedientesClient() {
     const data = (await res.json()) as { id: string };
     setNewTitle("");
     setNewAssignedUserId(null);
+    setNewContactId(null);
     setShowNew(false);
     await loadDossiers();
     await openExpediente({ scope: "expediente", ownerId: data.id, title, assignedUserId: newAssignedUserId, assignedUserName: members.find((member) => member.userId === newAssignedUserId)?.name ?? null });
@@ -312,8 +327,9 @@ export function ExpedientesClient() {
   }
 
   const dossiersVisibles = dossiers.filter((dossier) => matchesAllTerms(query, {
-    text: [dossier.title, dossier.status, dossier.id, dossier.createdAt, dossier.assignedUserName],
+    text: [dossier.title, dossier.contactName, dossier.status, dossier.id, dossier.createdAt, dossier.assignedUserName],
   }));
+  const abierto = dossiers.find((dossier) => dossier.id === selected?.ownerId);
   const folderPaths = folders.map((folder) => folder.path).sort((a, b) => a.localeCompare(b, "es-MX", { numeric: true }));
   const childFolders = folderPaths.filter((path) => {
     const parent = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
@@ -362,6 +378,7 @@ export function ExpedientesClient() {
                 <label className="text-xs text-muted-foreground" htmlFor="expediente-titulo">Título</label>
                 <Input id="expediente-titulo" value={newTitle} onChange={(event) => setNewTitle(event.target.value)} placeholder="Ej. Cliente Lumark" />
               </div>
+              <ContactPicker label="Cliente (opcional)" kinds={["prospecto", "cliente"]} value={newContactId} onChange={setNewContactId} />
               <MemberPicker members={members} value={newAssignedUserId} onChange={setNewAssignedUserId} label="Responsable" emptyLabel="Sin asignar" />
               <Button size="sm" className="w-full" disabled={!newTitle.trim()} onClick={() => void crearExpediente()}>Guardar expediente</Button>
               <Button size="sm" variant="outline" className="w-full" onClick={() => setShowNew(false)}>Cancelar</Button>
@@ -468,6 +485,11 @@ export function ExpedientesClient() {
               <div className="w-full max-w-xs">
                 <MemberPicker members={members} value={selected.assignedUserId} onChange={(userId) => void cambiarResponsable(userId)} label="Responsable" emptyLabel="Sin asignar" />
               </div>
+              {selected.scope === "expediente" && (
+                <div className="w-full max-w-xs" data-expediente-cliente>
+                  <ContactPicker key={selected.ownerId} label="Cliente" kinds={["prospecto", "cliente"]} value={abierto?.contactId ?? null} selectedContact={abierto?.contactId ? { id: abierto.contactId, name: abierto.contactName ?? null } : null} onChange={(contactId, contact) => void cambiarCliente(contactId, contact?.name ?? null)} />
+                </div>
+              )}
               {assignmentError && <p role="alert" className="text-xs text-danger-text">{assignmentError}</p>}
             </div>
 

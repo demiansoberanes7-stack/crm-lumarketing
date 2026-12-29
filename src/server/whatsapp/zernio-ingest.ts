@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { readReferral } from "@/server/attribution/referral";
 import { ingestInboundMessage } from "@/server/inbox/ingest";
 import { applyStatusUpdate } from "@/server/inbox/status";
 import { normalizeMx } from "@/lib/meta/client";
@@ -47,6 +48,7 @@ export async function ingestWhatsappZernio(event: z.infer<typeof whatsappZernioE
     type: binaryKind ?? "text", text: msg.text ?? null,
     timestamp: String(Math.floor(Date.parse(msg.sentAt) / 1000)), threadRef: msg.conversationId,
     suppressAi: event.metadata?.standby === true,
+    referral: readReferral(event.metadata?.referral, event.metadata?.ad),
     media: binaryKind && mediaId ? { kind: binaryKind, waMediaId: `zernio:${creds.accountId}:${mediaId}`, mimeType: attachment?.payload?.mime_type ?? null, fileName: attachment?.payload?.filename ?? null, caption: msg.text ?? null, payload: null, fetchStatus: "pending" } : null,
   });
 }

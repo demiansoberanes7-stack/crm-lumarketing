@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { withManager } from "@/server/auth/advisor-scope";
 import { getIntegration } from "@/server/integrations";
 import { ga4ConnectionState, readGa4Metrics, resolveGa4, type Ga4Metrics } from "@/server/analytics/ga4";
+import { recordSync } from "@/server/sync-state";
 import { getGoogleAdsDashboard, type GoogleAdsDashboardResult } from "@/server/ads/google-ads-dashboard";
 
 export const dynamic = "force-dynamic";
@@ -46,10 +47,13 @@ export const GET = withManager(async (session, req: Request) => {
     (async (): Promise<{ metrics: Ga4Metrics | null; connection: SourceConnection }> => {
       if (!ga4Parsed) return { metrics: null, connection: ga4Connection };
       try {
-        return { metrics: await readGa4Metrics(ga4Parsed, period), connection: { status: "connected" } };
+        const metrics = await readGa4Metrics(ga4Parsed, period);
+        await recordSync(orgId, "ga4", { records: metrics.sessions, error: metrics.missing.length ? `Google no entregó: ${metrics.missing.join(", ")}` : null });
+        return { metrics, connection: { status: "connected" } };
       } catch (error) {
         const detail = error instanceof Error ? error.message : String(error);
         console.error("[analytics] GA4 read failed", error);
+        await recordSync(orgId, "ga4", { error: detail });
         return { metrics: null, connection: { status: "error", message: detail.slice(0, 300) } };
       }
     })(),

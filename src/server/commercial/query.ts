@@ -271,7 +271,8 @@ export async function queryCommercial(
   const campaignRows = await db
     .select({
       plannedBudget: sql<number>`coalesce(sum(${schema.campaign.budgetPlannedCents}), 0)`,
-      campaigns: count(),
+      // Las campañas leídas de Meta no traen presupuesto: contarlas mostraría $0 planeado.
+      campaigns: count(schema.campaign.budgetPlannedCents),
     })
     .from(schema.campaign)
     .where(and(orgScope(schema.campaign.organizationId), campaignIdFilter ? eq(schema.campaign.id, campaignIdFilter) : undefined, gte(schema.campaign.createdAt, from), lte(schema.campaign.createdAt, to)));

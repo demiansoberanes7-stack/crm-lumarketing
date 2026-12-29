@@ -7,6 +7,7 @@
  * mantienen sincronizados `avance`, `status`, `estado` (legado) y la
  * etapa del catálogo legacy para no romper dashboard ni reportes.
  */
+import { projectFinished } from "@/server/projects/finished";
 import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { PDF_TEXT_LIMITS } from "@/lib/pdf-text-limits";
@@ -551,5 +552,6 @@ export async function setProjectStatus(
       scoped(schema.project.organizationId, organizationId, eq(schema.project.id, projectId))
     );
 
+  if (status === "completado") projectFinished(organizationId, projectId);
   return { changed: true, status, avance };
 }

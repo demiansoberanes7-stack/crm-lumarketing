@@ -8,11 +8,17 @@ import { scoped } from "@/lib/db/tenant";
 import { ensureExpedientesSchema } from "@/server/expedientes/schema";
 import { validateProjectMember } from "@/server/projects/members";
 import { hasPermission } from "@/lib/auth/permissions";
+import { contactExists } from "@/server/auth/advisor-scope";
+import { setExpedienteContact } from "@/server/expedientes/balance";
 import { canManageTeam } from "@/lib/auth/team-roles";
 
 export const dynamic = "force-dynamic";
 
-const patchSchema = z.object({ assignedUserId: z.string().min(1).max(255).nullable() });
+const patchSchema = z.object({
+  assignedUserId: z.string().min(1).max(255).nullable().optional(),
+  /** Cliente de la negociación: une su cierre con la campaña que lo trajo. */
+  contactId: z.string().min(1).max(255).nullable().optional(),
+}).refine((value) => value.assignedUserId !== undefined || value.contactId !== undefined, "Indica qué quieres cambiar.");
 
 export const PATCH = withPermission("expedientes:access", async (session, req: Request, ctx: { params: Promise<{ id: string }> }) => {
   await ensureExpedientesSchema();
@@ -26,6 +32,10 @@ export const PATCH = withPermission("expedientes:access", async (session, req: R
   }
   const body = await parseBody(req, patchSchema);
   if (!body.ok) return body.response;
+  const { contactId } = body.data;
+  if (contactId && !(await contactExists(session, contactId))) return apiError(422, "invalid_contact", "Elige un cliente de tu lista.");
+  if (contactId !== undefined) await setExpedienteContact(session.organizationId, id, contactId, session.userId);
+  if (body.data.assignedUserId === undefined) return Response.json({ ok: true });
   const assignedUserId = canManageTeam(session.role) ? body.data.assignedUserId : session.userId;
   if (canManageTeam(session.role)) {
     try {

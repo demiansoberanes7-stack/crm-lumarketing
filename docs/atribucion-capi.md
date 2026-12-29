@@ -45,6 +45,9 @@ la práctica, el dataset de mensajería **es el de tu propia cuenta de WhatsApp*
 Ambos salen con el `ctwa_clid` del clic y el id de tu cuenta de WhatsApp.
 **Nunca** viaja el teléfono, el nombre ni el texto del contacto.
 
+Aceptar una cotización o cerrar un expediente también mueve la oportunidad a tu
+etapa ganada, así que la compra se reporta igual ([trazabilidad.md](trazabilidad.md)).
+
 Los dos eventos se disparan desde la única puerta que mueve leads de etapa, así
 que da igual quién lo mueva: tú arrastrando la tarjeta, el agente incluido o tu
 propio bot por `/api/bot/*`.
@@ -57,7 +60,8 @@ estado:
 - **Enviado** — Meta acusó recibo (`fbtrace_id` es la referencia que pide su
   soporte para rastrear un evento).
 - **Fallido** — Meta lo rechazó, o el token venció, o se cayó la red. El motivo
-  está escrito tal cual lo dijo Meta.
+  está escrito tal cual lo dijo Meta. Una caída o un límite se reintenta solo hasta por
+  seis días; un rechazo no. Cada envío lleva `event_id` para que Meta descarte repetidos.
 - **Omitido** — no había nada que reportar: la conversación no vino de un
   anuncio, o falta configurar el dataset.
 
@@ -133,7 +137,7 @@ el CRM no guarda el `ctwa_clid`, y sin él no hay nada que reportar. Tampoco se
 pierde gran cosa — la ventana de atribución de Meta se mide en días.
 
 **¿Qué pasa si Meta está caído?** El lead se mueve igual. La conversión queda
-registrada como fallida con el motivo. Ninguna parte de tu operación depende de
+registrada como fallida con el motivo y se reintenta sola. Ninguna parte de tu operación depende de
 que Meta conteste.
 
 **¿Y el Laboratorio?** Una conversación de prueba **nunca** produce un evento.

@@ -9,6 +9,7 @@ import { validateProjectMember } from "@/server/projects/members";
 import { balancesByExpediente } from "@/server/expedientes/balance";
 import { getBranding } from "@/server/branding";
 import { hasPermission } from "@/lib/auth/permissions";
+import { contactExists } from "@/server/auth/advisor-scope";
 import { canManageTeam } from "@/lib/auth/team-roles";
 
 export const dynamic = "force-dynamic";
@@ -16,13 +17,14 @@ export const dynamic = "force-dynamic";
 export const GET = withPermission("expedientes:access", async (session) => {
   await ensureExpedientesSchema();
   const rows = await getDb()
-    .select({ dossier: schema.expediente, assignedUserName: schema.user.name })
+    .select({ dossier: schema.expediente, assignedUserName: schema.user.name, contactName: schema.contact.name })
     .from(schema.expediente)
     .leftJoin(schema.member, and(
       eq(schema.member.userId, schema.expediente.assignedUserId),
       eq(schema.member.organizationId, session.organizationId)
     ))
     .leftJoin(schema.user, eq(schema.user.id, schema.member.userId))
+    .leftJoin(schema.contact, and(eq(schema.contact.id, schema.expediente.contactId), eq(schema.contact.organizationId, session.organizationId)))
     .where(scoped(
       schema.expediente.organizationId,
       session.organizationId,
@@ -33,9 +35,10 @@ export const GET = withPermission("expedientes:access", async (session) => {
   const balances = canSeeBalance
     ? await balancesByExpediente(session.organizationId, rows.map((row) => row.dossier))
     : null;
-  const dossiers = rows.map(({ dossier: { expectedGainCents: _gain, ...dossier }, assignedUserName }) => ({
+  const dossiers = rows.map(({ dossier: { expectedGainCents: _gain, ...dossier }, assignedUserName, contactName }) => ({
     ...dossier,
     assignedUserName,
+    contactName,
     ...(balances ? { utilidadCents: balances.get(dossier.id)?.utilidadCents ?? null } : {}),
   }));
   return Response.json({
@@ -48,6 +51,7 @@ export const GET = withPermission("expedientes:access", async (session) => {
 const createSchema = z.object({
   title: z.string().trim().min(1).max(255),
   assignedUserId: z.string().min(1).max(255).nullable().optional(),
+  contactId: z.string().min(1).max(255).nullable().optional(),
 });
 
 export const POST = withPermission("expedientes:access", async (session, req: Request) => {
@@ -59,12 +63,14 @@ export const POST = withPermission("expedientes:access", async (session, req: Re
   } catch {
     return apiError(422, "invalid_assignee", "El responsable debe pertenecer a este equipo.");
   }
+  if (body.data.contactId && !(await contactExists(session, body.data.contactId))) return apiError(422, "invalid_contact", "Elige un cliente de tu lista.");
   const id = newId("expediente");
   await getDb().insert(schema.expediente).values({
     id,
     organizationId: session.organizationId,
     title: body.data.title,
     status: "abierto",
+    contactId: body.data.contactId ?? null,
     createdBy: session.userId,
     assignedUserId: canManageTeam(session.role) ? body.data.assignedUserId ?? null : session.userId,
   });
