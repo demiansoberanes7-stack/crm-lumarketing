@@ -17,17 +17,6 @@ export const ACTIVITY_TYPES = [
 export type ActivityType = (typeof ACTIVITY_TYPES)[number]["id"];
 export type ActivityTypeId = ActivityType;
 
-/** Tipos que se muestran como filtros en la rejilla del calendario. */
-export const CALENDAR_FILTER_TYPES = [
-  { id: "tarea", label: "Tarea", color: "#a855f7" },
-  { id: "cita", label: "Cita", color: "#f472b6" },
-  { id: "pago_servicio", label: "Pago", color: "#60a5fa" },
-] as const satisfies ReadonlyArray<{
-  id: ActivityType;
-  label: string;
-  color: string;
-}>;
-
 export const ACTIVITY_TYPE_IDS = ACTIVITY_TYPES.map((item) => item.id) as [
   ActivityType,
   ...ActivityType[],

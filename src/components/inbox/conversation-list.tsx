@@ -14,7 +14,6 @@ import { ChannelBadge } from "@/components/channel-badge";
 import { matchesQuery } from "@/lib/search";
 import { cn } from "@/lib/utils";
 import { useTapAway } from "@/lib/use-tap-away";
-import { ContactAvatar } from "@/components/avatar";
 import { LoadError } from "@/components/load-error";
 import { SwipeHint } from "@/components/swipe-hint";
 import { useSwipeRows } from "@/lib/use-swipe-rows";
@@ -349,12 +348,6 @@ export function ConversationList({
                       active ? "bg-[var(--bg-active)]" : "hover:bg-subtle"
                     )}
                   >
-                    <span className="relative shrink-0">
-                      <ContactAvatar name={c.contact.name} seed={c.contact.id} size="lg" />
-                      {c.windowOpen && (
-                        <span className="absolute bottom-0 right-0 h-[11px] w-[11px] rounded-full border-[2.5px] border-background bg-success" />
-                      )}
-                    </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center justify-between gap-2">
                         <span className="flex min-w-0 items-center gap-1.5">
@@ -367,6 +360,7 @@ export function ConversationList({
                           >
                             {c.contact.name}
                           </span>
+                          {c.windowOpen && <span role="img" aria-label="Se le puede contestar" title="Se le puede contestar" className="h-2 w-2 shrink-0 rounded-full bg-success" />}
                         </span>
                         <span
                           className={cn(

@@ -1,5 +1,5 @@
 import { planBlock } from "@/server/saas/access";
-import { and, desc, eq, isNull, ne } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, ne } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { descNullsLast } from "@/lib/db/order";
@@ -655,6 +655,14 @@ export async function deleteContact(
   // Retirar un cliente del directorio no debe borrar su conversación ni sus
   // mensajes: el hilo conserva el contacto archivado y sigue visible en Inbox.
   return { ok: true, deleted: true };
+}
+
+/** Varios a la vez, con la misma regla que `deleteContact`. Devuelve cuántos salieron de la lista. */
+export async function removeContacts(organizationId: string, ids: string[]): Promise<number> {
+  const C = schema.contact;
+  const rows = await getDb().update(C).set({ archivedAt: new Date(), updatedAt: new Date() })
+    .where(scoped(C.organizationId, organizationId, and(inArray(C.id, ids), isNull(C.archivedAt)))).returning({ id: C.id });
+  return rows.length;
 }
 
 export type AddContactNoteInput = {

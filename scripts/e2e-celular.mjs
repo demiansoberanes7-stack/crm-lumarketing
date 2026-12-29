@@ -101,9 +101,49 @@ try {
   await page.locator("[data-agenda-list]").getByText("Firma de contrato").waitFor();
   await page.waitForFunction(() => !document.querySelector("[data-month-mini]"));
   check("al buscar salen las citas que coinciden, sin elegir el día", (await page.getByText("Visita a Vista Mar").count()) === 0);
-  await toggle().tap();
-  await page.getByRole("button", { name: "Tarea", exact: true }).waitFor();
-  await shot("calendario-filtro");
+  check("el calendario no tiene opciones ni filtros de colores", (await toggle().count()) === 0 && (await page.getByRole("button", { name: "Tarea", exact: true }).count()) === 0 && (await page.getByText(/horarios? libres? para citas/).locator("visible=true").count()) === 0);
+
+  // ── Agendar: pregunta por pregunta, sin saltarse ninguna ni tener que subir a buscarla ──
+  await page.goto("/bookings");
+  await page.getByRole("button", { name: "Agendar aquí" }).tap();
+  const form = page.locator("[data-guided]");
+  const guide = page.locator("[data-form-guide]");
+  await form.waitFor();
+  await page.waitForTimeout(700);
+  const seen = (locator) => locator.evaluate((node) => { const box = node.getBoundingClientRect(); return box.top > 100 && box.top < window.innerHeight * 0.75; });
+  await form.getByRole("button", { name: "Alianza", exact: true }).tap();
+  await page.waitForTimeout(700);
+  const who = form.getByRole("combobox");
+  check("al elegir el tipo sube la pregunta que sigue, sin abrir el teclado", await seen(who) && await page.evaluate(() => !document.activeElement.matches("input")));
+  await who.tap();
+  await form.getByRole("option").first().waitFor();
+  await page.waitForTimeout(900);
+  await shot("cita-1-contacto");
+  // El ✓ del teclado del iPhone quita el foco sin tocar la página.
+  await page.evaluate(() => document.activeElement.blur());
+  await page.waitForTimeout(700);
+  check("el ✓ pasa al día y no se lo salta", /¿Qué día\?/.test(await guide.innerText()), await guide.innerText());
+  check("la lista de contactos se guarda al avanzar", (await form.getByRole("listbox").count()) === 0);
+  check("y el día queda a la vista", await seen(form.getByText("¿Qué día?")));
+  await shot("cita-2-dia");
+  const before = await page.evaluate(() => document.querySelector("[data-guided]").getBoundingClientRect().top);
+  await form.getByRole("button", { name: "Mañana" }).tap();
+  await page.waitForTimeout(900);
+  check("al elegir el día sube la hora", await seen(form.getByText("¿A qué hora empieza?")) && (await page.evaluate(() => document.querySelector("[data-guided]").getBoundingClientRect().top)) < before + 1);
+  await shot("cita-3-hora");
+  const duration = form.getByRole("group", { name: "¿Cuánto dura?" });
+  await duration.getByRole("button", { name: "Otra", exact: true }).tap();
+  const place = await page.evaluate(() => document.querySelector("[data-guided]").getBoundingClientRect().top);
+  await page.waitForTimeout(700);
+  check("«Otra» espera a que se escriban los minutos", Math.abs((await page.evaluate(() => document.querySelector("[data-guided]").getBoundingClientRect().top)) - place) < 2 && await form.getByLabel("Minutos").isVisible());
+  await duration.getByRole("button", { name: "1 h", exact: true }).tap();
+  await page.waitForTimeout(900);
+  check("al elegir la duración quedan a la vista el título y Guardar", await seen(form.getByLabel("Título (opcional)")) && await form.getByRole("button", { name: /^Guardar/ }).evaluate((node) => node.getBoundingClientRect().bottom <= window.innerHeight));
+  await shot("cita-4-final");
+  await who.tap();
+  await form.getByRole("option").first().tap();
+  await page.waitForTimeout(700);
+  check("al elegir el contacto sigue solo al día", /¿Qué día\?/.test(await guide.innerText().catch(() => "")) , await guide.innerText().catch(() => "sin guía"));
 
   // ── Ficha ──
   await page.goto("/prospectos");
@@ -120,6 +160,37 @@ try {
   await page.locator('[data-inline-field="Teléfono"] button').tap();
   await page.waitForTimeout(200);
   check("al corregir, el campo usa todo el ancho", (await page.locator('[data-inline-field="Teléfono"]').boundingBox()).width > 280);
+  check("la ficha del prospecto va sin círculo de iniciales", (await page.getByRole("dialog").locator(".form-dialog-header [aria-hidden]").filter({ hasText: /^[A-Z]{2}$/ }).count()) === 0);
+
+  // ── Prospectos: quien comenta no entra, y se eligen varios para quitarlos ──
+  await query(`insert into contact (id, organization_id, channel, wa_identity, name) values ('ct_coment_${run}', $1, 'comments', 'fbc:9001', 'Quien Comenta'), ('ct_msn_${run}', $1, 'messenger', 'fb:9002', 'Quien Escribe'), ('ct_masa_${run}', $1, 'instagram', 'ig:9003', 'Otra Persona')`, [me.org]);
+  const names = async () => (await call("/api/contacts?estado=prospecto&limit=200")).contacts.map((contact) => contact.name);
+  const listed = await names();
+  check("un comentario no crea un prospecto; un mensaje de Messenger o Instagram sí", !listed.includes("Quien Comenta") && listed.includes("Quien Escribe") && listed.includes("Otra Persona"), listed);
+  await page.goto("/prospectos");
+  await page.getByRole("button", { name: "Seleccionar", exact: true }).tap();
+  await page.getByRole("button", { name: "Elegir a Quien Escribe" }).tap();
+  await page.getByRole("button", { name: "Elegir a Otra Persona" }).tap();
+  const bar = page.getByRole("toolbar", { name: "Elegidos" });
+  check("dice cuántos van", (await bar.innerText()).includes("2 elegidos"), await bar.innerText());
+  check("cabe a lo ancho al elegir", await fits());
+  await shot("prospectos-elegidos");
+  await bar.getByRole("button", { name: "Todos" }).tap();
+  await bar.getByText(`${listed.length} elegidos`).waitFor();
+  await page.getByRole("button", { name: "Elegir a Ana Prueba" }).tap();
+  await bar.getByText(`${listed.length - 1} elegidos`).waitFor();
+  await bar.getByRole("button", { name: "Todos" }).tap();
+  await bar.getByText(`${listed.length} elegidos`).waitFor();
+  await bar.getByRole("button", { name: "Ninguno" }).tap();
+  await page.getByRole("button", { name: "Elegir a Quien Escribe" }).tap();
+  await page.getByRole("button", { name: "Elegir a Otra Persona" }).tap();
+  await bar.getByRole("button", { name: "Eliminar" }).tap();
+  await page.getByRole("button", { name: "Eliminar 2 prospectos" }).tap();
+  await bar.waitFor({ state: "detached" });
+  const left = await names();
+  check("se quitan los elegidos y nadie más", left.length === listed.length - 2 && left.includes("Ana Prueba"), left);
+  const [{ n }] = await query(`select count(*)::int as n from contact where id in ('ct_msn_${run}', 'ct_masa_${run}') and archived_at is not null`);
+  check("se archivan, no se pierden", n === 2, n);
   await page.goto("/contacts");
   await page.getByRole("button", { name: /Ver ficha de Leo Cliente/ }).tap();
   await page.locator("[data-contact-contract]").waitFor();

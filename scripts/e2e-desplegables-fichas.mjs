@@ -147,6 +147,15 @@ await page.locator("[data-supplier-record]").waitFor();
 await page.locator('[data-inline-field="Categoría"]').scrollIntoViewIfNeeded();
 await shot(page, "ficha-proveedor");
 check("proveedor: sin desborde", await fits(page));
+const supplierCard = page.getByRole("dialog", { name: "Ficha de proveedor Luis Proveedor" });
+check("proveedor: mismas secciones que la ficha del prospecto y botones abajo", (await supplierCard.locator(".record-section").count()) === 3 && await supplierCard.locator("[data-supplier-summary]").count() === 1 && await supplierCard.locator(".panel-actions").getByRole("button", { name: "Archivar" }).isVisible());
+await supplierCard.locator("[data-supplier-summary]").scrollIntoViewIfNeeded();
+await shot(page, "ficha-proveedor-arriba");
+await page.setViewportSize({ width: 1280, height: 850 });
+await page.waitForTimeout(300);
+const wideCard = await supplierCard.boundingBox();
+check("proveedor en escritorio: panel a la derecha, de alto completo", wideCard.x + wideCard.width >= 1279 && wideCard.height >= 849 && wideCard.width <= 480, wideCard);
+await shot(page, "ficha-proveedor-escritorio");
 
 console.log("== Computadora: ratón y teclado ==");
 await mouse.goto("/prospectos");

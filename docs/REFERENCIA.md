@@ -324,7 +324,7 @@
 
 | Dirección | Métodos | Acceso |
 | --- | --- | --- |
-| `/api/contacts` | GET, POST | `contacts:access` |
+| `/api/contacts` | GET, POST, DELETE | `contacts:access` |
 | `/api/contacts/[id]` | GET, PATCH, DELETE | `contacts:access` |
 | `/api/contacts/[id]/cierres` | GET, POST | `contacts:access` |
 | `/api/contacts/[id]/notes` | GET, POST | `contacts:access` |

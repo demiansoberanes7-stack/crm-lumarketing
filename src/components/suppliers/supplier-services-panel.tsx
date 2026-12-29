@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { Package } from "lucide-react";
+import { RecordSection } from "@/components/ui/record-sheet";
 import { useCallback, useEffect, useState } from "react";
 import { NumberInput } from "@/components/ui/number-input";
 import { SUPPLY_UNITS, unitName, type SupplierOfferKind } from "@/lib/supplier-offer";
@@ -152,15 +154,14 @@ export function SupplierServicesPanel({ supplierId, canManage }: { supplierId: s
   }
 
   return (
-    <section aria-label="Qué nos vende" data-supplier-services>
-      <header className="mb-3 flex items-center justify-between gap-2">
-        <h3 className="text-sm font-bold">Qué nos vende</h3>
-        {loading ? <span className="text-xs text-muted-foreground">Cargando…</span>
-          : canManage && !formOpen && <AddButton variant="outline" className="min-h-11 md:min-h-8" onClick={() => { resetForm(); setFormOpen(true); }}>Servicio o insumo</AddButton>}
-      </header>
+    <RecordSection
+      icon={Package} title="Qué nos vende" aria-label="Qué nos vende" data-supplier-services
+      aside={loading ? <span className="text-xs text-muted-foreground">Cargando…</span>
+        : canManage && !formOpen && <AddButton variant="outline" className="min-h-11 md:min-h-8" onClick={() => { resetForm(); setFormOpen(true); }}>Servicio o insumo</AddButton>}
+    >
 
       {!loading && services.length === 0 ? (
-        !formOpen && <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">Aún no hay nada. Agrega un servicio que revendes o un insumo que le compras.</p>
+        !formOpen && <p className="rounded-[14px] border border-dashed bg-card p-4 text-sm text-muted-foreground">Aún no hay nada. Agrega un servicio que revendes o un insumo que le compras.</p>
       ) : (
         <ul className="divide-y overflow-hidden rounded-xl border bg-card">
           {services.map((service) => {
@@ -270,7 +271,7 @@ export function SupplierServicesPanel({ supplierId, canManage }: { supplierId: s
         </div>
       )}
       {error && <p className="mt-2 text-xs text-destructive" role="alert">{error}</p>}
-    </section>
+    </RecordSection>
   );
 }
 
