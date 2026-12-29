@@ -510,12 +510,9 @@ function SupplierDetailDialog({
     <InspectorPanel open onClose={onClose} title={`Ficha de proveedor ${supplier.name}`} swipeToClose>
       <section className="flex min-h-0 flex-1 flex-col" aria-label={`Ficha de proveedor ${supplier.name}`}>
         <header className="form-dialog-header">
-          <div className="flex min-w-0 items-center gap-3">
-            <ContactAvatar name={supplier.name} seed={supplier.id} size="lg" />
-            <div className="min-w-0">
-              <h2 className="form-dialog-title truncate">{supplier.name}</h2>
-              <p className="text-sm text-muted-foreground">Ficha del proveedor</p>
-            </div>
+          <div className="min-w-0">
+            <h2 className="form-dialog-title truncate">{supplier.name}</h2>
+            <p className="text-sm text-muted-foreground max-md:text-xs">Ficha del proveedor</p>
           </div>
           <button type="button" aria-label="Cerrar ficha" onClick={onClose} className="flex h-11 w-11 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground"><X className="h-5 w-5" aria-hidden /></button>
         </header>
@@ -524,15 +521,15 @@ function SupplierDetailDialog({
           <RecordHero
             className="mb-3"
             data-supplier-summary
-            lead={<RecordIcon icon={Truck} className="h-12 w-12 rounded-[14px]" />}
-            aside={supplier.rating ? <p aria-label={`${supplier.rating} de 5 estrellas`} className="inline-flex items-center gap-1 text-base font-bold"><Star className="h-4 w-4 fill-current" aria-hidden />{supplier.rating}</p> : null}
+            lead={<RecordIcon icon={Truck} className="h-12 w-12 rounded-[14px] max-md:h-10 max-md:w-10" />}
+            aside={supplier.rating ? <p aria-label={`${supplier.rating} de 5 estrellas`} className="inline-flex items-center gap-1 text-base font-bold max-md:text-sm"><Star className="h-4 w-4 fill-current" aria-hidden />{supplier.rating}</p> : null}
             footer={supplier.category || supplier.archivedAt ? <>
               {supplier.category && <Pill>{categoryLabel(categories, supplier.category)}</Pill>}
               {supplier.archivedAt && <Pill tone="warning">Archivado</Pill>}
             </> : null}
           >
             <p className="text-xs text-text-2">Servicio o producto</p>
-            <p className="break-words text-lg font-bold leading-snug">{supplier.contactName || "Sin capturar"}</p>
+            <p className="break-words text-lg font-bold leading-snug max-md:text-[15px]">{supplier.contactName || "Sin capturar"}</p>
           </RecordHero>
 
           <SupplierServicesPanel supplierId={supplier.id} canManage={canManageServices} />

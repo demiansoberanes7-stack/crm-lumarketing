@@ -158,7 +158,6 @@ function BookingsBoard({ formOpen, setFormOpen, query, onFound }: {
   // true solo cuando el operador movió el rango a mano: es lo que impide que el
   // `today` del servidor le devuelva la vista a agosto mientras mira octubre.
   const touched = useRef(false);
-  const formAnchor = useRef<HTMLDivElement>(null);
 
   // Depende del tramo y no del día: moverse dentro del mismo mes no vuelve a pedir todo.
   const { from, to } = rangeForView(anchor, view);
@@ -229,12 +228,6 @@ function BookingsBoard({ formOpen, setFormOpen, query, onFound }: {
   useEffect(() => {
     void refresh();
   }, [refresh]);
-
-  // El alta vive arriba de la rejilla: al elegir un día más abajo, sobre todo en
-  // el teléfono, se abriría fuera de la vista.
-  useEffect(() => {
-    if (preset) formAnchor.current?.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-  }, [preset]);
 
   // La agenda también la mueve la IA: SSE mantiene la vista viva.
   useEvents({ onBookingUpdated: () => void refresh() });
@@ -427,7 +420,7 @@ function BookingsBoard({ formOpen, setFormOpen, query, onFound }: {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className={`flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between ${phone && !formOpen ? "hidden" : ""}`}>
+      <div className={`flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between ${phone ? "hidden" : ""}`}>
         {!phone && <div className="flex flex-wrap items-center gap-1">
           <Button
             size="icon"
@@ -477,9 +470,7 @@ function BookingsBoard({ formOpen, setFormOpen, query, onFound }: {
               {v.label}
             </Button>
           ))}
-          {formOpen
-            ? <Button size="sm" variant="outline" onClick={() => setFormOpen(false)}>Cerrar formulario</Button>
-            : !phone && <AddButton onClick={() => setFormOpen(true)}>Agregar cita</AddButton>}
+          {!phone && <AddButton onClick={() => setFormOpen(true)}>Agregar cita</AddButton>}
         </div>
       </div>
 
@@ -492,14 +483,13 @@ function BookingsBoard({ formOpen, setFormOpen, query, onFound }: {
         · hora de {timezone.split("/").pop()!.replace(/_/g, " ")}
       </p>
 
-      {error && (
+      {error && !formOpen && (
         <p role="alert" className="text-sm text-destructive">
           {error}
         </p>
       )}
 
       {formOpen && (
-        <div ref={formAnchor} className="scroll-mt-4">
           <AgendaForm
             timezone={timezone}
             weeklyHours={weeklyHours}
@@ -515,7 +505,6 @@ function BookingsBoard({ formOpen, setFormOpen, query, onFound }: {
             }}
             onSubmit={create}
           />
-        </div>
       )}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
