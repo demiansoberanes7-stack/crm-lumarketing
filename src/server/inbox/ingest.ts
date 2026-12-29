@@ -529,6 +529,7 @@ export async function ingestInboundMessage(input: {
       contactId: contact.id,
       conversationId: conversation.id,
       referral: input.referral,
+      dedupeKey: `msg:${input.waMessageId}`,
       occurredAt: toDate(input.timestamp),
     });
   }

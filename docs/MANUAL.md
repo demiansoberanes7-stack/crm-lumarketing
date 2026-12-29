@@ -45,7 +45,7 @@ o renombrar módulos en Ajustes.
 | --- | --- | --- |
 | Inicio | `/inicio` | Pendientes del día y asistente que entiende frases como «agrega nota a Juan: pidió informes». Si el nombre no existe o está repetido, pregunta antes de cambiar algo. Con «Conocimiento», administración carga hasta 10 archivos .md que la IA de consultas usa para contestar a todo el equipo |
 | Notificaciones | `/notificaciones` | Avisos del CRM con sus preferencias por persona. Se abre desde la campana. Un asesor solo recibe lo de sus clientes. Guía: [notificaciones.md](notificaciones.md) |
-| Dashboard | `/dashboard` | Cifras del negocio con filtro por asesor y gráfica de evolución. «Captación de prospectos» dice por canal, campaña y asesor cuántos entraron, con seguimiento, calificados, con cita y cerrados, y filtra por inmueble y segmento. El asesor ve solo lo suyo. Con `reportes`, administración tiene «Reporte»: comparación con el periodo anterior, costo y ganancia por campaña, descarga para Excel y envío por correo diario, semanal o mensual |
+| Dashboard | `/dashboard` | Cifras del negocio con filtro por asesor y gráfica de evolución. «Captación de prospectos» dice por canal, campaña y asesor cuántos entraron, con seguimiento, calificados, con cita y cerrados, y filtra por inmueble y segmento. El asesor ve solo lo suyo. Con `reportes`, administración tiene «Reporte»: comparación con el periodo anterior, costo y ganancia por campaña, descarga para Excel y envío por correo diario, semanal o mensual. «Del anuncio a la venta» sigue cada campaña hasta el cobro, con embudo, vendedores, rentabilidad de proyectos y calidad de datos; cada número abre sus registros. Reglas en [trazabilidad.md](trazabilidad.md) |
 
 ### Operación
 
@@ -57,7 +57,7 @@ o renombrar módulos en Ajustes.
 | Pipeline | `/pipeline` | Embudo en tablero. Cada tipo de contacto (Exclusiva, Venta, Renta) tiene el suyo |
 | Agente IA | `/agent` | Personalidad, conocimientos y límites del agente. En «Capacidades» se enciende o apaga la IA por canal. Solo el propietario |
 | Prospectos | `/prospectos` | Personas que todavía no compran. Pasan a Clientes con «Convertir a cliente» y pueden regresar |
-| Clientes | `/contacts` | Cartera, ficha, notas, consentimientos y datos para contratos. Con `salud`, «Salud de clientes» ordena por quién necesita atención, de 0 a 100 y con su porqué: tiempo de respuesta, actividad, constancia, seguimientos cumplidos e interés, todo con lo que el CRM ya registra. En cada ficha, «Marcar cierre» dice que la operación se concretó; es lo que cuentan el Dashboard, el reparto y los reportes |
+| Clientes | `/contacts` | Cartera, ficha, notas, consentimientos y datos para contratos. Con `salud`, «Salud de clientes» ordena por quién necesita atención, de 0 a 100 y con su porqué: tiempo de respuesta, actividad, constancia, seguimientos cumplidos e interés, todo con lo que el CRM ya registra. En cada ficha, «Marcar cierre» dice que la operación se concretó (aceptar una cotización o cerrar un expediente lo marca solo); es lo que cuentan el Dashboard, el reparto y los reportes |
 | Calendario | `/bookings` | Citas. Al tocar un día se ven todas y se pueden borrar. Desde una cita se abre el WhatsApp del cliente. En el celular es una lista de citas por día |
 
 Exclusiva, Venta y Renta son etiquetas con nombre editable. No deciden si alguien es

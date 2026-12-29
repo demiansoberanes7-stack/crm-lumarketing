@@ -1,4 +1,5 @@
 import { IG_PREFIX } from "@/server/inbox/identity";
+import { readReferral } from "@/server/attribution/referral";
 import { ingestInboundMessage } from "@/server/inbox/ingest";
 import { zernioAudioMedia } from "@/server/voice/zernio-media";
 import { isChannelEnabled } from "@/server/channels/enabled";
@@ -126,6 +127,7 @@ export async function processZernioEvent(payload: unknown): Promise<void> {
     media,
     timestamp: zernioSentAtSeconds(evt.message?.sentAt),
     threadRef: evt.message?.conversationId ?? null,
+    referral: readReferral(evt.metadata?.referral, evt.metadata?.ad),
   });
 }
 
@@ -138,10 +140,12 @@ type MetaIgPayload = {
       sender?: { id?: string };
       recipient?: { id?: string };
       timestamp?: number;
+      referral?: unknown;
       message?: {
         mid?: string;
         text?: string;
         is_echo?: boolean;
+        referral?: unknown;
       };
     }>;
   }>;
@@ -203,6 +207,7 @@ export async function processMetaInstagramPayload(
           m.timestamp ? Math.floor(m.timestamp / 1000) : Math.floor(Date.now() / 1000)
         ),
         threadRef: null,
+        referral: readReferral(m.message.referral, m.referral),
       });
     }
   }

@@ -68,6 +68,13 @@ export interface Ga4Metrics {
   daily: Array<{ date: string; sessions: number }>;
   /** Top de ciudades por sesiones (últimos 30 días). */
   cities: Array<{ name: string; region: string; sessions: number }>;
+  /** Primera página de cada visita. */
+  landings: Array<{ path: string; sessions: number }>;
+  campaigns: Array<{ name: string; source: string; sessions: number }>;
+  /** Cuántas veces pasó cada evento medido en el sitio. */
+  events: Array<{ name: string; count: number }>;
+  /** Lo que Google no entregó en esta lectura: se dice, no se muestra en cero. */
+  missing: string[];
 }
 
 export class Ga4Error extends Error {
@@ -287,7 +294,7 @@ export async function readGa4Metrics(creds: Ga4Credentials, period = "30d"): Pro
 
   // allSettled (no all): si un reporte falla por cuota o un campo inválido,
   // los demás siguen y el dashboard muestra lo que sí se pudo leer.
-  const [totals, bySource, daily, byCity] = await Promise.allSettled([
+  const [totals, bySource, daily, byCity, byLanding, byCampaign, byEvent] = await Promise.allSettled([
     runReport(creds, {
       dateRanges: [dateRange],
       metrics: [{ name: "sessions" }, { name: "totalUsers" }, { name: "newUsers" }, { name: "bounceRate" }],
@@ -314,9 +321,35 @@ export async function readGa4Metrics(creds: Ga4Credentials, period = "30d"): Pro
       orderBys: [{ metric: { metricName: "sessions" }, desc: true }],
       limit: 10,
     }),
+    runReport(creds, {
+      dateRanges: [dateRange],
+      dimensions: [{ name: "landingPage" }],
+      metrics: [{ name: "sessions" }],
+      orderBys: [{ metric: { metricName: "sessions" }, desc: true }],
+      limit: 10,
+    }),
+    runReport(creds, {
+      dateRanges: [dateRange],
+      dimensions: [{ name: "sessionCampaignName" }, { name: "sessionSourceMedium" }],
+      metrics: [{ name: "sessions" }],
+      orderBys: [{ metric: { metricName: "sessions" }, desc: true }],
+      limit: 15,
+    }),
+    runReport(creds, {
+      dateRanges: [dateRange],
+      dimensions: [{ name: "eventName" }],
+      metrics: [{ name: "eventCount" }],
+      orderBys: [{ metric: { metricName: "eventCount" }, desc: true }],
+      limit: 15,
+    }),
   ]);
+  // Sin los totales no hay lectura: un cero parecería un dato de Google.
+  if (totals.status === "rejected") throw totals.reason;
+  const rowsOf = (result: PromiseSettledResult<RunReportResponse>) => (result.status === "fulfilled" ? result.value.rows ?? [] : []);
+  const missing = ([["Fuentes", bySource], ["Sesiones por día", daily], ["Ciudades", byCity], ["Páginas de entrada", byLanding], ["Campañas", byCampaign], ["Eventos", byEvent]] as const)
+    .flatMap(([name, result]) => (result.status === "rejected" ? [name] : []));
 
-  const totalsRow = (totals.status === "fulfilled" ? totals.value.rows?.[0]?.metricValues : undefined) ?? [];
+  const totalsRow = totals.value.rows?.[0]?.metricValues ?? [];
   const sourceRows = bySource.status === "fulfilled" ? bySource.value.rows ?? [] : [];
   const dailyRows = daily.status === "fulfilled" ? daily.value.rows ?? [] : [];
   const cityRows = byCity.status === "fulfilled" ? byCity.value.rows ?? [] : [];
@@ -342,6 +375,11 @@ export async function readGa4Metrics(creds: Ga4Credentials, period = "30d"): Pro
       }))
       // GA4 reporta "(not set)" cuando no puede geolocalizar: no es una ciudad.
       .filter((c) => c.name && c.name !== "(not set)"),
+    landings: rowsOf(byLanding).map((row) => ({ path: row.dimensionValues?.[0]?.value || "/", sessions: number(row.metricValues[0]?.value) })).filter((row) => row.path !== "(not set)"),
+    // Directo, orgánico y referencia llegan entre paréntesis: no son campañas.
+    campaigns: rowsOf(byCampaign).map((row) => ({ name: row.dimensionValues?.[0]?.value ?? "", source: row.dimensionValues?.[1]?.value ?? "", sessions: number(row.metricValues[0]?.value) })).filter((row) => row.name && !row.name.startsWith("(")),
+    events: rowsOf(byEvent).map((row) => ({ name: row.dimensionValues?.[0]?.value ?? "", count: number(row.metricValues[0]?.value) })).filter((row) => row.name),
+    missing,
   };
 
   metricsCache.set(cacheKey, { value, expiresAt: Date.now() + METRICS_TTL_MS });

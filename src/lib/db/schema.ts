@@ -1396,6 +1396,12 @@ export const conversionEvent = pgTable(
     error: text("error"),
     fbTraceId: varchar("fb_trace_id", { length: 255 }),
     sentAt: timestamp("sent_at"),
+    attempts: integer("attempts").notNull().default(0),
+    /** Cuándo toca el siguiente intento; vacío = ya terminó. */
+    nextRunAt: timestamp("next_run_at"),
+    customData: jsonb("custom_data").$type<Record<string, unknown>>(),
+    /** Cuándo pasó de verdad: un reintento reporta esta hora, no la suya. */
+    occurredAt: timestamp("occurred_at"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (t) => [
@@ -1408,6 +1414,7 @@ export const conversionEvent = pgTable(
       t.organizationId,
       t.createdAt
     ),
+    index("conversion_event_retry_idx").on(t.nextRunAt).where(sql`${t.nextRunAt} IS NOT NULL`),
   ]
 );
 
@@ -1460,6 +1467,9 @@ export const metaFormLead = pgTable(
     campaignId: varchar("campaign_id", { length: 64 }),
     campaignName: varchar("campaign_name", { length: 255 }),
     adName: varchar("ad_name", { length: 255 }),
+    adId: varchar("ad_id", { length: 64 }),
+    adSetId: varchar("ad_set_id", { length: 64 }),
+    adSetName: varchar("ad_set_name", { length: 255 }),
     platform: varchar("platform", { length: 20 }),
     answers: jsonb("answers").$type<{ name: string; values: string[] }[]>(),
     /** Envío de la herramienta de pruebas de Meta: entra, pero no se le reporta. */
@@ -2331,6 +2341,9 @@ export const quote = pgTable(
       () => contact.id,
       { onDelete: "set null" }
     ),
+    /** Oportunidad que originó la cotización: al aceptarla, esa es la que se gana. */
+    leadId: varchar("lead_id", { length: 255 }).references((): AnyPgColumn => lead.id, { onDelete: "set null" }),
+    acceptedAt: timestamp("accepted_at"),
     /**
      * Teléfono del cliente tal y como lo quiere la cotización. Es de la
      * cotización, no del contacto: el contacto puede no existir (cotización a
@@ -2368,6 +2381,7 @@ export const quote = pgTable(
     uniqueIndex("quote_org_number_uq").on(t.organizationId, t.quoteNumber),
     index("quote_org_idx").on(t.organizationId),
     index("quote_contact_idx").on(t.contactId),
+    index("quote_lead_idx").on(t.leadId),
   ]
 );
 
@@ -2386,7 +2400,6 @@ export const quoteItem = pgTable(
     id: varchar("id", { length: 255 }).primaryKey(),
     organizationId: varchar("organization_id", { length: 255 })
       .notNull()
-      .references(() => organization.id, { onDelete: "cascade" })
       .references(() => organization.id, { onDelete: "cascade" }),
     quoteId: varchar("quote_id", { length: 255 })
       .notNull()
@@ -2608,6 +2621,9 @@ export const expediente = pgTable(
     status: varchar("status", { length: 20 }).notNull().default("abierto"),
     /** Lo que se ganará en la negociación, en centavos. Solo administración. */
     expectedGainCents: money("expected_gain_cents"),
+    /** Cliente de la negociación: une su cierre con la campaña que lo trajo. */
+    contactId: varchar("contact_id", { length: 255 }).references(() => contact.id, { onDelete: "set null" }),
+    closedAt: timestamp("closed_at"),
     createdBy: varchar("created_by", { length: 255 }).references(
       () => user.id,
       { onDelete: "set null" }
@@ -2621,6 +2637,7 @@ export const expediente = pgTable(
   },
   (t) => [
     index("expediente_org_idx").on(t.organizationId),
+    index("expediente_contact_idx").on(t.contactId),
     index("expediente_org_assigned_user_idx").on(t.organizationId, t.assignedUserId),
   ]
 );
@@ -2792,6 +2809,8 @@ export const expense = pgTable(
     proveedor: varchar("proveedor", { length: 255 }),
     /** Moneda del monto. Los totales se dan por moneda, nunca convertidos. */
     currency: varchar("currency", { length: 10 }).notNull().default("MXN"),
+    /** El proveedor del catálogo, cuando el nombre escrito coincide con uno solo. */
+    supplierId: varchar("supplier_id", { length: 255 }).references((): AnyPgColumn => supplier.id, { onDelete: "set null" }),
     monto:   money("monto").notNull(),
     metodo: varchar("metodo", { length: 50 }).notNull(),
     referencia: varchar("referencia", { length: 255 }),
@@ -2807,6 +2826,7 @@ export const expense = pgTable(
     index("expense_org_idx").on(t.organizationId),
     index("expense_fecha_idx").on(t.fecha),
     index("expense_categoria_idx").on(t.categoria),
+    index("expense_supplier_idx").on(t.supplierId),
     index("expense_org_expediente_idx").on(t.organizationId, t.expedienteId),
     index("expense_org_project_idx").on(t.organizationId, t.projectId),
   ]
@@ -3365,9 +3385,11 @@ export const adCreative = pgTable(
     headline: varchar("headline", { length: 512 }),
     body: text("body"),
     mediaUrl: varchar("media_url", { length: 1024 }),
+    status: varchar("status", { length: 30 }),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
-  (t) => [index("ad_creative_campaign_idx").on(t.campaignId)]
+  (t) => [index("ad_creative_campaign_idx").on(t.campaignId), uniqueIndex("ad_creative_org_external_uq").on(t.organizationId, t.externalId).where(sql`${t.externalId} IS NOT NULL`)]
 );
 
 /** Ofertas comerciales (descuentos, promociones) con vigencia. */
@@ -3479,6 +3501,18 @@ export const attributionEvent = pgTable(
     utmContent: varchar("utm_content", { length: 255 }),
     utmTerm: varchar("utm_term", { length: 255 }),
     clickId: varchar("click_id", { length: 255 }),
+    clickIdType: varchar("click_id_type", { length: 20 }),
+    /** Números que entrega la plataforma, tal cual. Vacío = no lo entregó: nunca se completa a mano. */
+    platform: varchar("platform", { length: 30 }),
+    campaignExternalId: varchar("campaign_external_id", { length: 64 }),
+    adSetExternalId: varchar("ad_set_external_id", { length: 64 }),
+    adExternalId: varchar("ad_external_id", { length: 64 }),
+    adName: varchar("ad_name", { length: 255 }),
+    formExternalId: varchar("form_external_id", { length: 64 }),
+    leadExternalId: varchar("lead_external_id", { length: 255 }),
+    landingPath: varchar("landing_path", { length: 512 }),
+    /** Una por mensaje, formulario o solicitud: el reintento de un webhook no suma otro toque. */
+    dedupeKey: varchar("dedupe_key", { length: 255 }),
     occurredAt: timestamp("occurred_at").notNull().defaultNow(),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
@@ -3495,10 +3529,36 @@ export const attributionEvent = pgTable(
     uniqueIndex("attribution_event_first_uq")
       .on(t.organizationId, t.contactId)
       .where(sql`touch_type = 'first'`),
+    uniqueIndex("attribution_event_dedupe_uq").on(t.organizationId, t.dedupeKey).where(sql`${t.dedupeKey} IS NOT NULL`),
+    index("attribution_event_org_ad_idx").on(t.organizationId, t.adExternalId).where(sql`${t.adExternalId} IS NOT NULL`),
   ]
 );
 
 /** Actividades comerciales de prospección (llamadas, correos, visitas…). */
+/**
+ * Lo que una persona decidió sobre dos contactos que parecen el mismo. No se
+ * fusionan: los reportes los cuentan como una persona y cada uno conserva su
+ * historial. `a` siempre es el id menor, para que el par exista una sola vez.
+ */
+export const contactMatch = pgTable(
+  "contact_match",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
+    contactAId: varchar("contact_a_id", { length: 255 }).notNull().references(() => contact.id, { onDelete: "cascade" }),
+    contactBId: varchar("contact_b_id", { length: 255 }).notNull().references(() => contact.id, { onDelete: "cascade" }),
+    decision: varchar("decision", { length: 20 }).$type<"misma_persona" | "distintas">().notNull(),
+    signals: jsonb("signals").$type<string[]>().notNull().default([]),
+    decidedBy: varchar("decided_by", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
+    decidedAt: timestamp("decided_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("contact_match_pair_uq").on(t.organizationId, t.contactAId, t.contactBId),
+    check("contact_match_order_check", sql`${t.contactAId} < ${t.contactBId}`),
+    check("contact_match_decision_check", sql`${t.decision} in ('misma_persona', 'distintas')`),
+  ]
+);
+
 export const activityEvent = pgTable(
   "activity_event",
   {
@@ -4993,6 +5053,11 @@ export const appEvent = pgTable(
     attempts: integer("attempts").notNull().default(0),
     runAt: timestamp("run_at").notNull().defaultNow(),
     lastError: varchar("last_error", { length: 500 }),
+    /** Quién lo originó: crm, meta, google, web. */
+    source: varchar("source", { length: 40 }).notNull().default("crm"),
+    /** Cuándo pasó en su origen; `created_at` es cuándo lo recibió el CRM. */
+    occurredAt: timestamp("occurred_at"),
+    errorHistory: jsonb("error_history").$type<{ at: string; error: string }[]>().notNull().default([]),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     processedAt: timestamp("processed_at"),
   },

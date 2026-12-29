@@ -4,7 +4,8 @@ vi.mock("@/lib/db", () => ({ getDb: vi.fn(), schema: {} }));
 
 import { MetaApiError } from "@/lib/meta/client";
 import { isTestLead, parseFormLead, questionLabel } from "@/lib/meta-form-lead";
-import { buildFormLeadEvent, formLeadStageFor, isPermanent } from "@/server/meta-leads/events";
+import { isPermanent } from "@/server/meta-leads/permanent";
+import { buildFormLeadEvent, formLeadStageFor } from "@/server/meta-leads/events";
 
 const context = { formName: "Casas Norte", campaignName: "Verano", adName: "Video 1", platform: "ig" };
 const answer = (name: string, ...values: string[]) => ({ name, values });
