@@ -1,3 +1,4 @@
+import { openLeadOf } from "@/server/leads/sale";
 import { notifySoon } from "@/server/notifications/events";
 import { toContactType } from "@/lib/contact-type-labels";
 import { mine } from "@/server/auth/advisor-scope";
@@ -80,6 +81,7 @@ export async function createPropertyOffer(input: {
       code,
       contactId: input.contactId,
       propertyId: input.propertyId,
+      leadId: await openLeadOf(input.organizationId, input.contactId, tx),
       advisorUserId: advisorUserId ?? null,
       status: "negociacion",
       currency: property.currency,

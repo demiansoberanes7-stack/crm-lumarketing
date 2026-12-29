@@ -90,9 +90,14 @@ export async function loadTrace(organizationId: string, range: { from: number; t
       from quote q where q.organization_id = ${org} and q.archived_at is null
         and (q.contact_id in ${ids} ${advisorId ? sql`` : sql`or (q.contact_id is null and ((${inside("q.accepted_at")}) or (q.status = 'sent' and ${inside("q.created_at")})))`})`);
     const closings = await db.execute<TraceMoney>(sql`
-      select e.id, e.contact_id as "contactId", ${ms("e.closed_at")} as at, ${money ? sql`g.cents` : sql`null::float8`} as cents, ${money ? sql`coalesce(g.currency, 'MXN')` : sql`'MXN'`} as currency, 'Negociación ' || e.title as label
+      select e.id, e.contact_id as "contactId", ${ms("e.closed_at")} as at, ${money ? sql`g.cents` : sql`null::float8`} as cents, ${money ? sql`coalesce(g.currency, 'MXN')` : sql`'MXN'`} as currency, 'Negociación ' || e.title as label, '/expedientes' as href
       from expediente e ${money ? sql`left join lateral (select p.currency, sum(p.monto)::float8 as cents from payment p where p.organization_id = ${org} and p.expediente_id = e.id group by 1 order by p.currency = 'MXN' desc, 1 limit 1) g on true` : sql``} where e.organization_id = ${org} and e.status = 'cerrado' and e.closed_at is not null
-        and (e.contact_id in ${ids} ${advisorId ? sql`` : sql`or (e.contact_id is null and ${inside("e.closed_at")})`})`);
+        and (e.contact_id in ${ids} ${advisorId ? sql`` : sql`or (e.contact_id is null and ${inside("e.closed_at")})`})
+      union all
+      -- Cierre registrado a mano: vale lo que se va a cobrar por él, no el precio de la propiedad. Con cotización, la venta es la cotización.
+      select k.id, k.contact_id, ${ms("k.closed_at")}, ${money ? sql`(select sum(h.total_amount)::float8 from charge h where h.organization_id = ${org} and h.closing_id = k.id and h.status <> 'cancelado')` : sql`null::float8`}, k.currency, 'Cierre' || coalesce(' de ' || y.name, ''), '/contacts?contact=' || k.contact_id
+      from closing k left join catalog_product y on y.id = k.product_id and y.organization_id = ${org}
+      where k.organization_id = ${org} and k.voided_at is null and k.quote_id is null and k.contact_id in ${ids}`);
     const payments = money ? await db.execute<TraceMoney>(sql`
       select * from (
         select p.id, ${paymentContact} as "contactId", ${ms("p.fecha")} as at, p.monto::float8 as cents, p.currency, coalesce(nullif(trim(p.referencia), ''), ch.concept, 'Pago') as label

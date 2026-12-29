@@ -541,10 +541,6 @@ export async function updateContact(
     if (input.isCustomer && !current.customerStatus) set.customerStatus = "activo";
     if (!input.isCustomer) set.customerStatus = null;
   }
-  if (input.closed !== undefined && input.closed !== Boolean(current.closedAt)) {
-    set.closedAt = input.closed ? new Date() : null;
-    set.closedBy = input.closed ? input.actorUserId ?? null : null;
-  }
   if (input.contactType !== undefined) set.contactType = input.contactType;
   if (input.customerStatus !== undefined) set.customerStatus = input.customerStatus;
   if (input.commissionRateBps !== undefined) set.commissionRateBps = input.commissionRateBps;
@@ -606,7 +602,9 @@ export async function updateContact(
       return { ok: false, code: "no_stage", message: "No se pudo abrir la oportunidad; el borrador se conservó." };
     }
   }
-  if ("closedAt" in set) (await import("@/server/dashboard/query")).forgetDashboard(input.organizationId);
+  if (input.closed !== undefined && input.closed !== Boolean(current.closedAt)) {
+    await (await import("@/server/closings/service")).setContactClosed(input.organizationId, input.actorUserId ?? null, input.contactId, input.closed);
+  }
   if (assignmentChanged) notifyAssignment(input);
   if (input.isCustomer && !current.customerSince) {
     await queueFormLeadEvents(input.organizationId, input.contactId, "cliente");

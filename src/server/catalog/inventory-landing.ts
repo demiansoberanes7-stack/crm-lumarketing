@@ -39,7 +39,17 @@ function acceptsSubmissions(metadata: Record<string, unknown> | null): boolean {
   return isEnabled(metadata) && (metadata?.[KEY] as { submissions?: unknown }).submissions === true;
 }
 
-function whatsappOf(metadata: Record<string, unknown> | null): string {
+/** Recibir a quien quiera ser asesor: apagado hasta que administración lo encienda, y solo con la página encendida. */
+function acceptsAdvisors(metadata: Record<string, unknown> | null): boolean {
+  return isEnabled(metadata) && (metadata?.[KEY] as { recruits?: unknown }).recruits === true;
+}
+
+/** A quién le escriben cuando el asesor no guardó el suyo: el teléfono de la marca. Lo que alguien haya guardado antes queda de respaldo. */
+function whatsappOf(brandPhone: string, metadata: Record<string, unknown> | null): string {
+  return landingWhatsapp(brandPhone) || savedWhatsapp(metadata);
+}
+
+function savedWhatsapp(metadata: Record<string, unknown> | null): string {
   return landingWhatsapp((metadata?.[KEY] as { whatsapp?: unknown } | undefined)?.whatsapp);
 }
 
@@ -58,11 +68,12 @@ export async function getInventoryLanding(organizationId: string): Promise<Inven
   ]);
   const enabled = isEnabled(metadata);
   const path = inventoryLandingPath(rows[0]?.slug || organizationId);
-  const name = enabled ? (await getBusinessSettings(organizationId)).companyName || (metadata?.branding as { name?: string } | undefined)?.name?.trim() || rows[0]?.name || "catalogo" : "";
-  return { enabled, short: enabled ? await catalogShortPath(organizationId, name) : path, submissions: acceptsSubmissions(metadata), whatsapp: whatsappOf(metadata), analyticsId: analyticsOf(metadata), path };
+  const brand = await getBusinessSettings(organizationId);
+  const name = enabled ? brand.companyName || (metadata?.branding as { name?: string } | undefined)?.name?.trim() || rows[0]?.name || "catalogo" : "";
+  return { enabled, short: enabled ? await catalogShortPath(organizationId, name) : path, submissions: acceptsSubmissions(metadata), recruits: acceptsAdvisors(metadata), whatsapp: whatsappOf(brand.phone, metadata), analyticsId: analyticsOf(metadata), path };
 }
 
-export async function saveInventoryLanding(organizationId: string, change: { enabled?: boolean; submissions?: boolean; whatsapp?: string; analyticsId?: string }): Promise<void> {
+export async function saveInventoryLanding(organizationId: string, change: { enabled?: boolean; submissions?: boolean; recruits?: boolean; whatsapp?: string; analyticsId?: string }): Promise<void> {
   await updateOrganizationMetadata(organizationId, (metadata) => {
     metadata[KEY] = { ...(metadata[KEY] as object | undefined), ...change };
   });
@@ -92,7 +103,8 @@ export const resolveLandingBusiness = cache(async (slug: string) => {
     branding,
     logoUrl: landingLogo(business.logoUrl),
     mode,
-    whatsapp: whatsappOf(metadata),
+    whatsapp: whatsappOf(business.phone, metadata),
+    recruits: acceptsAdvisors(metadata),
     analyticsId: analyticsOf(metadata),
     submissions: mode !== "productos" && acceptsSubmissions(metadata),
   };

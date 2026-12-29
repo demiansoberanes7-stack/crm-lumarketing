@@ -1,5 +1,6 @@
 "use client";
 
+import { RegisterClosing } from "@/components/closings/closings-card";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CheckCircle, Pencil, X, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -455,6 +456,7 @@ export function QuoteDetail({
           )}
         </div>
 
+        {quote.status === "accepted" && quote.contactId && <div className="mb-4"><RegisterClosing contactId={quote.contactId} contactName={quote.contactName ?? "Cliente"} prefill={{ quoteId, amountCents: quote.total, currency: quote.currency }} /></div>}
         {editing && <NewQuoteDialog initial={quote} onClose={() => setEditing(false)} onCreated={() => { setEditing(false); setRevision((r) => r + 1); onUpdated(); }} />}
         {quote.message && <p className="mb-3 whitespace-pre-wrap text-sm">{quote.message}</p>}
         <div className="mb-3 text-sm text-muted-foreground">

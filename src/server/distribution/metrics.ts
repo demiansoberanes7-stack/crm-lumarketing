@@ -1,3 +1,4 @@
+import { closedDeals } from "@/server/closings/deals";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { EMPTY_METRICS, type AdvisorMetrics, type Distribution } from "@/lib/lead-distribution";
@@ -76,8 +77,8 @@ export async function advisorMetrics(organizationId: string, schedule: Distribut
           filter (where assigned_at > ${now} - interval '90 days' and first_at is not null) as response
       from seen group by 1
     ), closed as (
-      select assigned_user_id as user_id, count(*)::int as won from contact
-      where organization_id = ${organizationId} and archived_at is null and closed_at > ${now} - interval '90 days' group by 1
+      select d.advisor_id as user_id, count(*)::int as won from ${closedDeals(organizationId)} d
+      where d.advisor_id is not null and d.closed_at > ${now} - interval '90 days' group by 1
     ), tasks as (
       select assignee_id as user_id, count(*)::int as due, count(*) filter (where estado = 'terminado')::int as done from project_task
       where organization_id = ${organizationId} and archived_at is null and due_date between ${now} - interval '90 days' and ${now} group by 1

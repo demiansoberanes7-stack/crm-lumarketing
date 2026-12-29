@@ -1,6 +1,6 @@
 # Modelo de datos
 
-Actualizado el 29 de diciembre de 2026 con la migración `0198`.
+Actualizado el 29 de diciembre de 2026 con la migración `0199`.
 La lista completa de tablas está en la [referencia técnica](REFERENCIA.md#tablas). Aquí se
 explica cómo se conectan las del ciclo comercial y qué límites tienen.
 
@@ -41,14 +41,17 @@ erDiagram
 - Una persona puede tener varias oportunidades (`lead`). `is_primary` marca la principal.
 - La cotización cuelga del contacto y, si tiene una, de su oportunidad (`lead_id`). `accepted_at`
   es la fecha de la venta. La oferta solo cuelga del contacto.
-- El cierre es `contact.closed_at`: cabe uno por contacto y no guarda propiedad ni monto.
+- El cierre es la tabla `closing`: varios por contacto, con oportunidad, propiedad, oferta o cotización,
+  asesor, monto y moneda. Los cobros apuntan a él (`charge.closing_id`). Quitarlo lo anula (`voided_at`).
+  `contact.closed_at` queda como resumen del último vigente. Dashboard, reportes y Comercial cuentan con
+  `closedDeals()`: los cierres y, de respaldo, el contacto marcado por una cotización que aún no tiene el suyo.
 - `expediente` puede apuntar a un contacto (`contact_id`) y guarda `closed_at`. No apunta a propiedad
   ni proyecto.
 - `attribution_event` guarda de qué campaña llegó cada contacto y `contact_match`, si dos fichas son la
   misma persona. Ver [trazabilidad](trazabilidad.md).
 - Un expediente recibe un solo ingreso, a propósito: es la ganancia de la negociación cerrada.
 - Una cotización aceptada crea proyecto, orden de servicio y cobro en la misma operación.
-  Una oferta aceptada solo cambia su estado.
+  Una oferta aceptada cambia su estado y ofrece «Registrar cierre» con sus datos; no lo registra sola.
 
 ## Dinero
 
@@ -93,5 +96,6 @@ erDiagram
   etapas y consentimientos. Otras 16, como cobros, pagos y cotizaciones, se conservan sin nombre.
   Desde la ficha se archiva; solo Limpieza de datos borra.
 - Una propiedad con ofertas no se puede borrar: se retira.
+- Un cliente con cierres no se puede borrar: se archiva, o se incluyen sus cierres en la limpieza.
 - `expediente_documento` y `expediente_folder` guardan a su dueño en `scope` y `owner_id`, sin
   llave foránea. La ruta que borra al dueño debe borrar también sus archivos.

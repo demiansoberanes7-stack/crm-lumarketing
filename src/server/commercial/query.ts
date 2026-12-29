@@ -1,3 +1,4 @@
+import { closedDeals } from "@/server/closings/deals";
 import { and, count, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { getDb, schema } from "@/lib/db";
@@ -165,19 +166,11 @@ export async function queryCommercial(
             lte(schema.leadStageEvent.occurredAt, to)
           )
         ),
-      // Cierres marcados en la ficha.
+      // Cierres registrados: uno por operación.
       db
         .select({ value: count() })
-        .from(schema.contact)
-        .where(
-          and(
-            orgScope(schema.contact.organizationId),
-            byChannel(schema.contact.id),
-            isNull(schema.contact.archivedAt),
-            gte(schema.contact.closedAt, from),
-            lte(schema.contact.closedAt, to)
-          )
-        ),
+        .from(sql`${closedDeals(orgId)} deal`)
+        .where(and(sql`deal.closed_at between ${from.toISOString()}::timestamp and ${to.toISOString()}::timestamp`, channelIdFilter ? sql`deal.contact_id in (${channelContacts(channelIdFilter)})` : undefined)),
       db
         .select({ value: count() })
         .from(schema.leadStageEvent)

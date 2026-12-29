@@ -81,6 +81,7 @@ export const EVENTS = {
   "project.client_note": { label: "Un cliente dejó una nota en su proyecto", module: "proyectos", category: "negocio", scope: "empresa", priority: "media", fields: {}, threshold: { label: "Minutos después", defaultMinutes: 0 } },
   "team.login": { label: "Alguien entró al CRM", module: "equipo", category: "negocio", scope: "empresa", priority: "informativa", fields: {}, threshold: { label: "Minutos después", defaultMinutes: 0 } },
   "backup.failed": { label: "Falló un respaldo", module: "sistema", category: "aplicacion", scope: "plataforma", priority: "critica", fields: {}, threshold: { label: "Minutos después", defaultMinutes: 0 } },
+  "advisor.applied": { label: "Alguien quiere ser asesor", module: "equipo", category: "negocio", scope: "empresa", priority: "alta", fields: {} },
   "property.submitted": { label: "Propiedad por aprobar", module: "inventario", category: "negocio", scope: "empresa", priority: "alta", fields: {} },
   "contact.assigned": { label: "Contacto asignado a un asesor", module: "prospectos", category: "negocio", scope: "empresa", priority: "media", fields: {} },
   "contact.request": { label: "Un contacto que ya tiene asesor pidió atención", module: "prospectos", category: "negocio", scope: "empresa", priority: "alta", fields: {} },

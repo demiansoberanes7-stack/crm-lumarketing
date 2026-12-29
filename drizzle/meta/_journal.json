@@ -1324,6 +1324,20 @@
       "when": 1798700000055,
       "tag": "0198_money_currency",
       "breakpoints": true
+    },
+    {
+      "idx": 190,
+      "version": "7",
+      "when": 1798700000056,
+      "tag": "0199_closing",
+      "breakpoints": true
+    },
+    {
+      "idx": 191,
+      "version": "7",
+      "when": 1798700000057,
+      "tag": "0200_advisor_application",
+      "breakpoints": true
     }
   ]
 }
