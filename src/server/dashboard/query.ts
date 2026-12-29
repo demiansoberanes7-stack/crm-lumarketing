@@ -1,4 +1,4 @@
-import { sql, type SQL } from "drizzle-orm";
+import { inArray, sql, type SQL } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { schema } from "@/lib/db";
 import { TtlCache } from "@/lib/ttl-cache";
@@ -7,6 +7,7 @@ import { scoped } from "@/lib/db/tenant";
 import { dashboardRange, type DashboardData } from "./metrics";
 import { zonedDateInput } from "@/lib/dates";
 import { percentageOrNull } from "./attention-metrics";
+import { visibleInbox } from "@/server/nav-preferences";
 import { ensurePropertyOffersSchema } from "@/server/offers/schema";
 import { ensurePipelineSchema } from "@/server/leads/pipeline-schema";
 
@@ -41,6 +42,9 @@ async function readDashboard(
   access?: { userId: string; admin: boolean }
 ): Promise<DashboardData> {
   const range = dashboardRange(period, now, timezone);
+  // Lo pendiente de atender es lo que la Bandeja enseña; la actividad cuenta todo.
+  const { channels } = await visibleInbox(orgId);
+  const inInbox = inArray(schema.conversation.channel, channels);
   await ensurePropertyOffersSchema();
   await ensurePipelineSchema();
   const from = sql`${range.from.toISOString()}::timestamp`;
@@ -215,7 +219,7 @@ async function readDashboard(
           and ${scope(schema.contact)}
           ${access && !access.admin ? sql`and contact.assigned_user_id = ${access.userId}` : sql``}
         where latest_conversation_message.direction = 'in'
-          and ${scope(schema.conversation)} and conversation.is_test = false
+          and ${scope(schema.conversation)} and conversation.is_test = false and ${inInbox}
       ),
       conversation_first_in as (
         select conversation.id as conversation_id, min(message.created_at) as first_in_at
@@ -517,7 +521,7 @@ async function readDashboard(
         ),
         'inbox', jsonb_build_object(
           'active', (select count(*) from conv),
-          'unreadCount', (select coalesce(sum(unread_count), 0) from conversation where ${scope(schema.conversation)} and is_test = false ${ownContact(sql`conversation.contact_id`)}),
+          'unreadCount', (select coalesce(sum(unread_count), 0) from conversation where ${scope(schema.conversation)} and is_test = false and ${inInbox} ${ownContact(sql`conversation.contact_id`)}),
           'byChannel', ${list(sql`select channel as name, count(*) as count from conv group by 1 order by count desc, name`)}
         ),
         'attention', jsonb_build_object(

@@ -1,5 +1,5 @@
 import { notifySoon } from "@/server/notifications/events";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { getOrCreateContactByIdentity } from "@/server/inbox/identity";
@@ -133,12 +133,15 @@ async function upsertCommentIntoInbox(input: {
     .returning({ id: schema.message.id });
 
   if (inserted[0]) {
+    // GREATEST: la importación trae los comentarios en cualquier orden, y uno
+    // viejo no debe retroceder la fecha del hilo. El conteo se suma en la base.
+    const at = sql.param(comment.commentTime, schema.conversation.lastInboundAt);
     await db
       .update(schema.conversation)
       .set({
-        lastInboundAt: comment.commentTime,
-        lastMessageAt: comment.commentTime,
-        unreadCount: (conversation.unreadCount ?? 0) + 1,
+        lastInboundAt: sql`greatest(coalesce(${schema.conversation.lastInboundAt}, ${at}), ${at})`,
+        lastMessageAt: sql`greatest(coalesce(${schema.conversation.lastMessageAt}, ${at}), ${at})`,
+        unreadCount: sql`${schema.conversation.unreadCount} + 1`,
         updatedAt: new Date(),
       })
       .where(eq(schema.conversation.id, conversation.id));

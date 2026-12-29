@@ -5,7 +5,7 @@ import { useEvents } from "@/components/use-events";
 
 /** Un solo canal en vivo por pestaña: la campana escucha este aviso en vez de abrir otro. */
 export const NOTIFICATION_SIGNAL = "lumark:notifications";
-/** El Buzón cambió algo que cuenta como sin leer: el menú no espera al siguiente minuto. */
+/** El Buzón o los canales visibles cambiaron lo que cuenta como sin leer: el menú no espera al siguiente minuto. */
 export const MAIL_SIGNAL = "lumark:mail";
 
 /**

@@ -1,7 +1,7 @@
 /**
  * E2E de la Bandeja por páginas con cientos de chats: orden, desplazamiento,
  * búsqueda, filtros, contadores, comentarios agrupados, mensaje nuevo,
- * reconexión y lo que ve un asesor. La referencia es la lista completa
+ * reconexión, canales ocultos y lo que ve un asesor. La referencia es la lista completa
  * (`/api/conversations` sin `limit`), que otras pantallas siguen usando.
  *
  * Siembra directo en la base: solo corre contra localhost, con DATABASE_URL
@@ -231,6 +231,36 @@ try {
   const after = (await api(`/api/conversations?channels=${CHANNELS}&ids=${target.id}&counts=1`)).bytes;
   console.log(`KB por aviso con ${full.length} chats: antes ${((before * 2) / 1024).toFixed(1)} (dos listas completas) · ahora ${(after / 1024).toFixed(1)}`);
   check("un aviso pesa menos de 5 KB", after < 5 * 1024, after);
+  console.log("== Canales ocultos: el menú no anuncia lo que la Bandeja no enseña ==");
+  const [{ total: byChannel }] = await sql`select jsonb_object_agg(channel, unread) as total from (select channel, sum(unread_count)::int as unread from conversation where organization_id = ${org} group by 1) c`;
+  const everything = Object.values(byChannel).reduce((sum, value) => sum + value, 0);
+  await sql`insert into email_account (id, organization_id, label, email_address, smtp_host, smtp_port, smtp_user, smtp_pass_cipher, smtp_pass_iv, smtp_pass_tag, imap_host, imap_port, imap_user, imap_pass_cipher, imap_pass_iv, imap_pass_tag)
+    values (${`em_${run}`}, ${org}, 'Avisos', 'avisos@e2e.test', 'smtp.e2e.test', 465, 'avisos@e2e.test', 'x', 'x', 'x', 'imap.e2e.test', 993, 'avisos@e2e.test', 'x', 'x', 'x')`;
+  await sql`insert into email_message (id, organization_id, account_id, message_id, from_email, "to", subject, body_text, direction)
+    values (${`eml_${run}`}, ${org}, ${`em_${run}`}, ${`<${run}@e2e.test>`}, 'alguien@e2e.test', ${sql.json({ value: [] })}, 'Hola', 'Hola', 'inbound')`;
+  const saved = (await api("/api/settings/modules")).json.preferences;
+  const hide = (hiddenInboxChannels) => api("/api/settings/modules", "PATCH", { ...saved, hiddenInboxChannels });
+  const announced = async (call = api) => (await call("/api/conversations/unread")).json.unread + (await call("/api/email/stats")).json.unread;
+  const board = async () => (await api("/api/dashboard?period=30d")).json;
+  check("con todo visible cuenta todo", (await announced()) === everything + 1 && (await board()).inbox.unreadCount === everything, [await announced(), everything]);
+  await hide(["comments", "email"]);
+  const shown = (await api("/api/conversations?channels=whatsapp,instagram,messenger&limit=200&filter=unread&counts=1")).json;
+  check("al ocultar Comentarios y Correo deja de contarlos", byChannel.comments > 0 && (await announced()) === everything - byChannel.comments, [await announced(), everything, byChannel]);
+  const hiddenBoard = await board();
+  check("el Dashboard cuenta lo mismo, sin esperar un minuto", hiddenBoard.inbox.unreadCount === everything - byChannel.comments, hiddenBoard.inbox);
+  const waitingShown = Object.values(shown.counts.channels).reduce((sum, channel) => sum + channel.waiting, 0);
+  check("y «esperando respuesta» coincide con la lista que abre", hiddenBoard.attention.waitingCount === waitingShown, [hiddenBoard.attention.waitingCount, waitingShown]);
+  await hide(["whatsapp", "instagram", "messenger", "email"]);
+  await page.goto("/dashboard");
+  const badge = page.locator('nav a[href="/inbox"]').first();
+  check("el número del menú es el de los canales visibles", await until(async () => (await badge.innerText()).includes(byChannel.comments > 99 ? "99+" : String(byChannel.comments))), await badge.innerText());
+  await hide(["whatsapp", "instagram", "messenger", "comments", "tiktok", "google_business", "mercado_libre", "webchat", "email"]);
+  await page.reload();
+  await page.waitForResponse((res) => res.url().includes("/api/conversations/unread"));
+  check("sin canales visibles el menú no enseña número", (await announced()) === 0 && await until(async () => !/\d/.test(await badge.innerText())), await badge.innerText());
+  await hide([]);
+  check("al volver a mostrarlos no se perdió ninguno", (await announced()) === everything + 1, await announced());
+
   check("sin errores de JavaScript", errors.length === 0, errors);
 } catch (error) {
   failures += 1;

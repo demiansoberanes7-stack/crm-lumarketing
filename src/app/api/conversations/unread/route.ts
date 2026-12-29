@@ -1,17 +1,20 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { withAuth } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { canManageTeam } from "@/lib/auth/team-roles";
+import { visibleInbox } from "@/server/nav-preferences";
 
 export const dynamic = "force-dynamic";
 
 /**
  * Total de no-leídos en un solo `SUM`. El badge del menú y la campana solo
  * necesitan la cifra: antes se descargaba la lista entera de conversaciones
- * solo para sumarla en el cliente.
+ * solo para sumarla en el cliente. Solo cuentan los canales que la Bandeja
+ * enseña: uno oculto dejaba un número que nadie podía bajar.
  */
 export const GET = withAuth(async (session) => {
+  const { channels } = await visibleInbox(session.organizationId);
   const db = getDb();
   const rows = await db
     .select({
@@ -23,7 +26,8 @@ export const GET = withAuth(async (session) => {
       scoped(
         schema.conversation.organizationId,
         session.organizationId,
-        eq(schema.conversation.isTest, false)
+        eq(schema.conversation.isTest, false),
+        inArray(schema.conversation.channel, channels)
       ),
       canManageTeam(session.role) ? undefined : eq(schema.contact.assignedUserId, session.userId)
     ));

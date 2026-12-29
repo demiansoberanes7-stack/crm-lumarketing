@@ -6,6 +6,7 @@ import {
   getNavPreferences,
   saveNavPreferences,
 } from "@/server/nav-preferences";
+import { forgetDashboard } from "@/server/dashboard/query";
 
 export const dynamic = "force-dynamic";
 
@@ -50,5 +51,7 @@ export const PATCH = withOwner(async (session, req: Request) => {
     roleVisibility: body.data.roleVisibility ?? current.roleVisibility,
     devices: body.data.devices ?? current.devices,
   });
+  // Sus contadores dependen de los canales visibles.
+  forgetDashboard(session.organizationId);
   return Response.json({ ok: true });
 });
