@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { normalizeContactPhone } from "@/lib/contact-creation-validation";
+import { trackingSchema } from "@/lib/web-tracking";
 
 const optional = (max: number) =>
   z.string().trim().max(max).nullish().transform((value) => value || null);
@@ -24,6 +25,8 @@ export const channelLeadSchema = z.object({
   /** Extensiones del contrato: a qué propiedad se refiere y qué envío es. */
   propertyId: optional(255),
   requestId: z.string().trim().min(8).max(128).nullish(),
+  /** De qué campaña llegó la visita (`widget/origen.js`). */
+  tracking: trackingSchema,
 });
 
 export type ChannelLead = z.output<typeof channelLeadSchema>;

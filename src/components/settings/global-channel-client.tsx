@@ -217,10 +217,29 @@ export function GlobalChannelClient() {
         )}
       </section>
 
+      {channels?.some((channel) => channel.status !== "revocado") && <OriginSnippet />}
+
       {open && open.status !== "revocado" && (selected?.view === "contacto"
         ? <SiteContactPanel key={open.id} channel={open} />
         : <SelectionPanel key={open.id} channel={open} />)}
     </div>
+  );
+}
+
+/** El sitio ya manda solicitudes; con esto también dice de qué campaña llegó cada una. */
+function OriginSnippet() {
+  const [base, setBase] = useState("");
+  useEffect(() => setBase(window.location.origin), []);
+  return (
+    <details className="rounded-lg border bg-card p-4" data-origin-snippet>
+      <summary className="min-h-11 cursor-pointer content-center font-semibold">Saber de qué campaña llega cada prospecto</summary>
+      <div className="mt-2 space-y-3 text-sm">
+        <p>Pide a quien lleva tu sitio que haga estos dos cambios. Si tu sitio es WordPress, basta con actualizar el plugin.</p>
+        <Secret label="1. En la página" value={`<script src="${base}/widget/origen.js" async></script>`} />
+        <Secret label="2. Al enviar" value="tracking: window.ArveoOrigen?.datos()" />
+        <p className="text-text-2">La campaña se recuerda mientras la pestaña sigue abierta. Para conservarla 90 días, el sitio debe llamar a <code>ArveoOrigen.permitir()</code> cuando la persona acepte las cookies.</p>
+      </div>
+    </details>
   );
 }
 
