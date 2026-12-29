@@ -27,7 +27,7 @@ async function searchSites(target: GoogleTarget): Promise<GoogleResource[]> {
 async function targetFor(organizationId: string, service: GoogleService) {
   const link = await serviceLink(organizationId, service);
   if (!link) throw new GoogleError("needs_reauth");
-  return { link, target: { organizationId, connectionId: link.connectionId, service } };
+  return { link, target: { organizationId, connectionId: link.connectionId, service, file: link.file } };
 }
 const discover = (target: GoogleTarget) => (target.service === "analytics" ? analyticsProperties(target) : searchSites(target));
 
@@ -35,10 +35,20 @@ const discover = (target: GoogleTarget) => (target.service === "analytics" ? ana
 export async function listResources(organizationId: string, service: GoogleService): Promise<GoogleResource[]> {
   return discover((await targetFor(organizationId, service)).target);
 }
+/**
+ * Con archivo JSON también vale el número de la propiedad: la lista pide una
+ * función más de Google Cloud. Se comprueba leyendo una cifra de verdad.
+ */
+async function propertyByNumber(target: GoogleTarget, id: string): Promise<GoogleResource | null> {
+  if (!/^\d{4,20}$/.test(id)) return null;
+  const listed = await discover(target).catch(() => [] as GoogleResource[]);
+  await googleApi(target, "data", `/v1beta/properties/${id}:runReport`, { dateRanges: [{ startDate: "7daysAgo", endDate: "today" }], metrics: [{ name: "sessions" }], limit: 1 });
+  return listed.find((item) => item.id === id) ?? { id, name: `Propiedad ${id}`, group: null };
+}
 /** Un identificador escrito a mano no pasa: tiene que estar entre los que la cuenta puede ver. */
 export async function selectResource(organizationId: string, service: GoogleService, id: string): Promise<GoogleResource | null> {
   const { target } = await targetFor(organizationId, service);
-  const resource = (await discover(target)).find((item) => item.id === id);
+  const resource = target.file ? await propertyByNumber(target, id) : (await discover(target)).find((item) => item.id === id);
   if (resource) await chooseResource(organizationId, service, target.connectionId, resource);
   return resource ?? null;
 }

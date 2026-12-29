@@ -70,7 +70,7 @@ const DATA_CONNECTIONS = [
     key: "ga4",
     name: "Google Analytics y Search Console",
     href: "/settings/google-datos",
-    detail: "Visitas de tu sitio y qué buscan en Google. Se conecta con tu cuenta, sin claves.",
+    detail: "Visitas de tu sitio y qué buscan en Google. Se conecta con tu cuenta o con un archivo JSON.",
     activationSetting: null,
     hint: null as string | null,
     account: (s: ConnectionsStatus) => s.ga4_property ? `Propiedad ${s.ga4_property}` : null,

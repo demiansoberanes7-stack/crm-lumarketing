@@ -145,7 +145,7 @@ async function persistIntegration(provider: string, body: unknown): Promise<bool
   return res.ok;
 }
 
-export function MarketingClient({ serviceAccounts = false }: { serviceAccounts?: boolean }) {
+export function MarketingClient() {
   const router = useRouter();
   const [googleAds, setGoogleAds] = useState<GoogleAdsCreds>({
     customerId: "", developerToken: "", clientId: "", clientSecret: "", refreshToken: "",
@@ -499,9 +499,9 @@ export function MarketingClient({ serviceAccounts = false }: { serviceAccounts?:
           <StatusBadge status={tests.ga4} />
         </div>
 
-        <p className="text-sm">Se conecta con tu cuenta de Google, sin archivos ni claves. <Link href="/settings/google-datos" className="font-semibold underline underline-offset-4">Conectar Google Analytics</Link></p>
+        <p className="text-sm">Se conecta con tu cuenta de Google o con un archivo JSON. <Link href="/settings/google-datos" className="font-semibold underline underline-offset-4">Conectar Google Analytics</Link></p>
 
-        {(ga4.serviceAccountConfigured || serviceAccounts) && <details className="space-y-4 rounded-lg border p-3" open={serviceAccounts && !ga4.serviceAccountConfigured}>
+        {ga4.serviceAccountConfigured && <details className="space-y-4 rounded-lg border p-3">
           <summary className="min-h-11 cursor-pointer content-center text-sm font-semibold">Conexión anterior con archivo JSON</summary>
         <div className="max-w-sm">
           <Label htmlFor="marketing-property-id">Property ID</Label>

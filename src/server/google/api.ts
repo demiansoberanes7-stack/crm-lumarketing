@@ -6,7 +6,7 @@ const TIMEOUT_MS = 30_000;
 /** En las pruebas, todas las APIs las atiende un servidor local. */
 const base = (host: keyof typeof HOSTS) => { const mock = process.env.GOOGLE_APIS_BASE_URL?.replace(/\/+$/, ""); return mock ? `${mock}/${host}` : HOSTS[host]; };
 
-export type GoogleTarget = { organizationId: string; connectionId: string; service: GoogleService };
+export type GoogleTarget = { organizationId: string; connectionId: string; service: GoogleService; /** Conectada con archivo JSON: cambia qué se le pide a la persona. */ file?: boolean };
 
 /** Única puerta a las APIs: permiso vigente, un reintento cuando sirve de algo, y errores que dicen qué hacer. */
 export async function googleApi<T>(target: GoogleTarget, host: keyof typeof HOSTS, path: string, body?: unknown): Promise<T> {
@@ -22,6 +22,6 @@ export async function googleApi<T>(target: GoogleTarget, host: keyof typeof HOST
     const failure = response ? classifyGoogleError(response.status, data as Parameters<typeof classifyGoogleError>[1]) : "temporary";
     if (attempt === 0 && response?.status === 401) { stale = token; continue; }
     if (attempt === 0 && isRetryable(failure)) { await new Promise((resolve) => setTimeout(resolve, 600)); continue; }
-    throw new GoogleError(failure);
+    throw new GoogleError(failure, target.file);
   }
 }

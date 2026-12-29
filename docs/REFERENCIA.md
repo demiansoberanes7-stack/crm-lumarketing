@@ -439,6 +439,7 @@
 | `/api/google/disconnect` | POST | Propietario |
 | `/api/google/report` | GET | Propietario |
 | `/api/google/resources` | GET, POST | Propietario |
+| `/api/google/service-account` | POST | Propietario |
 
 ### /api/google-ads
 
@@ -1130,7 +1131,6 @@ La guía de cada una está en `.env.example`. Los valores reales nunca se escrib
 | `GOOGLE_CAL_BASE_URL` | No |
 | `GOOGLE_DRIVE_BASE_URL` | No |
 | `GOOGLE_OAUTH_BASE_URL` | No |
-| `GOOGLE_SERVICE_ACCOUNT_ENABLED` | No |
 | `GOOGLE_SHEETS_BASE_URL` | No |
 | `IG_GRAPH_BASE_URL` | No |
 | `INTEL` | No |
