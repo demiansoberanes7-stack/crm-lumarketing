@@ -6,7 +6,7 @@ import sharp from "sharp";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
-import { isSocialPhoto } from "@/lib/social-posts";
+import { isSocialFile, isSocialPhoto } from "@/lib/social-posts";
 import { mediaRootDir, resolveMediaFile } from "@/server/media-path";
 
 /**
@@ -47,7 +47,7 @@ export async function storeSocialPhoto(organizationId: string, bytes: Uint8Array
 }
 
 export function socialPhotoExists(organizationId: string, file: string): boolean {
-  const path = isSocialPhoto(file) ? resolveMediaFile(organizationId, SOCIAL_DIR, file) : null;
+  const path = isSocialFile(file) ? resolveMediaFile(organizationId, SOCIAL_DIR, file) : null;
   return path !== null && existsSync(path);
 }
 
@@ -66,8 +66,22 @@ export async function copyProductPhotos(organizationId: string, productId: strin
   return copies;
 }
 
+/** Copia propia para otra publicación: borrar una nunca deja a la otra sin fotos. */
+export async function duplicateSocialPhotos(organizationId: string, files: string[]): Promise<string[]> {
+  const copies: string[] = [];
+  for (const file of files) {
+    const from = isSocialPhoto(file) ? resolveMediaFile(organizationId, SOCIAL_DIR, file) : null;
+    const bytes = from ? await readFile(from).catch(() => null) : null;
+    if (!bytes) continue;
+    const copy = `${newId("socialPhoto")}.jpg`;
+    await writeFile(resolveMediaFile(organizationId, SOCIAL_DIR, copy)!, bytes, { flag: "wx" });
+    copies.push(copy);
+  }
+  return copies;
+}
+
 export async function removeSocialPhotos(organizationId: string, files: string[]): Promise<void> {
-  await Promise.all(files.filter(isSocialPhoto).map(async (file) => {
+  await Promise.all(files.filter(isSocialFile).map(async (file) => {
     const path = resolveMediaFile(organizationId, SOCIAL_DIR, file);
     if (path) await rm(path, { force: true }).catch(() => undefined);
   }));
@@ -81,15 +95,15 @@ export async function removeOrphanPhotos(now = Date.now()): Promise<number> {
   let removed = 0;
   for (const organizationId of await readdir(mediaRootDir()).catch(() => [] as string[])) {
     const dir = resolveMediaFile(organizationId, SOCIAL_DIR);
-    const files = dir ? (await readdir(dir).catch(() => [] as string[])).filter(isSocialPhoto) : [];
+    const files = dir ? (await readdir(dir).catch(() => [] as string[])).filter((file) => isSocialFile(file) || /^spv_.*\.part(\.2)?$/.test(file)) : [];
     if (files.length === 0) continue;
-    const rows = await getDb().select({ photos: post.photos }).from(post).where(scoped(post.organizationId, organizationId));
-    const used = new Set(rows.flatMap((row) => row.photos));
+    const rows = await getDb().select({ photos: post.photos, video: post.video }).from(post).where(scoped(post.organizationId, organizationId));
+    const used = new Set(rows.flatMap((row) => (row.video ? [...row.photos, row.video] : row.photos)));
     for (const file of files) {
       if (used.has(file)) continue;
       const age = now - ((await stat(resolveMediaFile(organizationId, SOCIAL_DIR, file)!).catch(() => null))?.mtimeMs ?? now);
       if (age < ORPHAN_MS) continue;
-      await removeSocialPhotos(organizationId, [file]);
+      await rm(resolveMediaFile(organizationId, SOCIAL_DIR, file)!, { force: true }).catch(() => undefined);
       removed += 1;
     }
   }

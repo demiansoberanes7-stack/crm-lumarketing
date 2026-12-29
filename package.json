@@ -58,6 +58,8 @@
     "test:e2e:expediente-balance": "node --env-file=.env scripts/e2e-expediente-balance.mjs",
     "test:e2e:hojas": "node --env-file=.env scripts/e2e-hojas.mjs",
     "test:e2e:captacion": "node scripts/e2e-captacion.mjs",
+    "test:e2e:publicos-meta": "node scripts/e2e-publicos-meta.mjs",
+    "test:e2e:google-formularios": "node scripts/e2e-google-formularios.mjs",
     "test:e2e:reparto": "node scripts/e2e-reparto.mjs",
     "test:e2e:inventario-landing": "node scripts/e2e-inventario-landing.mjs",
     "test:e2e:seguimiento": "node --env-file=.env scripts/e2e-seguimiento.mjs",

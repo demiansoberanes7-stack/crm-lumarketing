@@ -1,7 +1,7 @@
 # Google: Analytics, Search Console y Calendar
 
-Cada negocio conecta su propia cuenta de Google desde Ajustes → Conexiones → Google. Nadie copia
-claves ni archivos JSON.
+Cada negocio conecta su propia cuenta de Google desde Ajustes → Conexiones → Google. Lo normal es
+el botón «Conectar». Analytics también acepta el archivo JSON de una cuenta de servicio.
 
 ## Cómo funciona
 
@@ -64,11 +64,20 @@ Para un entorno de pruebas usa otro proyecto y otro cliente.
 
 `pnpm doctor:google` revisa todo sin cambiar nada ni mostrar claves; con `--red` pregunta a Google.
 
-## Service accounts
+## Analytics con archivo JSON
 
-Apagadas. `GOOGLE_SERVICE_ACCOUNT_ENABLED=true` muestra el formulario del JSON para casos especiales.
-Un JSON guardado antes sigue funcionando mientras no se conecte una cuenta. Nunca es un respaldo
-automático: si la cuenta falla, se dice por qué.
+No necesita la aplicación de Google registrada ni la verificación.
+
+1. En Google Cloud, activa **Google Analytics Data API** y **Google Analytics Admin API** en el proyecto
+   de la cuenta de servicio. Sin la segunda no hay lista, pero se puede escribir el número de la propiedad.
+2. En Cuentas de servicio → Claves → Agregar clave → JSON, descarga el archivo.
+3. En Analytics → Administrar → Gestión de accesos a la propiedad, agrega el correo de esa cuenta como **Lector**.
+4. En Ajustes → Conexiones → Google → Google Analytics, toca «Usar un archivo JSON», cárgalo y elige la propiedad.
+
+El archivo se comprueba con Google antes de guardarse, queda cifrado en `google_connection` (con
+`client_id = service_account`) y no se vuelve a mostrar. Al desconectar o cambiar a una cuenta se borra.
+Cuenta y archivo no se combinan: hay uno a la vez y, si falla, se dice por qué. El JSON guardado antes en
+Marketing sigue funcionando mientras no se conecte nada aquí. Código: `src/server/google/service-account.ts`.
 
 ## Regresar
 

@@ -43,7 +43,7 @@ export default async function AttentionPage({ params, searchParams }: Props) {
       <div className={styles.form}>
         <Link href={back} className={styles.back}>{item ? "Volver a la propiedad" : "Volver a las propiedades"}</Link>
         <AttentionForm
-          slug={slug} businessName={business.name} backPath={back} questions={config.page.questions}
+          slug={slug} businessName={business.name} backPath={back} askAds={config.page.adsConsent} questions={config.page.questions}
           property={item ? { id: item.id, title: item.title } : null}
           // La clave interna de cada persona no sale del servidor.
           advisors={people.map(({ userId: _hidden, ...person }) => person)}

@@ -5469,9 +5469,13 @@ export const socialPost = pgTable("social_post", {
   requestKey: varchar("request_key", { length: 64 }).notNull(),
   productId: varchar("product_id", { length: 255 }).references(() => catalogProduct.id, { onDelete: "set null" }),
   body: text("body").notNull().default(""),
+  /** Texto propio para Instagram; vacío = el mismo. */
+  instagramBody: text("instagram_body"),
   link: text("link"),
   /** Archivos propios en `MEDIA_DIR/{negocio}/social`. */
   photos: jsonb("photos").$type<string[]>().notNull().default([]),
+  /** Va en lugar de las fotos. */
+  video: varchar("video", { length: 80 }),
   scheduledAt: timestamp("scheduled_at"),
   facebookStatus: varchar("facebook_status", { length: 10 }).$type<ChannelStatus>().notNull().default("off"),
   facebookPostId: varchar("facebook_post_id", { length: 255 }),

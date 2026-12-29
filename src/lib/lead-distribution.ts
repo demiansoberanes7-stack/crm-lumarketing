@@ -70,6 +70,8 @@ export const distributionSchema = z.object({
   priority: z.object({ enabled: flag(false), byTimeline: z.object({ "Este mes": priority.default("alta"), "En 1 a 3 meses": priority.default("media"), "En 3 a 6 meses": priority.default("baja"), "Solo estoy viendo": priority.default("baja") }).prefault({}), needsPayment: flag(false) }).prefault({}),
   page: z.object({
     enabled: flag(false), chooseAdvisor: flag(true),
+    /** Pregunta aparte si acepta ver anuncios: sin eso nadie entra a un público de Meta. */
+    adsConsent: flag(false),
     fields: z.object({ photo: flag(true), phone: flag(false), whatsapp: flag(true), email: flag(false), bio: flag(true), specialties: flag(true), zones: flag(true), hours: flag(true) } satisfies Record<PublicField, unknown>).prefault({}),
     questions: questionsSchema.prefault({}),
   }).prefault({}),

@@ -29,7 +29,8 @@ describe("testMetaAdsConnection", () => {
     expect(result.status).toBe("connected");
     const requestUrl = new URL(String(fetchMock.mock.calls[0]?.[0]));
     expect(requestUrl.pathname).toBe("/v25.0/act_123456789");
-    expect(requestUrl.searchParams.get("access_token")).toBe("token-secreto");
+    expect(requestUrl.href).not.toContain("token-secreto");
+    expect(new Headers(fetchMock.mock.calls[0]?.[1]?.headers).get("authorization")).toBe("Bearer token-secreto");
   });
 
   it("muestra code, subcode y fbtrace_id sin filtrar el access token", async () => {

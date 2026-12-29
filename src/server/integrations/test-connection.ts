@@ -95,12 +95,10 @@ export async function testMetaAdsConnection(creds: {
   const env = getEnv();
   const graphRoot = `${env.META_GRAPH_BASE_URL.replace(/\/+$/, "")}/${env.META_GRAPH_API_VERSION.replace(/^\/+|\/+$/g, "")}`;
   const url = new URL(`${graphRoot}/${adAccountId}`);
-  url.search = new URLSearchParams({
-    fields: "name,account_status,currency",
-    access_token: accessToken,
-  }).toString();
+  url.search = new URLSearchParams({ fields: "name,account_status,currency" }).toString();
 
-  const { ok, status, body } = await fetchJson(url.toString());
+  // En la cabecera: una dirección acaba escrita en los registros de quien esté en medio.
+  const { ok, status, body } = await fetchJson(url.toString(), { headers: { authorization: `Bearer ${accessToken}` } });
   if (!ok) {
     const graph = (body ?? {}) as GraphError;
     const detail = graph.error?.message ?? `HTTP ${status}`;

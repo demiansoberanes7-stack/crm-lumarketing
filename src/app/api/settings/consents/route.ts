@@ -5,7 +5,9 @@ import { canManageTeam } from "@/lib/auth/team-roles";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
+import { ADS_CONSENT, adsConsents } from "@/server/consents/ads";
 import { ensureConsentSchema } from "@/server/consents/schema";
+import { syncAudiences } from "@/server/meta-audiences/service";
 
 export const dynamic = "force-dynamic";
 
@@ -38,8 +40,9 @@ export const GET = withAuth(async (session) => {
     .where(scoped(schema.contactConsentEvent.organizationId, session.organizationId))
     .orderBy(desc(schema.contactConsentEvent.createdAt))
     .limit(5000);
+  const ads = await adsConsents(session.organizationId);
   return Response.json({
-    consents: rows,
+    consents: rows.map((row) => ({ ...row, adsConsent: ads.has(row.id) })),
     history: events,
   });
 });
@@ -47,6 +50,7 @@ export const GET = withAuth(async (session) => {
 const consentSchema = z.object({
   contactId: z.string().min(1).max(255),
   granted: z.boolean(),
+  consent: z.enum(["whatsapp_marketing", ADS_CONSENT]).default("whatsapp_marketing"),
   source: z.string().trim().min(2).max(120).optional(),
 }).refine((value) => !value.granted || Boolean(value.source), {
   path: ["source"], message: "Indica el medio por el que el contacto otorgó autorización.",
@@ -67,14 +71,16 @@ export const POST = withAuth(async (session, req: Request) => {
   )).limit(1);
   if (!contact) return apiError(404, "not_found", "Cliente no encontrado.");
   const now = new Date();
-  if (body.data.granted && contact.waMarketingOptInAt) {
+  const forAds = body.data.consent === ADS_CONSENT;
+  const current = forAds ? (await adsConsents(session.organizationId, contact.id)).has(contact.id) : Boolean(contact.waMarketingOptInAt);
+  if (body.data.granted && current) {
     return apiError(409, "already_granted", "El contacto ya tiene autorización vigente.");
   }
-  if (!body.data.granted && !contact.waMarketingOptInAt) {
+  if (!body.data.granted && !current) {
     return apiError(409, "not_granted", "El contacto no tiene una autorización vigente que revocar.");
   }
   await db.transaction(async (tx) => {
-    await tx.update(schema.contact).set({
+    if (!forAds) await tx.update(schema.contact).set({
       waMarketingOptInAt: body.data.granted ? now : null,
       waMarketingOptInSource: body.data.granted ? body.data.source! : null,
       waMarketingOptInBy: body.data.granted ? session.userId : null,
@@ -84,12 +90,14 @@ export const POST = withAuth(async (session, req: Request) => {
       id: newId("contactConsentEvent"),
       organizationId: session.organizationId,
       contactId: contact.id,
-      consent: "whatsapp_marketing",
+      consent: body.data.consent,
       action: body.data.granted ? "granted" : "revoked",
-      source: body.data.granted ? body.data.source! : contact.waMarketingOptInSource,
+      source: body.data.granted ? body.data.source! : forAds ? null : contact.waMarketingOptInSource,
       recordedBy: session.userId,
       createdAt: now,
     });
   });
+  // Quien retira su permiso sale de los públicos de Meta sin esperar la siguiente vuelta.
+  if (forAds && !body.data.granted) void syncAudiences(session.organizationId);
   return Response.json({ ok: true, contactId: contact.id, granted: body.data.granted, changedAt: now });
 });

@@ -4,11 +4,7 @@ import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
 import { MetaApiError } from "@/lib/meta/client";
 import { isTestLead, parseFormLead } from "@/lib/meta-form-lead";
-import { recordFormTouch } from "@/server/attribution/touch";
-import { upsertFicha } from "@/server/bot/ficha";
-import { createContact } from "@/server/contacts";
-import { createLeadForContact } from "@/server/inbox/lead-activity";
-import { applyRulePriority, distributeContact } from "@/server/distribution/assign";
+import { admitFormLead } from "@/server/leads/form-lead";
 import { queueFormLeadEvents, sendFormLeadEvents } from "@/server/meta-leads/events";
 import { listForms, readFormLeads, readPageToken, type MetaForm, type MetaLead } from "@/server/meta-leads/graph";
 import { getMetaAccess, getMetaLeadsConfig } from "@/server/meta-leads/settings";
@@ -179,60 +175,17 @@ async function importPending(organizationId: string): Promise<void> {
   }
 }
 
-/** Da de alta el prospecto. Un teléfono conocido no se duplica: suma la nota y reabre su oportunidad. */
 async function importLead(organizationId: string, row: FormLeadRow): Promise<string> {
-  const db = getDb();
-  const parsed = parseFormLead(row.answers ?? [], row);
   const network = row.platform?.toLowerCase() === "ig" ? "instagram" : "facebook";
-
-  // Una ficha antigua pudo guardarse sin el 52.
-  const identities = parsed.phone ? [parsed.phone, ...(parsed.phone.startsWith("52") ? [parsed.phone.slice(2)] : [])] : [];
-  const [known] = identities.length > 0 ? await db
-    .select({ id: schema.contact.id })
-    .from(schema.contact)
-    .where(scoped(
-      schema.contact.organizationId, organizationId,
-      eq(schema.contact.channel, "whatsapp"),
-      inArray(schema.contact.waIdentity, identities)
-    ))
-    .limit(1) : [];
-
-  let contactId = known?.id;
-  if (!contactId) {
-    const created = await createContact({
-      organizationId,
-      actorUserId: null,
-      name: parsed.name,
-      phone: parsed.phone ?? undefined,
-      source: "anuncio",
-      medium: "red_social",
-      mediumDetail: network,
-      // Sin teléfono entra como borrador, para completarlo a mano.
-      isDraft: !parsed.phone,
-    });
-    if (!created.ok) throw new Error(created.message);
-    contactId = created.contact.id;
-    await upsertFicha({ organizationId, contactId, ficha: parsed.ficha });
-  } else {
-    // El formulario es público: no cambia los datos de quien ya existe.
-    await db.update(schema.contact)
-      .set({ archivedAt: null, updatedAt: new Date() })
-      .where(scoped(schema.contact.organizationId, organizationId, eq(schema.contact.id, contactId)));
-    await createLeadForContact({ organizationId, contactId, source: "sistema", actorUserId: null, at: new Date() });
-  }
-  await db.insert(schema.contactNote).values({
-    id: newId("contactNote"),
-    organizationId,
-    contactId,
-    body: parsed.note,
-    source: "web",
-    createdBy: null,
+  return admitFormLead(organizationId, {
+    lead: parseFormLead(row.answers ?? [], row),
+    medium: "red_social",
+    mediumDetail: network,
+    source: network,
+    channel: "meta_ads",
+    campaignName: row.campaignName,
+    submittedAt: row.submittedAt,
+    // Una prueba de Meta no se le carga a nadie.
+    distribute: !row.isTest,
   });
-  // Una prueba de Meta no se le carga a nadie.
-  if (!row.isTest) {
-    if (!known) await applyRulePriority(organizationId, contactId, parsed.ficha);
-    await distributeContact(organizationId, contactId, "formularios");
-  }
-  await recordFormTouch({ organizationId, contactId, source: network, campaignName: row.campaignName, occurredAt: row.submittedAt });
-  return contactId;
 }

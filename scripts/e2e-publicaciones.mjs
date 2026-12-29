@@ -44,6 +44,24 @@ const seen = [];
 const photos = new Map();
 const posts = new Map();
 const containers = new Map();
+const videos = new Map();
+/** Un MP4 mínimo con el índice al final, como los del teléfono. */
+const atom = (type, ...parts) => { const body = Buffer.concat(parts); const head = Buffer.alloc(8); head.writeUInt32BE(body.length + 8); head.write(type, 4, "latin1"); return Buffer.concat([head, body]); };
+const words = (...values) => { const out = Buffer.alloc(values.length * 4); values.forEach((value, at) => out.writeUInt32BE(value, at * 4)); return out; };
+const FRAME = "cuadro-de-prueba";
+const clip = (seconds) => {
+  const type = atom("ftyp", Buffer.from("isom"), words(512), Buffer.from("isommp41"));
+  return Buffer.concat([type, atom("mdat", Buffer.from(FRAME)),
+    atom("moov", atom("mvhd", words(0, 0, 0, 1000, seconds * 1000)), atom("trak", atom("mdia", atom("minf", atom("stbl", atom("stco", words(0, 1, type.length + 8)))))))]);
+};
+/** Lo baja sin sesión y exige lo que pide Instagram: índice al principio y posiciones correctas. */
+async function fetchVideo(address) {
+  const res = await fetch(address).catch(() => null);
+  if (!res?.ok || res.headers.get("content-type") !== "video/mp4") return null;
+  const bytes = Buffer.from(await res.arrayBuffer());
+  const index = bytes.indexOf("stco");
+  return bytes.indexOf("moov") < bytes.indexOf("mdat") && bytes.toString("utf8", bytes.readUInt32BE(index + 12), bytes.readUInt32BE(index + 12) + FRAME.length) === FRAME ? bytes : null;
+}
 let serial = 1000;
 const graph = createServer((req, res) => {
   const chunks = [];
@@ -90,6 +108,7 @@ const graph = createServer((req, res) => {
       return fault === "cut-after" ? res.destroy() : reply(200, { id: postId });
     }
     if (path === "777/media") {
+      if (body.video_url && !await fetchVideo(body.video_url)) return fail(400, 9004, "Only photo or video can be accepted as media type");
       if (body.image_url && !await download(body.image_url)) return fail(400, 9004, "Only photo or video can be accepted as media type");
       // La primera consulta todavía la está preparando.
       containers.set(id, { ...body, reads: 0, status_code: "IN_PROGRESS" });
@@ -101,6 +120,16 @@ const graph = createServer((req, res) => {
       container.status_code = "PUBLISHED";
       container.published = (container.published ?? 0) + 1;
       return fault === "cut-after" ? res.destroy() : reply(200, { id: `ig${id}` });
+    }
+    if (path === "555/videos") {
+      const clip = await fetchVideo(body.file_url);
+      if (!clip) return fail(400, 389, "Unable to fetch video file from URL");
+      videos.set(id, { ...body, reads: 0 });
+      return reply(200, { id });
+    }
+    if (videos.has(path)) {
+      const clip = videos.get(path);
+      return reply(200, { id: path, status: { video_status: clip.broken ? "error" : ++clip.reads > 1 ? "ready" : "processing" }, permalink_url: `/reel/${path}/` });
     }
     if (posts.has(path)) {
       if (req.method === "DELETE") { posts.delete(path); return reply(200, { success: true }); }
@@ -182,8 +211,8 @@ try {
   const dialog = page.locator("[data-step-dialog]");
   await dialog.locator(`[data-social-product="${product.id}"]`).click();
   await dialog.getByRole("button", { name: "Siguiente" }).click();
-  await until(() => dialog.getByRole("heading", { name: "Fotos y texto" }).isVisible(), Boolean, 3_000);
-  if (!await dialog.getByRole("heading", { name: "Fotos y texto" }).isVisible()) await dialog.getByRole("button", { name: "Siguiente" }).click();
+  await until(() => dialog.getByRole("heading", { name: "Fotos o video y texto" }).isVisible(), Boolean, 3_000);
+  if (!await dialog.getByRole("heading", { name: "Fotos o video y texto" }).isVisible()) await dialog.getByRole("button", { name: "Siguiente" }).click();
   const text = await until(() => dialog.locator("[data-social-body]").inputValue(), Boolean);
   check("propone texto con precio y recámaras, sin calle ni propietario", /Casa Jacarandas/.test(text) && /4,850,000/.test(text) && /Recámaras: 3/.test(text) && !/Pilares|Secreto/.test(text), text);
   check("propone el enlace público y las tres fotos", /^http/.test(await dialog.locator('input[type="url"]').inputValue()) && await dialog.locator('[data-social-photo][aria-pressed="true"]').count() === 3);
@@ -214,7 +243,7 @@ try {
   // Llega la hora: Facebook la publicó solo e Instagram la manda el CRM.
   posts.get(remoteId).is_published = true;
   await sql`update social_post set scheduled_at = (now() at time zone 'UTC') - interval '3 minutes', facebook_try_at = (now() at time zone 'UTC'), instagram_try_at = (now() at time zone 'UTC') where id = ${first.id}`;
-  const out = await until(() => find(first.id), (post) => post.state === "publicada", 60_000);
+  const out = await until(() => find(first.id), (post) => post.state === "publicada" && post.channels.instagram.url !== null, 60_000);
   const carousel = [...containers.values()].find((item) => item.media_type === "CAROUSEL");
   check("a su hora queda publicada en los dos con su enlace", out.state === "publicada" && out.channels.facebook.url === `https://www.facebook.com/${remoteId}` && /instagram\.com\/p\//.test(out.channels.instagram.url ?? ""), out.channels);
   check("Instagram recibe un carrusel de tres con el texto sin enlace", carousel?.children.split(",").length === 3 && carousel.published === 1 && !carousel.caption.includes("https://"), carousel);
@@ -330,7 +359,7 @@ try {
   await sheet.locator("[data-social-free]").click();
   await sheet.getByRole("button", { name: "Siguiente" }).click();
   await sheet.getByRole("button", { name: "Siguiente" }).click();
-  check("en el celular dice qué falta", await shown(sheet.getByText("Escribe un texto o elige una foto.")));
+  check("en el celular dice qué falta", await shown(sheet.getByText("Escribe un texto o elige una foto o un video.")));
   await sheet.locator("[data-social-body]").fill("Departamento con terraza");
   await sheet.getByRole("button", { name: "Siguiente" }).click();
   check("el asesor solo guarda borrador", await shown(sheet.getByRole("button", { name: "Guardar borrador" })) && await sheet.getByText("Publicar ahora").count() === 0);
@@ -350,7 +379,86 @@ try {
     await small.screenshot({ path: `${SHOTS}/5-celular-lista.png` });
   }
 
-  check("la clave nunca sale al navegador ni viaja en la dirección", !JSON.stringify(await board()).includes("token-de") && !seen.some((call) => call.inUrl));
+  // ── Plantillas: se escriben en Ajustes y se llenan con la propiedad ──
+  await page.goto("/settings/marketing");
+  const cards = page.getByRole("region", { name: "Plantillas de publicación" });
+  await cards.getByRole("button", { name: "Agregar plantilla" }).click({ timeout: 30_000 });
+  await cards.getByLabel("Nombre").fill("Estreno");
+  await cards.getByLabel("Texto").fill("¡Conócela!\nCódigo: {codigo}\n");
+  await cards.getByRole("button", { name: "Precio" }).click();
+  if (SHOTS) await cards.screenshot({ path: `${SHOTS}/6-plantillas.png` });
+  await cards.getByRole("button", { name: "Guardar plantilla" }).click();
+  check("la plantilla queda guardada", await shown(cards.getByRole("button", { name: "Editar Estreno" })));
+  const templates = "/api/publicaciones/plantillas";
+  const bad = { templates: [{ id: "p123", name: "Mala", body: "{propietario}" }] };
+  check("no admite datos privados de la ficha", (await owner.call(templates, "PUT", bad)).status === 422);
+  check("un asesor la usa pero no la cambia; otra empresa no la ve", (await marta.api(templates)).templates.length === 1 && (await marta.call(templates, "PUT", { templates: [] })).status === 403 && (await stranger.api(templates)).templates.length === 0);
+  await page.goto("/publicaciones");
+  await page.getByRole("button", { name: "Crear publicación" }).click();
+  await dialog.locator(`[data-social-product="${product.id}"]`).click();
+  await until(async () => { await dialog.getByRole("button", { name: "Siguiente" }).click(); return dialog.getByRole("heading", { name: "Fotos o video y texto" }).isVisible(); }, Boolean, 10_000);
+  await dialog.getByLabel("Plantilla").selectOption({ label: "Estreno" });
+  const filled = await until(() => dialog.locator("[data-social-body]").inputValue(), (value) => value.startsWith("¡Conócela!"), 5_000);
+  check("se llena con los datos de la propiedad", /^¡Conócela!\nCódigo: \S+\n.*4,850,000/.test(filled) && !filled.includes("{"), filled);
+  await dialog.locator("[data-social-body]").fill("Mi propio texto");
+  await dialog.getByLabel("Plantilla").selectOption({ label: "Propuesta del CRM" });
+  await page.getByRole("alertdialog").getByRole("button", { name: "Cancelar" }).click();
+  check("no pisa lo escrito sin preguntar", await dialog.locator("[data-social-body]").inputValue() === "Mi propio texto");
+
+  // ── Usar de nuevo ──
+  await page.goto("/publicaciones");
+  await page.locator(`[data-social-post="${igId}"]`).getByRole("button", { name: "Usar de nuevo" }).click();
+  check("abre la copia lista para cambiarla", await shown(dialog.getByRole("heading", { name: "Editar publicación" }).or(dialog.getByText("Editar publicación")).first()));
+  const copy = (await board()).posts.find((post) => post.id !== igId && post.body === "Tres razones para vivir cerca de un parque");
+  const original = await find(igId);
+  check("es un borrador con su propia foto y las mismas redes", copy?.state === "borrador" && copy.photos.length === 1 && copy.photos[0].file !== original.photos[0].file && copy.channels.facebook.status === "off" && copy.channels.instagram.status === "draft", copy);
+  const again = { requestKey: key() };
+  const reused = await Promise.all([marta.api(`/api/publicaciones/${igId}/reusar`, "POST", again), marta.api(`/api/publicaciones/${igId}/reusar`, "POST", again)]);
+  check("un asesor reutiliza lo publicado, una sola vez por toque", reused[0].id === reused[1].id && (await find(reused[0].id, marta))?.canEdit === true);
+  const { id: secret } = await owner.api("/api/publicaciones", "POST", draft({ body: "Borrador de la dueña", action: "borrador" }));
+  check("no copia borradores ajenos ni de otra empresa", (await marta.call(`/api/publicaciones/${secret}/reusar`, "POST", { requestKey: key() })).status === 404 && (await stranger.call(`/api/publicaciones/${igId}/reusar`, "POST", { requestKey: key() })).status === 404);
+  await owner.api(`/api/publicaciones/${igId}`, "DELETE");
+  check("borrar la original no deja sin foto a la copia", (await owner.context.request.get(BASE + copy.photos[0].url)).status() === 200);
+
+  // ── Video y texto por red ──
+  const send = async (bytes, who = owner) => { const res = await who.context.request.post("/api/publicaciones/video", { headers: { origin: BASE, "content-type": "application/octet-stream" }, data: bytes }); return { status: res.status(), json: await res.json().catch(() => null) }; };
+  check("un video de un segundo o un archivo cualquiera se rechazan", (await send(clip(1))).status === 422 && (await send(Buffer.from("esto no es un video"))).status === 422);
+  await page.goto("/publicaciones");
+  await page.getByRole("button", { name: "Crear publicación" }).click();
+  await dialog.locator("[data-social-free]").click();
+  await until(async () => { await dialog.getByRole("button", { name: "Siguiente" }).click(); return dialog.getByRole("heading", { name: "Fotos o video y texto" }).isVisible(); }, Boolean, 10_000);
+  await dialog.locator('input[aria-label="Subir video"]').setInputFiles({ name: "recorrido.mp4", mimeType: "video/mp4", buffer: clip(8) });
+  await dialog.locator("[data-social-video]").waitFor();
+  await dialog.locator("[data-social-body]").fill(`Recorrido para Facebook ${run}`);
+  await dialog.getByLabel("Escribir otro texto para Instagram").check();
+  await dialog.locator("[data-social-instagram-body]").fill(`Recorrido para Instagram ${run}`);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/7-video.png` });
+  await dialog.getByRole("button", { name: "Siguiente" }).click();
+  await dialog.getByLabel("Qué hacer").selectOption("publicar");
+  check("la vista previa enseña el texto de Instagram", await shown(dialog.getByText("En Instagram dirá")));
+  await dialog.getByRole("button", { name: "Publicar ahora" }).click();
+  const tour = await until(async () => (await board()).posts.find((post) => post.body === `Recorrido para Facebook ${run}`), (post) => post?.state === "publicada" || post?.state === "error", 90_000);
+  const reel = [...containers.values()].find((item) => item.media_type === "REELS");
+  check("el video sale en las dos redes, cada una con su texto", tour?.state === "publicada" && [...videos.values()][0]?.description === `Recorrido para Facebook ${run}` && reel?.caption === `Recorrido para Instagram ${run}` && reel.published === 1 && videos.size === 1, { tour, reel });
+  check("guarda el enlace de Facebook completo", /^https:\/\/www\.facebook\.com\/reel\//.test(tour?.channels.facebook.url ?? ""), tour?.channels);
+  const part = await fetch(BASE + tour.video.url, { headers: { range: "bytes=0-3" } });
+  check("el video se entrega por partes, como pide Safari", part.status === 206 && (await part.arrayBuffer()).byteLength === 4);
+  const later = (await send(clip(8))).json;
+  check("no se mezclan fotos y video, ni videos de otra empresa", (await owner.call("/api/publicaciones", "POST", draft({ video: later.file, photos: [{ file }] }))).status === 422 && (await stranger.call("/api/publicaciones", "POST", draft({ action: "borrador", video: later.file }))).status === 422);
+  const waiting = await create({ body: `Video programado ${run}`, video: later.file, ...soon(5) });
+  await wait(1_500);
+  check("un video programado lo guarda el CRM y no se adelanta", (await find(waiting)).state === "programada" && videos.size === 1);
+  await owner.api(`/api/publicaciones/${waiting}`, "DELETE");
+  check("al eliminarlo se borra su archivo", (await fetch(BASE + later.url)).status === 404);
+
+  // ── Dashboard ──
+  const after = (await owner.api("/api/dashboard/captacion?period=30d")).posts;
+  const listed = (await board()).posts;
+  const outOn = (channel) => listed.filter((post) => post.channels[channel].status === "published").length;
+  check("el Dashboard cuenta lo que de verdad salió", after.facebook === outOn("facebook") && after.instagram === outOn("instagram") && after.scheduled === listed.filter((post) => post.state === "programada").length, after);
+  check("con un filtro que no aplica no inventa cifras", (await owner.api("/api/dashboard/captacion?period=30d&canal=Facebook")).posts === null && (await marta.api("/api/dashboard/captacion?period=30d")).posts.facebook === 0);
+
+  check("la clave nunca sale al navegador ni viaja en la dirección", !JSON.stringify(await board()).includes("token-de") && !seen.some((call) => call.inUrl), [JSON.stringify(await board()).match(/.{80}token-de.{40}/)?.[0], seen.filter((call) => call.inUrl).map((call) => call.path)]);
   check("la pantalla no tuvo errores", errors.length === 0, errors);
 } catch (error) {
   failures += 1;

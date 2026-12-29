@@ -187,6 +187,7 @@ const prefixes = {
   // Publicaciones en redes (0190)
   socialPost: "spo",
   socialPhoto: "sph",
+  socialVideo: "spv",
 } as const;
 
 export type IdKind = keyof typeof prefixes;

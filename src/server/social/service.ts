@@ -5,7 +5,7 @@ import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
 import { LANDING_HIDDEN_STATES, toLandingItem } from "@/lib/inventory-landing";
-import { postState, proposedText, publishProblem, scheduleProblem, type ChannelStatus, type SocialBoard, type SocialPostDto, type SocialPostInput } from "@/lib/social-posts";
+import { fillTemplate, postState, proposedText, publishProblem, scheduleProblem, type ChannelStatus, type SocialBoard, type SocialCounts, type SocialPostDto, type SocialPostInput } from "@/lib/social-posts";
 import { zonedWallClockToUtc } from "@/lib/time/slots";
 import { advisorId, mine } from "@/server/auth/advisor-scope";
 import { getBusinessSettings } from "@/server/business-settings";
@@ -13,9 +13,10 @@ import { listProductImages, primaryImagesByProducts } from "@/server/catalog/ima
 import { propertyPages } from "@/server/catalog/property-pages";
 import { getMetaAccess } from "@/server/meta-leads/settings";
 import { deletePagePost, describeSocialError } from "./graph";
-import { copyProductPhotos, removeSocialPhotos, socialPhotoExists, socialPhotoUrl } from "./media";
+import { copyProductPhotos, duplicateSocialPhotos, removeSocialPhotos, socialPhotoExists, socialPhotoUrl } from "./media";
+import { duplicateSocialVideo } from "./video";
 import { pageAccess } from "./publish";
-import { getSocialConnection } from "./settings";
+import { getSocialConnection, getSocialTemplates } from "./settings";
 import { kickSocialPosts } from "./worker";
 
 const p = schema.socialPost;
@@ -36,6 +37,10 @@ function reachable(session: SessionContext, id: string): SQL {
   return scoped(p.organizationId, session.organizationId, eq(p.id, id), advisor ? eq(p.createdBy, advisor) : undefined);
 }
 
+/** Lo que una persona puede ver: lo suyo y lo que ya es público. */
+const visibleTo = (advisor: string | null) =>
+  advisor ? or(eq(p.createdBy, advisor), eq(p.facebookStatus, "published"), eq(p.instagramStatus, "published")) : undefined;
+
 function requireAdmin(session: SessionContext): void {
   if (!canManageTeam(session.role)) throw new SocialError(403, "Solo administración puede publicar o programar. Guárdala como borrador.");
 }
@@ -43,7 +48,9 @@ function requireAdmin(session: SessionContext): void {
 const statuses = (row: Row): ChannelStatus[] => [row.facebookStatus, row.instagramStatus];
 /** Falló al confirmarla, pero en Facebook ya existe: cambiarla aquí sacaría otra. */
 const existsOnFacebook = (row: Row) => row.facebookStatus === "failed" && row.facebookPostId !== null;
-const editable = (row: Row) => !existsOnFacebook(row) && !statuses(row).some((status) => status === "published" || status === "sending");
+/** El video ya se entregó y Facebook lo está preparando: ya no hay qué detener. */
+const videoDelivered = (row: Row) => row.video !== null && row.facebookStatus === "scheduled" && row.facebookPostId !== null;
+const editable = (row: Row) => !existsOnFacebook(row) && !videoDelivered(row) && !statuses(row).some((status) => status === "published" || status === "sending");
 
 export async function getSocialBoard(session: SessionContext, now = new Date()): Promise<SocialBoard> {
   const { organizationId } = session;
@@ -55,7 +62,7 @@ export async function getSocialBoard(session: SessionContext, now = new Date()):
       .where(scoped(p.organizationId, organizationId,
         gte(p.updatedAt, new Date(now.getTime() - HISTORY_DAYS * 86_400_000)),
         // Los borradores ajenos no son de su cartera; lo publicado ya es público.
-        advisor ? or(eq(p.createdBy, advisor), eq(p.facebookStatus, "published"), eq(p.instagramStatus, "published")) : undefined))
+        visibleTo(advisor)))
       .orderBy(desc(sql`coalesce(${p.scheduledAt}, ${p.createdAt})`), desc(p.id)).limit(LIST_LIMIT),
     getBusinessSettings(organizationId),
     getSocialConnection(organizationId),
@@ -64,9 +71,10 @@ export async function getSocialBoard(session: SessionContext, now = new Date()):
   const posts = rows.map(({ row, author, product: item }): SocialPostDto => {
     const state = postState(statuses(row), row.scheduledAt, now);
     return {
-      id: row.id, body: row.body, link: row.link, productId: row.productId, productName: item?.name ?? null,
+      id: row.id, body: row.body, instagramBody: row.instagramBody, link: row.link, productId: row.productId, productName: item?.name ?? null,
       productGone: state !== "publicada" && item !== null && (!item.available || LANDING_HIDDEN_STATES.includes(item.estado)),
       photos: row.photos.map((file) => ({ file, url: socialPhotoUrl(organizationId, file) })),
+      video: row.video ? { file: row.video, url: socialPhotoUrl(organizationId, row.video) } : null,
       scheduledAt: row.scheduledAt?.toISOString() ?? null, createdAt: row.createdAt.toISOString(), authorName: author, state,
       channels: {
         facebook: { status: row.facebookStatus, url: row.facebookUrl, error: row.facebookError },
@@ -96,18 +104,23 @@ export async function listSocialProducts(session: SessionContext): Promise<{ id:
 export async function socialProposal(session: SessionContext, productId: string) {
   const [row] = await getDb().select().from(product).where(offered(session, eq(product.id, productId))).limit(1);
   if (!row) throw new SocialError(404, "Esa propiedad ya no está disponible.");
-  const [images, pages] = await Promise.all([
+  const item = toLandingItem(row);
+  const [images, pages, templates] = await Promise.all([
     listProductImages(session.organizationId, productId),
     propertyPages(session.organizationId, [row], advisorId(session)).catch((): Awaited<ReturnType<typeof propertyPages>> => ({})),
+    getSocialTemplates(session.organizationId),
   ]);
   return {
-    body: proposedText(toLandingItem(row)),
+    body: proposedText(item),
+    /** Las plantillas del negocio ya llenas con esta propiedad. */
+    templates: templates.map(({ id, name, body }) => ({ id, name, body: fillTemplate(body, item) })),
     link: pages[productId]?.url ?? null,
     photos: [...images].sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary)).map((image) => ({ image: image.id, url: image.url })),
   };
 }
 
 async function photoFiles(session: SessionContext, input: SocialPostInput): Promise<{ files: string[]; copied: string[] }> {
+  if (input.video && !socialPhotoExists(session.organizationId, input.video)) throw new SocialError(422, "El video ya no está disponible. Súbelo de nuevo.");
   const ids = input.photos.flatMap((photo) => ("image" in photo ? [photo.image] : []));
   if (ids.length > 0 && !input.productId) throw new SocialError(422, "Esas fotos son de una propiedad que ya no está elegida.");
   const copies = await copyProductPhotos(session.organizationId, input.productId ?? "", ids);
@@ -122,7 +135,7 @@ async function photoFiles(session: SessionContext, input: SocialPostInput): Prom
 
 async function plan(session: SessionContext, input: SocialPostInput, now: Date): Promise<{ status: ChannelStatus; scheduledAt: Date | null; tryAt: Date | null }> {
   if (input.action === "borrador") {
-    if (!input.body && input.photos.length === 0) throw new SocialError(422, "Escribe un texto o elige una foto.");
+    if (!input.body && input.photos.length === 0 && !input.video) throw new SocialError(422, "Escribe un texto o elige una foto o un video.");
     return { status: "draft", scheduledAt: null, tryAt: null };
   }
   requireAdmin(session);
@@ -161,7 +174,7 @@ export async function createSocialPost(session: SessionContext, input: SocialPos
   const id = newId("socialPost");
   const [row] = await getDb().insert(p).values({
     id, organizationId, createdBy: session.userId, requestKey: input.requestKey, productId: input.productId,
-    body: input.body, link: input.link, photos: files, ...channelsOf(input, when), createdAt: now, updatedAt: now,
+    body: input.body, instagramBody: input.instagramBody, link: input.link, photos: files, video: input.video, ...channelsOf(input, when), createdAt: now, updatedAt: now,
   }).onConflictDoNothing().returning({ id: p.id });
   if (!row) {
     // Llegó dos veces a la vez: vale la primera.
@@ -172,6 +185,45 @@ export async function createSocialPost(session: SessionContext, input: SocialPos
   }
   if (when.status === "waiting") kickSocialPosts();
   return id;
+}
+
+/**
+ * Un borrador nuevo con el texto, las fotos y las redes de otra publicación. Si la
+ * propiedad ya no se ofrece, el borrador queda libre y sin su enlace.
+ */
+export async function reuseSocialPost(session: SessionContext, id: string, requestKey: string, now = new Date()): Promise<string> {
+  const { organizationId } = session;
+  const same = scoped(p.organizationId, organizationId, eq(p.requestKey, requestKey));
+  const [repeated] = await getDb().select({ id: p.id }).from(p).where(same).limit(1);
+  if (repeated) return repeated.id;
+  const [from] = await getDb().select().from(p).where(scoped(p.organizationId, organizationId, eq(p.id, id), visibleTo(advisorId(session)))).limit(1);
+  if (!from) throw missing();
+  const [current] = from.productId ? await getDb().select({ id: product.id }).from(product).where(offered(session, eq(product.id, from.productId))).limit(1) : [];
+  const photos = await duplicateSocialPhotos(organizationId, from.photos);
+  const video = from.video ? await duplicateSocialVideo(organizationId, from.video) : null;
+  const [row] = await getDb().insert(p).values({
+    id: newId("socialPost"), organizationId, createdBy: session.userId, requestKey, productId: current?.id ?? null,
+    body: from.body, instagramBody: from.instagramBody, video, link: from.productId && !current ? null : from.link, photos,
+    facebookStatus: from.facebookStatus === "off" ? "off" : "draft", instagramStatus: from.instagramStatus === "off" ? "off" : "draft",
+    createdAt: now, updatedAt: now,
+  }).onConflictDoNothing().returning({ id: p.id });
+  if (row) return row.id;
+  await removeSocialPhotos(organizationId, video ? [...photos, video] : photos);
+  const [first] = await getDb().select({ id: p.id }).from(p).where(same).limit(1);
+  if (!first) throw missing();
+  return first.id;
+}
+
+/** Para el Dashboard. Con una persona elegida, solo lo que ella preparó. */
+export async function socialCounts(organizationId: string, range: { from: Date; to: Date }, userId: string | null): Promise<SocialCounts> {
+  const out = sql`coalesce(${p.scheduledAt}, ${p.createdAt}) between ${range.from.toISOString()}::timestamp and ${range.to.toISOString()}::timestamp`;
+  const [row] = await getDb().select({
+    facebook: sql<number>`count(*) filter (where ${p.facebookStatus} = 'published' and ${out})::int`,
+    instagram: sql<number>`count(*) filter (where ${p.instagramStatus} = 'published' and ${out})::int`,
+    scheduled: sql<number>`count(*) filter (where ${p.scheduledAt} > ${range.to.toISOString()}::timestamp and (${p.facebookStatus} in ('waiting', 'scheduled') or ${p.instagramStatus} = 'waiting'))::int`,
+    failed: sql<number>`count(*) filter (where ${p.facebookStatus} = 'failed' or ${p.instagramStatus} = 'failed')::int`,
+  }).from(p).where(scoped(p.organizationId, organizationId, userId ? eq(p.createdBy, userId) : undefined));
+  return row!;
 }
 
 async function checkProduct(session: SessionContext, productId: string | null, current: string | null = null): Promise<void> {
@@ -199,13 +251,13 @@ export async function updateSocialPost(session: SessionContext, id: string, inpu
   try {
     await withdraw(session, id, now);
     updated = await getDb().update(p).set({
-      productId: input.productId, body: input.body, link: input.link, photos: files, ...channelsOf(input, when), updatedAt: now,
+      productId: input.productId, body: input.body, instagramBody: input.instagramBody, link: input.link, photos: files, video: input.video, ...channelsOf(input, when), updatedAt: now,
     }).where(and(reachable(session, id), ...idle)).returning({ id: p.id });
   } finally {
     if (updated.length === 0) await removeSocialPhotos(session.organizationId, copied);
   }
   if (updated.length === 0) throw busy();
-  await removeSocialPhotos(session.organizationId, current.photos.filter((file) => !files.includes(file)));
+  await removeSocialPhotos(session.organizationId, [...current.photos.filter((file) => !files.includes(file)), ...(current.video && current.video !== input.video ? [current.video] : [])]);
   if (when.status === "waiting") kickSocialPosts();
 }
 
@@ -224,6 +276,7 @@ async function withdraw(session: SessionContext, id: string, now: Date): Promise
     const [row] = await tx.select().from(p).where(reachable(session, id)).limit(1).for("update");
     if (!row) throw missing();
     if (statuses(row).includes("sending")) throw busy();
+    if (videoDelivered(row)) throw busy();
     // Meta la publica sola a su hora: ya no se puede asegurar que alcance a detenerse.
     if (row.facebookStatus === "scheduled" && row.scheduledAt && row.scheduledAt <= now) throw busy();
     await tx.update(p).set({
@@ -287,9 +340,9 @@ export async function deleteSocialPost(session: SessionContext, id: string, now 
   if (state !== "publicada") await withdraw(session, id, now);
   const rows = await getDb().delete(p).where(and(reachable(session, id),
     notInArray(p.facebookStatus, ["waiting", "sending", "scheduled"]), notInArray(p.instagramStatus, ["waiting", "sending"])))
-    .returning({ photos: p.photos });
+    .returning({ photos: p.photos, video: p.video });
   if (!rows[0]) throw busy();
-  await removeSocialPhotos(session.organizationId, rows[0].photos);
+  await removeSocialPhotos(session.organizationId, [...rows[0].photos, ...(rows[0].video ? [rows[0].video] : [])]);
 }
 
 /** Lo que falta por salir en esta conexión: no se puede desconectar en silencio. */
