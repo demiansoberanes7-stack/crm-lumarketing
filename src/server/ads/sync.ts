@@ -3,6 +3,8 @@ import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { getIntegration } from "@/server/integrations";
 import { fetchMetaCampaignInsights, type MetaCredentials } from "@/server/ads/meta-insights";
+import { syncMetaAdTree } from "@/server/ads/ad-tree-sync";
+import { recordSync } from "@/server/sync-state";
 import { describeSyncError, setSyncError } from "@/server/ads/sync-status";
 
 /**
@@ -35,6 +37,7 @@ export async function syncMetaAdsInsights(
   if (!result.ok) {
     const message = describeSyncError(result.detail, credentials.accessToken);
     setSyncError(organizationId, message);
+    await recordSync(organizationId, "meta_ads", { error: message });
     console.warn(`[ads] Meta rechazó la lectura de ${organizationId} (${result.status}): ${message}`);
     return { ok: false, reason: "meta_error", detail: result.detail, status: result.status };
   }
@@ -119,6 +122,9 @@ export async function syncMetaAdsInsights(
   }
 
   setSyncError(organizationId, null);
+  await recordSync(organizationId, "meta_ads", { records: upserted, currency: result.campaigns[0]?.currency ?? null });
+  // Aparte del gasto: si esta lectura falla, lo de arriba ya quedó guardado.
+  await syncMetaAdTree(organizationId, credentials);
   return { ok: true, upserted };
 }
 

@@ -7,6 +7,7 @@ import { isTestLead, parseFormLead } from "@/lib/meta-form-lead";
 import { admitFormLead } from "@/server/leads/form-lead";
 import { queueFormLeadEvents, sendFormLeadEvents } from "@/server/meta-leads/events";
 import { listForms, readFormLeads, readPageToken, type MetaForm, type MetaLead } from "@/server/meta-leads/graph";
+import { recordSync } from "@/server/sync-state";
 import { getMetaAccess, getMetaLeadsConfig } from "@/server/meta-leads/settings";
 
 /**
@@ -95,6 +96,7 @@ async function runSync(organizationId: string): Promise<void> {
       console.warn(`[meta-leads] envío de ${organizationId}: ${sendError}`);
     }
   }
+  await recordSync(organizationId, "meta_leads", { error: readError ?? sendError });
   statuses.set(organizationId, {
     syncedAt: readError ? getMetaLeadsStatus(organizationId).syncedAt : new Date().toISOString(),
     readError,
@@ -142,6 +144,9 @@ async function storeLeads(organizationId: string, form: MetaForm, leads: MetaLea
       formName: form.name?.slice(0, 255) ?? null,
       campaignId: lead.campaignId,
       campaignName: lead.campaignName?.slice(0, 255) ?? null,
+      adSetId: lead.adSetId,
+      adSetName: lead.adSetName?.slice(0, 255) ?? null,
+      adId: lead.adId,
       adName: lead.adName?.slice(0, 255) ?? null,
       platform: lead.platform?.slice(0, 20) ?? null,
       answers: lead.answers,
@@ -184,6 +189,10 @@ async function importLead(organizationId: string, row: FormLeadRow): Promise<str
     source: network,
     channel: "meta_ads",
     campaignName: row.campaignName,
+    facts: {
+      campaignExternalId: row.campaignId, adSetExternalId: row.adSetId, adSetName: row.adSetName,
+      adExternalId: row.adId, adName: row.adName, formExternalId: row.formId, leadExternalId: row.metaLeadId,
+    },
     submittedAt: row.submittedAt,
     // Una prueba de Meta no se le carga a nadie.
     distribute: !row.isTest,

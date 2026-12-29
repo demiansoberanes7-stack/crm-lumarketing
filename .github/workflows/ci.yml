@@ -141,6 +141,7 @@ jobs:
       AGENDA: "on"
       FUNCIONES_NUEVAS: "todas"
       NOTIFICATIONS: "on"
+      ATRIBUCION: "on"
       MEDIA_DIR: /tmp/crm-media
       OSV_BASE_URL: http://127.0.0.1:4012
       # El servicio de avisos del celular, simulado por scripts/e2e-avisos-rapidos.mjs.
@@ -239,6 +240,9 @@ jobs:
       - name: reparto de prospectos y perfil del asesor
         if: ${{ !cancelled() }}
         run: $RECORRIDO scripts/e2e-reparto.mjs
+      - name: del anuncio a la venta
+        if: ${{ !cancelled() }}
+        run: $RECORRIDO scripts/e2e-trazabilidad.mjs
       - name: formularios de Google Ads
         if: ${{ !cancelled() }}
         run: $RECORRIDO scripts/e2e-google-formularios.mjs

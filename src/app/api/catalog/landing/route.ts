@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { parseBody, withAdmin } from "@/lib/api";
-import { landingWhatsapp } from "@/lib/inventory-landing";
+import { landingWhatsapp, measurementId } from "@/lib/inventory-landing";
 import { myLandingLink } from "@/server/catalog/landing-metrics";
 import { getInventoryLanding, saveInventoryLanding } from "@/server/catalog/inventory-landing";
 
@@ -13,6 +13,10 @@ const schema = z.object({
   whatsapp: z.string().trim().max(32)
     .refine((value) => !value || landingWhatsapp(value), "Escribe el número con 10 dígitos, o con + y la lada del país.")
     .transform(landingWhatsapp).optional(),
+  /** Vacío deja de medir. */
+  analyticsId: z.string().trim().max(32)
+    .refine((value) => !value || measurementId(value), "Copia el ID de medición tal como sale en Google Analytics. Empieza con G-.")
+    .transform(measurementId).optional(),
 }).refine((value) => Object.values(value).some((item) => item !== undefined), "Falta qué cambiar");
 
 /** Enciende o apaga la landing del inventario, si recibe propiedades del público y a qué WhatsApp escriben. */

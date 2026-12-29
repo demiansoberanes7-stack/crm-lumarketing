@@ -15,7 +15,23 @@ type Ga4Metrics = {
   sources: { name: string; sessions: number }[];
   daily: { date: string; sessions: number }[];
   cities: { name: string; region: string; sessions: number }[];
+  landings?: { path: string; sessions: number }[];
+  campaigns?: { name: string; source: string; sessions: number }[];
+  events?: { name: string; count: number }[];
+  missing?: string[];
 };
+
+/** Los eventos que mide la página de inventario, en palabras. */
+const EVENT_NAMES: Record<string, string> = { page_view: "Páginas vistas", session_start: "Visitas iniciadas", first_visit: "Primeras visitas", scroll: "Lectura hasta el final", click: "Clics a otros sitios", user_engagement: "Visitas con interacción", view_item: "Propiedades vistas", clic_whatsapp: "Clics en WhatsApp", generate_lead: "Solicitudes de contacto" };
+
+function WebList({ title, rows, empty }: { title: string; rows: { name: string; value: number }[]; empty: string }) {
+  return (
+    <section aria-label={title} className="min-w-0">
+      <h4 className="mb-2 text-sm font-bold">{title}</h4>
+      {rows.length === 0 ? <p className="text-[13px] text-text-2">{empty}</p> : <ul className="divide-y rounded-lg border">{rows.slice(0, 8).map((row, index) => <li key={`${row.name}-${index}`} className="flex items-start justify-between gap-3 px-3 py-2 text-sm"><span className="min-w-0 break-words">{row.name}</span><strong className="shrink-0 tabular-nums">{row.value.toLocaleString("es-MX")}</strong></li>)}</ul>}
+    </section>
+  );
+}
 
 type GoogleAdsMetrics = {
   campaigns: { id: string; name: string; spend: number; impressions: number; clicks: number; conversions: number; conversionValue: number }[];
@@ -132,6 +148,13 @@ export function MarketingIntegrationsSection({
                   {ga4.sources.length > 0 ? <HorizontalBarChart data={ga4.sources.map((row) => ({ nombre: row.name, sesiones: row.sessions }))} yKey="nombre" xKey="sesiones" height={190} /> : <ConnectionNote title="Sin canales registrados" detail="GA4 no devolvió fuentes para este período." />}
                 </ChartBlock>
               </div>
+              <div className="grid gap-4 lg:grid-cols-2" data-ga4-detail>
+                <WebList title="Páginas de entrada" rows={(ga4.landings ?? []).map((row) => ({ name: row.path, value: row.sessions }))} empty="Google no reportó páginas en el período." />
+                <WebList title="Campañas" rows={(ga4.campaigns ?? []).map((row) => ({ name: `${row.name} (${row.source})`, value: row.sessions }))} empty="Ninguna visita llegó con una campaña marcada." />
+                <WebList title="Eventos" rows={(ga4.events ?? []).map((row) => ({ name: EVENT_NAMES[row.name] ?? row.name, value: row.count }))} empty="Google no reportó eventos en el período." />
+                <WebList title="Ciudades" rows={ga4.cities.map((row) => ({ name: row.region && row.region !== row.name ? `${row.name}, ${row.region}` : row.name, value: row.sessions }))} empty="Google no reportó ciudades en el período." />
+              </div>
+              {ga4.missing && ga4.missing.length > 0 && <p role="status" className="text-[13px] text-warning-text">Google no entregó en esta lectura: {ga4.missing.join(", ")}.</p>}
             </div>
           ) : (
             <ConnectionNote

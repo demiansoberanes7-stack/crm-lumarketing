@@ -32,6 +32,8 @@ entra como «Prueba de Meta» y no se le reporta de regreso.
 - Con el [reparto](reparto-prospectos.md) encendido, llega con asesor.
 - Teléfono que ya existe: no se duplica ni cambian sus datos; suma la nota y reabre su
   oportunidad.
+- Se guardan los números de campaña, conjunto, anuncio, formulario y prospecto en Meta.
+  Con ellos se sigue hasta la venta ([trazabilidad.md](trazabilidad.md)).
 - Sin teléfono: entra como borrador, sin oportunidad, hasta que se complete.
 
 ## Qué se le envía a Meta
