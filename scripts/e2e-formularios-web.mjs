@@ -90,10 +90,25 @@ try {
     await status.filter({ hasText: "No pudimos enviar" }).waitFor();
     check("sin conexión creada, avisa y no dice «Gracias»", !/gracias/i.test(await status.innerText()));
   }
-  await call("/api/settings/global-channel", "POST", { name: "Portafolio", siteUrl: `${SITE}/` });
+  const { channel } = await call("/api/settings/global-channel", "POST", { name: "Portafolio", siteUrl: `${SITE}/` });
+  await call("/api/catalog", "POST", { name: "Casa Contacto", tipo: "inmueble", price: 100_000_000, caracteristicas: { Ciudad: "Morelia" } });
+  await call(`/api/settings/global-channel/${channel.id}/site`, "PUT", {
+    contacto: { whatsapp: "443 555 0101" },
+    redes: [{ nombre: "Instagram", url: "https://instagram.com/negocio" }, { nombre: "TikTok", url: "https://www.tiktok.com/@negocio" }, { nombre: "YouTube", url: "" }],
+  });
   if (site) {
     const page = await visitor.newPage();
     await page.goto(SITE);
+    await page.locator("#watsi-inventory-grid [data-item]").first().waitFor();
+    const whatsapps = await page.locator("a").evaluateAll((links) => links.map((a) => a.href).filter((href) => /wa\.me|wa\.link|whatsapp\.com/.test(href)));
+    check("todos los botones de WhatsApp usan el número de Ajustes", whatsapps.length >= 6 && whatsapps.every((href) => href.startsWith("https://wa.me/524435550101")), whatsapps);
+    check("la propiedad abre WhatsApp con su nombre", whatsapps.some((href) => decodeURIComponent(href).includes("Casa Contacto")), whatsapps);
+    for (const place of ["#nav-social-links", "#footer-social-links"]) {
+      const names = (await page.locator(`${place} a`).allTextContents()).map((name) => name.trim());
+      check(`${place} muestra solo las redes con enlace`, names.join() === "Instagram,TikTok", names);
+    }
+    check("un dato vacío conserva el de la página", (await page.locator('[data-contact="correo"]').first().innerText()).includes("@"));
+    if (SHOTS) await page.locator("footer").screenshot({ path: `${SHOTS}/portafolio-pie.png` });
     const form = page.locator("#contact-form");
     const status = form.locator(".form-status");
     await fill(form, { nombre: "Paula Propiedad", telefono: "6641110101", ...buy });
