@@ -56,11 +56,11 @@ Funcionan con simuladores. Falta usarlos con la cuenta o el aparato de verdad.
 | El Dashboard y Reportes sumaban ofertas cuyo cliente o propiedad ya se había borrado | 166 |
 | El costo vigente de un producto tomaba uno vencido | 166 |
 | Comercial y Dashboard sumaban costos fuera de su vigencia | 166 |
-| Pagar una deuda en dólares se sumaba como pesos | 167 |
-| Una cotización copiaba el precio de un producto en dólares como si fuera en pesos | 167 |
-| Borrar un crédito borraba los ingresos ya cobrados y dejaba sus documentos | 167 |
-| Limpieza de datos borraba pagos sin recalcular su cobro | 167 |
-| Un contacto podía quedar con dos oportunidades principales, o sin ninguna al archivar la suya | 167 |
+| Pagar una deuda en dólares se sumaba como pesos | 169 |
+| Una cotización copiaba el precio de un producto en dólares como si fuera en pesos | 169 |
+| Borrar un crédito borraba los ingresos ya cobrados y dejaba sus documentos | 169 |
+| Limpieza de datos borraba pagos sin recalcular su cobro | 169 |
+| Un contacto podía quedar con dos oportunidades principales, o sin ninguna al archivar la suya | 169 |
 
 ## Corregidos el 26 de diciembre de 2026
 
