@@ -63,6 +63,7 @@
     "test:e2e:reparto": "node scripts/e2e-reparto.mjs",
     "test:e2e:inventario-landing": "node scripts/e2e-inventario-landing.mjs",
     "test:e2e:seguimiento": "node --env-file=.env scripts/e2e-seguimiento.mjs",
+    "test:e2e:archivos": "node scripts/e2e-archivos.mjs",
     "test:e2e:volantes": "node --env-file=.env scripts/e2e-volantes.mjs",
     "test:e2e:citas-ia": "node scripts/e2e-citas-ia.mjs",
     "test:e2e:agent-config": "node --env-file=.env scripts/e2e-agent-config.mjs",

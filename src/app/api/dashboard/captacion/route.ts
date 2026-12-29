@@ -16,7 +16,7 @@ export const GET = withAuth(async (session, req: Request) => {
   const params = new URL(req.url).searchParams;
   const period = params.get("period") ?? "30d";
   if (!["7d", "30d", "90d", "1y"].includes(period)) return apiError(422, "invalid_period", "Período inválido");
-  const scope = await resolveDashboardScope(session, params.get("asesor"));
+  const scope = await resolveDashboardScope(session, params.get("asesor"), { withAdvisors: false });
   if (scope instanceof Response) return scope;
   const [{ timezone }, saved] = await Promise.all([getBusinessSettings(session.organizationId), getSavedSegments(session.organizationId)]);
   const segmentId = params.get("segmento");

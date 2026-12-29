@@ -1,7 +1,8 @@
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 
 const DEFAULT_MS = 15_000;
+const state = globalThis as typeof globalThis & { __statementLimit?: number | null };
 /** Menos de un segundo cortaría consultas normales; más de diez minutos no limita nada. */
 const MIN_MS = 1_000;
 const MAX_MS = 600_000;
@@ -39,12 +40,29 @@ export async function applyStatementTimeout(): Promise<void> {
         and s.setdatabase = (select oid from pg_database where datname = current_database())
         and setting like 'statement_timeout=%'
     ) as current`);
-  if (!row || row.current === wanted) return;
+  if (!row) return;
+  if (row.current === wanted) { state.__statementLimit = ms; return; }
   const target = sql`alter role ${sql.identifier(row.role)} in database ${sql.identifier(row.db)}`;
   await db.execute(ms === null
     ? sql`${target} reset statement_timeout`
     : sql`${target} set statement_timeout = ${sql.raw(String(ms))}`);
+  // Las conexiones abiertas antes del cambio siguen sin límite: vale desde el siguiente arranque.
   console.info(`[boot] límite por consulta: ${ms === null ? "el de la base" : `${ms} ms`}`);
+}
+
+/**
+ * Una consulta pesada con tope de 15 s. Si el usuario de la base ya lo trae
+ * puesto (lo normal desde el segundo arranque), va directa: envolverla en una
+ * transacción costaba cuatro viajes más a la base y era la mitad de la espera.
+ */
+export async function limitedQuery<T extends Record<string, unknown>>(query: SQL): Promise<T[]> {
+  const limit = state.__statementLimit;
+  if (typeof limit === "number" && limit <= DEFAULT_MS) return [...await getDb().execute(query)] as T[];
+  return getDb().transaction(async (tx) => {
+    // Juntas viajan en una sola vuelta; se ejecutan en este orden.
+    const [, rows] = await Promise.all([tx.execute(sql`set local statement_timeout = '15s'`), tx.execute(query)]);
+    return [...rows] as T[];
+  });
 }
 
 /**

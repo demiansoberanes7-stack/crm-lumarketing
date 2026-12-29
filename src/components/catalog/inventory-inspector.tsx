@@ -4,6 +4,7 @@ import { useState } from "react";
 import Image from "next/image";
 import { Bath, BedDouble, Car, ChevronLeft, ChevronRight, Images, MapPin, Ruler, Send, Trash2, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { lighterImage } from "@/lib/product-images";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { InspectorHeader, InspectorPanel } from "@/components/inspector-panel";
@@ -165,7 +166,7 @@ export function InventoryInspector({
           {currentImage ? (
             <div className="space-y-2">
               <button type="button" onClick={() => setImageOpen(true)} aria-label={`Ampliar foto de ${product.name}`} className="block aspect-[16/9] w-full overflow-hidden rounded-xl border bg-subtle">
-                <Image src={currentImage.url} alt={currentImage.altText ?? product.name} width={1280} height={720} unoptimized className="h-full w-full object-cover" />
+                <Image src={lighterImage(currentImage.url, "preview")} alt={currentImage.altText ?? product.name} width={1280} height={720} unoptimized className="h-full w-full object-cover" />
                 <span className="sr-only">Abrir fotografía en grande</span>
               </button>
               {imageOpen && (
@@ -184,7 +185,7 @@ export function InventoryInspector({
                 <div className="flex gap-2 overflow-x-auto pb-1">
                   {images.map((image, index) => (
                     <button key={image.id} type="button" aria-label={`Ver foto ${index + 1}`} onClick={() => setActiveImage(index)} className={`h-12 w-16 shrink-0 overflow-hidden rounded-md border ${activeImage === index ? "border-primary" : "opacity-60"}`}>
-                      <Image src={image.fichaUrl ?? image.url} alt="" width={128} height={96} unoptimized className="h-full w-full object-cover" />
+                      <Image src={lighterImage(image.fichaUrl ?? image.url, "thumb")} alt="" width={128} height={96} unoptimized className="h-full w-full object-cover" />
                     </button>
                   ))}
                 </div>

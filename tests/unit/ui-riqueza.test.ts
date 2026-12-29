@@ -37,13 +37,14 @@ describe("Riqueza de fichas y consistencia visual", () => {
     expect(catalogo).toContain("commissionCentsOf");
     expect(catalogo).toContain("Comisiones proyectadas");
     expect(catalogo).toContain("#dcfce7");
-    expect(catalogo).toContain("await optimizeProductImage(file)");
+    expect(catalogo).toContain('imageForm.set("file", file)');
     expect(catalogo).not.toContain('href={`/api/catalog/${p.id}/ficha`}');
     expect(ficha).toContain("application/pdf");
     expect(ficha).toContain("MAX_PDF_IMAGE_SIDE");
     expect(ficha).toContain('filename="ficha-${fichaSlug(product.name)}.json"');
-    expect(fotos).toContain("optimizeProductImage");
-    expect(fotos).toContain("MAX_UPLOAD_SIDE = 1600");
+    // Se sube la foto original: las copias ligeras las hace el servidor.
+    expect(fotos).toContain('form.set("file", file)');
+    expect(fotos).not.toContain("optimizeProductImage");
   });
 
   it("el menú móvil se abre desde la cabecera y las secciones del editor se deslizan en una fila", () => {

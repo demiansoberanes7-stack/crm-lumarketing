@@ -21,23 +21,25 @@ export function reportPeriod(search: URLSearchParams, timezone = BUSINESS_TIMEZO
 }
 export async function financialReport(organizationId: string, period: { from: Date; to: Date }) {
   return getDb().transaction(async (db) => {
-    const payments = await db.select({ ...getTableColumns(schema.payment), contactName: partyName(), projectName: schema.project.name }).from(schema.payment)
+    // Las tres en una sola vuelta a la base, sobre la misma foto de los datos.
+    // `SET TRANSACTION` va primero en la fila: tiene que correr antes que cualquier lectura.
+    const [, payments, expenses, charges] = await Promise.all([db.setTransaction({ isolationLevel: "repeatable read", accessMode: "read only" }), db.select({ ...getTableColumns(schema.payment), contactName: partyName(), projectName: schema.project.name }).from(schema.payment)
       .leftJoin(schema.contact, and(eq(schema.contact.id, schema.payment.contactId), eq(schema.contact.organizationId, organizationId)))
       .leftJoin(schema.supplier, and(eq(schema.supplier.id, schema.payment.supplierId), eq(schema.supplier.organizationId, organizationId)))
       .leftJoin(schema.project, and(eq(schema.project.id, schema.payment.projectId), eq(schema.project.organizationId, organizationId)))
-      .where(scoped(schema.payment.organizationId, organizationId, gte(schema.payment.fecha, period.from), lte(schema.payment.fecha, period.to))).orderBy(desc(schema.payment.fecha));
-    const expenses = await db.select({ ...getTableColumns(schema.expense), expedienteTitle: schema.expediente.title, projectName: schema.project.name }).from(schema.expense)
+      .where(scoped(schema.payment.organizationId, organizationId, gte(schema.payment.fecha, period.from), lte(schema.payment.fecha, period.to))).orderBy(desc(schema.payment.fecha)),
+    db.select({ ...getTableColumns(schema.expense), expedienteTitle: schema.expediente.title, projectName: schema.project.name }).from(schema.expense)
       .leftJoin(schema.expediente, and(eq(schema.expediente.id, schema.expense.expedienteId), eq(schema.expediente.organizationId, organizationId)))
       .leftJoin(schema.project, and(eq(schema.project.id, schema.expense.projectId), eq(schema.project.organizationId, organizationId)))
-      .where(scoped(schema.expense.organizationId, organizationId, gte(schema.expense.fecha, period.from), lte(schema.expense.fecha, period.to))).orderBy(desc(schema.expense.fecha));
-    const charges = await db.select({ ...getTableColumns(schema.charge), contactName: partyName() }).from(schema.charge)
+      .where(scoped(schema.expense.organizationId, organizationId, gte(schema.expense.fecha, period.from), lte(schema.expense.fecha, period.to))).orderBy(desc(schema.expense.fecha)),
+    db.select({ ...getTableColumns(schema.charge), contactName: partyName() }).from(schema.charge)
       .leftJoin(schema.contact, and(eq(schema.contact.id, schema.charge.contactId), eq(schema.contact.organizationId, organizationId)))
       .leftJoin(schema.supplier, and(eq(schema.supplier.id, schema.charge.supplierId), eq(schema.supplier.organizationId, organizationId)))
-      .where(scoped(schema.charge.organizationId, organizationId));
+      .where(scoped(schema.charge.organizationId, organizationId))]);
     // El abono a una cuenta no repite quién paga: lo dice la cuenta.
     const chargeParty = new Map(charges.map((c) => [c.id, c.contactName]));
     const ingresos = payments.reduce((total, p) => total + p.monto, 0);
     const egresos = expenses.reduce((total, p) => total + p.monto, 0);
     return { balance: { ingresos, egresos, balance: ingresos - egresos, periodo: period }, pagosRecientes: payments.map((p) => ({ ...p, contactName: p.contactName ?? chargeParty.get(p.chargeId ?? "") ?? null })), gastosRecientes: expenses, cuentasPorCobrar: charges.filter((c) => c.status !== "cancelado" && c.totalAmount > c.paidAmount) };
-  }, { isolationLevel: "repeatable read", accessMode: "read only" });
+  });
 }

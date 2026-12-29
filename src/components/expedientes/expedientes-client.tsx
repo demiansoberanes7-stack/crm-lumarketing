@@ -1,5 +1,7 @@
 "use client";
 
+import { UploadQueue, useUploadQueue } from "@/components/ui/upload-queue";
+import { uploadForm } from "@/lib/upload";
 import { useRemembered } from "@/lib/remembered";
 import { Loading } from "@/components/ui/loading";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -107,7 +109,9 @@ export function ExpedientesClient() {
   const [uploadError, setUploadError] = useState("");
   const [folderError, setFolderError] = useState("");
   const [assignmentError, setAssignmentError] = useState("");
-  const [uploading, setUploading] = useState(false);
+  const uploads = useUploadQueue(2);
+  const selectedRef = useRef(selected);
+  selectedRef.current = selected;
   const [dragging, setDragging] = useState(false);
   const [preview, setPreview] = useState<Documento | null>(null);
   const [error, setError] = useState("");
@@ -220,31 +224,26 @@ export function ExpedientesClient() {
     setDossiers((current) => current.map((dossier) => dossier.id === selected.ownerId ? { ...dossier, contactId, contactName } : dossier));
   }
 
-  async function upload(file: File | undefined, folder: string) {
-    if (!selected || !file) return;
+  function upload(files: File[], folder: string) {
+    if (!selected) return;
     setUploadError("");
-    if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
-      setUploadError("Solo se permiten archivos PDF.");
-      return;
+    // Donde se eligieron: cambiar de expediente a media carga no los mueve.
+    const { scope, ownerId } = selected;
+    const rejected: string[] = [];
+    for (const file of files) {
+      if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) { rejected.push(`«${file.name}» no es PDF.`); continue; }
+      if (file.size > 10 * 1024 * 1024) { rejected.push(`«${file.name}» supera los 10 MiB.`); continue; }
+      uploads.add(file.name, async (options) => {
+        const form = new FormData();
+        form.append("file", file);
+        form.append("scope", scope);
+        form.append("ownerId", ownerId);
+        form.append("folder", folder);
+        await uploadForm("/api/expedientes/documentos", form, options);
+        if (selectedRef.current?.scope === scope && selectedRef.current.ownerId === ownerId) await loadDocuments(scope, ownerId);
+      });
     }
-    if (file.size > 10 * 1024 * 1024) {
-      setUploadError("El PDF no puede superar los 10 MiB.");
-      return;
-    }
-    setUploading(true);
-    const form = new FormData();
-    form.append("file", file);
-    form.append("scope", selected.scope);
-    form.append("ownerId", selected.ownerId);
-    form.append("folder", folder);
-    const res = await fetch("/api/expedientes/documentos", { method: "POST", body: form }).catch(() => null);
-    setUploading(false);
-    if (!res?.ok) {
-      const data = (await res?.json().catch(() => null)) as { error?: { message?: string } } | null;
-      setUploadError(data?.error?.message ?? "No se pudo subir el documento.");
-      return;
-    }
-    await loadDocuments(selected.scope, selected.ownerId);
+    if (rejected.length) setUploadError(rejected.join(" "));
   }
 
   async function crearCarpeta() {
@@ -441,7 +440,7 @@ export function ExpedientesClient() {
           setDragging(false);
           if (!selected) return;
           const files = Array.from(event.dataTransfer.files ?? []);
-          if (files.length) void (async () => { for (const file of files) await upload(file, activeFolder ?? ""); })();
+          if (files.length) upload(files, activeFolder ?? "");
         }}
       >
         {error && <p role="alert" className="rounded-lg border border-danger-soft bg-danger-tint p-3 text-sm text-danger-text">{error}</p>}
@@ -495,8 +494,8 @@ export function ExpedientesClient() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <Button size="sm" data-expediente-subir disabled={uploading} onClick={() => fileInputRef.current?.click()}>
-                <UploadCloud className="mr-2 h-4 w-4" /> {uploading ? "Subiendo…" : "Subir PDF"}
+              <Button size="sm" data-expediente-subir onClick={() => fileInputRef.current?.click()}>
+                <UploadCloud className="mr-2 h-4 w-4" /> Subir PDF
               </Button>
               <Button size="sm" variant="outline" data-expediente-nueva-carpeta onClick={() => setCreatingFolder(true)}>
                 <FolderPlus className="mr-2 h-4 w-4" /> Agregar carpeta
@@ -505,12 +504,12 @@ export function ExpedientesClient() {
                 ref={fileInputRef}
                 type="file"
                 accept="application/pdf,.pdf"
+                multiple
                 className="hidden"
-                disabled={uploading}
                 onChange={(event) => {
-                  const file = event.target.files?.[0];
+                  const files = Array.from(event.target.files ?? []);
                   event.target.value = "";
-                  if (file) void upload(file, activeFolder ?? "");
+                  if (files.length) upload(files, activeFolder ?? "");
                 }}
               />
               <span className="text-xs text-muted-foreground">
@@ -518,6 +517,7 @@ export function ExpedientesClient() {
               </span>
             </div>
 
+            <UploadQueue items={uploads.items} onCancel={uploads.cancel} onRetry={uploads.retry} />
             {uploadError && <p role="alert" className="rounded-lg border border-danger-soft bg-danger-tint p-3 text-sm text-danger-text">{uploadError}</p>}
             {folderError && <p role="alert" className="rounded-lg border border-danger-soft bg-danger-tint p-3 text-sm text-danger-text">{folderError}</p>}
 

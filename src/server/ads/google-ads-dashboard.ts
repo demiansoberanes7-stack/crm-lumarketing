@@ -168,6 +168,7 @@ export async function getGoogleAdsDashboard(
   const cached = cache.get(key);
   if (cached && cached.expiresAt > Date.now()) return cached.result;
 
+  if (cache.size > 200) cache.clear();
   const integration = await getIntegration(organizationId, "google_ads");
   if (!integration) {
     return { status: "disconnected", metrics: null };

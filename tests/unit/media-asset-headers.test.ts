@@ -44,14 +44,14 @@ describe("assetViewHeaders", () => {
   it("un adjunto HTML se baja como archivo, no se muestra", () => {
     const h = assetViewHeaders("text/html", "factura.html");
     expect(h["content-type"]).toBe("application/octet-stream");
-    expect(h["content-disposition"]).toBe(`attachment; filename="factura.html"`);
+    expect(h["content-disposition"]).toBe(`attachment; filename="factura.html"; filename*=UTF-8''factura.html`);
     expect(h["x-content-type-options"]).toBe("nosniff");
   });
 
   it("la imagen del chat sí se muestra en línea y conserva su nombre", () => {
     const h = assetViewHeaders("image/jpeg", "foto.jpeg");
     expect(h["content-type"]).toBe("image/jpeg");
-    expect(h["content-disposition"]).toBe(`inline; filename="foto.jpeg"`);
+    expect(h["content-disposition"]).toBe(`inline; filename="foto.jpeg"; filename*=UTF-8''foto.jpeg`);
   });
 
   it("sin nombre de archivo no emite content-disposition (como antes)", () => {

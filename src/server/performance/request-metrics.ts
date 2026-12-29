@@ -17,6 +17,8 @@ type RingState = {
 };
 
 const CAPACITY = 5_000;
+const configuredRate = Number(process.env.PERF_SAMPLE_RATE);
+const SAMPLE_RATE = process.env.PERF_SAMPLE_RATE?.trim() && configuredRate > 0 && configuredRate <= 1 ? configuredRate : 1;
 const state = globalThis as typeof globalThis & { __crmApiPerformanceRing?: RingState };
 
 function ring(): RingState {
@@ -57,6 +59,8 @@ export function recordApiRequest(input: {
   organizationId?: string;
   userId?: string;
 }): void {
+  // Los errores siempre se anotan; `PERF_SAMPLE_RATE` solo adelgaza lo normal.
+  if (input.status < 500 && SAMPLE_RATE < 1 && Math.random() >= SAMPLE_RATE) return;
   const target = ring();
   target.samples[target.next] = {
     at: Date.now(),
@@ -106,18 +110,27 @@ export function getRequestPerformanceSnapshot(windowMs = 15 * 60_000) {
   const aggregate = (rows: RequestSample[]) => {
     const durations = rows.map((row) => row.durationMs);
     const errors = rows.filter((row) => row.status >= 500).length;
+    const clientErrors = rows.filter((row) => row.status >= 400 && row.status < 500).length;
     return {
       requests: rows.length,
       errors,
+      clientErrors,
       errorRate: rows.length ? Number((errors / rows.length).toFixed(4)) : 0,
       p50Ms: percentile(durations, 0.5),
+      p90Ms: percentile(durations, 0.9),
       p95Ms: percentile(durations, 0.95),
+      p99Ms: percentile(durations, 0.99),
+      averageMs: durations.length ? Number((durations.reduce((sum, value) => sum + value, 0) / durations.length).toFixed(2)) : null,
       maxMs: durations.length ? Math.max(...durations) : null,
     };
   };
   const totals = aggregate(samples);
   const memory = process.memoryUsage();
+  // Lo que de verdad cubren las muestras: recién arrancado, menos que la ventana.
+  const coveredMs = Math.min(windowMs, process.uptime() * 1000, samples.length === CAPACITY ? now - samples.at(-1)!.at : windowMs);
   return {
+    sampleRate: SAMPLE_RATE,
+    requestsPerMinute: Number((samples.length / SAMPLE_RATE / Math.max(coveredMs / 60_000, 1)).toFixed(1)),
     generatedAt: new Date(now).toISOString(),
     windowMs,
     sampleCapacity: CAPACITY,
@@ -129,6 +142,7 @@ export function getRequestPerformanceSnapshot(windowMs = 15 * 60_000) {
       heapUsedBytes: memory.heapUsed,
       heapTotalBytes: memory.heapTotal,
       externalBytes: memory.external,
+      arrayBuffersBytes: memory.arrayBuffers,
       eventLoopUtilization: Number(performance.eventLoopUtilization().utilization.toFixed(4)),
     },
     routes: [...byRoute.entries()]

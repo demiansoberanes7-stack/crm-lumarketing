@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -8,7 +9,8 @@ import { ContactPicker } from "@/components/contact-picker";
 import { partyFields } from "@/lib/party";
 import { MemberPicker } from "@/components/member-picker";
 import { zonedInputToUtc } from "@/lib/caltodo";
-import { isValidTimeZone, weekdayKeyOf, type Interval, type WeekdayKey } from "@/lib/time/slots";
+import { zonedDateInput } from "@/lib/dates";
+import { addDaysISO, isValidTimeZone, weekdayKeyOf, type Interval, type WeekdayKey } from "@/lib/time/slots";
 import {
   durationFromRange,
   endHHMM,
@@ -140,7 +142,15 @@ export function buildDraft(
   };
 }
 
-const MODALITIES = ["Videollamada", "Presencial", "Teléfono", "En oficina"];
+const MODALITIES = ["Presencial", "Videollamada", "Teléfono", "En oficina"];
+const DURATIONS = [
+  { minutes: 15, label: "15 min" },
+  { minutes: 30, label: "30 min" },
+  { minutes: 60, label: "1 h" },
+  { minutes: 90, label: "1 h 30" },
+  { minutes: 120, label: "2 h" },
+];
+const SLOTS_SHOWN = 8;
 
 export function AgendaForm({
   timezone,
@@ -168,12 +178,14 @@ export function AgendaForm({
   const [activityType, setActivityType] = useState<ActivityTypeId>("cita");
   const [contactId, setContactId] = useState<string | null>(null);
   const [assignedUserId, setAssignedUserId] = useState<string | null>(null);
-  const [day, setDay] = useState(preset?.dayIso ?? "");
+  const [day, setDay] = useState(preset?.dayIso ?? zonedDateInput(new Date(), timezone));
   const [start, setStart] = useState(
     preset?.startMinutes != null ? hhmm(preset.startMinutes) : ""
   );
   const [endMode, setEndMode] = useState<"duration" | "end">("duration");
   const [duration, setDuration] = useState(30);
+  const [customDuration, setCustomDuration] = useState(false);
+  const [allSlots, setAllSlots] = useState(false);
   const [end, setEnd] = useState("");
   const [title, setTitle] = useState("");
   const [location, setLocation] = useState("");
@@ -244,227 +256,176 @@ export function AgendaForm({
     await onSubmit(built.draft);
   }
 
+  const today = zonedDateInput(new Date(), timezone);
+  const label = ACTIVITY_TYPES.find((item) => item.id === activityType)?.label ?? "Cita";
+  const needsContact = activityNeedsContact(activityType);
+  const startMinutes = minutesOfHHMM(start);
+  const ready = startMinutes !== null && effectiveDuration >= 5;
+  const shownSlots = allSlots ? daySlots : daySlots.slice(0, SLOTS_SHOWN);
+  const takenTime = kind === "session" && start !== "" && daySlots.length > 0 && !daySlots.some((slot) => slot.time === start);
+  const presetDuration = endMode === "duration" && !customDuration && DURATIONS.some((item) => item.minutes === duration);
+  const extras = [location.trim(), notes.trim() && "con notas"].filter(Boolean).join(" · ");
+
   return (
-    <section data-guided className="space-y-3 rounded-md border p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h3 className="text-sm font-semibold">Agregar cita</h3>
-          <p className="text-sm text-text-3">
-            Citas, tareas y obligaciones del negocio en el mismo calendario.
-          </p>
-        </div>
-      </div>
+    <section data-guided className="mx-auto w-full max-w-2xl space-y-6 rounded-lg border bg-card p-4 sm:p-5">
+      <h3 className="text-base font-semibold">Agregar cita</h3>
 
-      <div className="space-y-1.5">
-        <Label htmlFor="actividad-tipo">¿Qué quieres agendar?</Label>
-        <select
-          id="actividad-tipo"
-          className="h-10 w-full rounded-md border border-input bg-card px-3 text-sm"
-          value={activityType}
-          onChange={(event) => {
-            const next = event.target.value as ActivityTypeId;
-            setActivityType(next);
-            setKind(next === "bloqueo" ? "block" : "session");
-          }}
-        >
+      <fieldset>
+        <legend className="mb-2 text-sm font-medium">¿Qué quieres agendar?</legend>
+        <div className="flex flex-wrap gap-2">
           {ACTIVITY_TYPES.map((item) => (
-            <option key={item.id} value={item.id}>{item.label}</option>
+            <Choice key={item.id} selected={activityType === item.id} onClick={() => {
+              setActivityType(item.id);
+              setKind(item.id === "bloqueo" ? "block" : "session");
+            }}>
+              <span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: item.color }} />
+              {item.label}
+            </Choice>
           ))}
-        </select>
-      </div>
+        </div>
+      </fieldset>
 
       {kind === "session" && (
-        <>
-          <ContactPicker label={activityNeedsContact(activityType) ? "Contacto asociado" : "Contacto (opcional)"} value={contactId} onChange={(id, contact) => {
-            setContactId(id);
-            setAssignedUserId(contact?.assignedUserId ?? null);
-          }} />
-          <MemberPicker
-            value={assignedUserId}
-            onChange={setAssignedUserId}
-            label={activityNeedsContact(activityType) ? "Responsable de la cita" : "Responsable de la actividad"}
-            emptyLabel={activityNeedsContact(activityType) ? "Heredar del cliente" : "Sin responsable"}
-          />
-        </>
+        <ContactPicker label={needsContact ? "Contacto asociado" : "Contacto (opcional)"} value={contactId} onChange={(id, contact) => {
+          setContactId(id);
+          setAssignedUserId(contact?.assignedUserId ?? null);
+        }} />
       )}
 
-      {kind === "session" && (
-        <div className="space-y-1.5">
-          <Label htmlFor="cita-title">Título</Label>
-          <Input
-            id="cita-title"
-            value={title}
-            maxLength={255}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="Revisión de propuesta"
-          />
-        </div>
-      )}
-
-      <div className="flex flex-wrap items-end gap-2">
-        <div className="space-y-1.5">
-          <Label htmlFor="cita-day">Fecha</Label>
-          <Input
-            id="cita-day"
-            type="date"
-            max={maxDate}
-            value={day}
-            onChange={(e) => setDay(e.target.value)}
-            className="w-44"
-          />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="cita-start">Inicio</Label>
-          <Input
-            id="cita-start"
-            type="time"
-            step={300}
-            value={start}
-            onChange={(e) => setStart(e.target.value)}
-            className="w-40 pr-10"
-          />
+      <div className="space-y-2">
+        <Label htmlFor="cita-day">¿Qué día?</Label>
+        <div className="flex flex-wrap items-center gap-2">
+          <Choice selected={day === today} onClick={() => setDay(today)}>Hoy</Choice>
+          <Choice selected={day === addDaysISO(today, 1)} onClick={() => setDay(addDaysISO(today, 1))}>Mañana</Choice>
+          <Input id="cita-day" type="date" max={maxDate} value={day} onChange={(e) => setDay(e.target.value)} className="h-11 w-44" />
         </div>
       </div>
 
-      {kind === "block" && workingDay && (
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          onClick={() => {
-            setStart(workingDay.start);
-            setEndMode("end");
-            setEnd(workingDay.end);
-            setLocalError(null);
-          }}
-        >
-          Seleccionar todo el día hábil · {workingDay.start}–{workingDay.end}
-        </Button>
-      )}
-
-      <div className="flex flex-wrap items-end gap-2">
-        <div className="flex gap-1" role="group" aria-label="Cómo se fija el fin">
-          <Button
-            size="sm"
-            variant={endMode === "duration" ? "default" : "outline"}
-            onClick={() => setEndMode("duration")}
+      <div className="space-y-2">
+        <Label htmlFor="cita-start">¿A qué hora empieza?</Label>
+        {kind === "block" && workingDay && (
+          <Choice
+            selected={endMode === "end" && start === workingDay.start && end === workingDay.end}
+            onClick={() => {
+              setStart(workingDay.start);
+              setEndMode("end");
+              setEnd(workingDay.end);
+              setLocalError(null);
+            }}
           >
-            Duración
-          </Button>
-          <Button
-            size="sm"
-            variant={endMode === "end" ? "default" : "outline"}
-            onClick={() => setEndMode("end")}
-          >
-            Hasta
-          </Button>
-        </div>
-        {endMode === "duration" ? (
-          <div className="space-y-1.5">
-            <Label htmlFor="cita-duration">Minutos</Label>
-            <Input
-              id="cita-duration"
-              type="number"
-              min={5}
-              max={kind === "block" ? 1440 : 600}
-              step={5}
-              value={duration}
-              onChange={(e) => setDuration(Number(e.target.value) || 0)}
-              className="w-24"
-            />
-          </div>
-        ) : (
-          <div className="space-y-1.5">
-            <Label htmlFor="cita-end">Fin</Label>
-            <Input
-              id="cita-end"
-              type="time"
-              step={300}
-              value={end}
-              onChange={(e) => setEnd(e.target.value)}
-              className="w-36"
-            />
+            Todo el día hábil · {workingDay.start}–{workingDay.end}
+          </Choice>
+        )}
+        {kind === "session" && daySlots.length > 0 && (
+          <div role="group" aria-label="Huecos libres este día" className="grid grid-cols-4 gap-2 sm:grid-cols-6">
+            {shownSlots.map((slot) => (
+              <Choice key={slot.startUtc} selected={start === slot.time} onClick={() => setStart(slot.time)}>{slot.time}</Choice>
+            ))}
           </div>
         )}
-        <span className="pb-2 text-xs text-text-3">
-          {start && effectiveDuration >= 5
-            ? `${hhmm(minutesOfHHMM(start) ?? 0)}–${endHHMM(
-                start,
-                effectiveDuration
-              )} · ${effectiveDuration} min`
-            : "Sin hora todavía"}
-        </span>
+        {kind === "session" && daySlots.length > SLOTS_SHOWN && (
+          <button type="button" className="min-h-10 text-sm font-medium underline underline-offset-2" onClick={() => setAllSlots(!allSlots)}>
+            {allSlots ? "Ver menos horarios" : `Ver los ${daySlots.length} horarios libres`}
+          </button>
+        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {kind === "session" && daySlots.length > 0 && <span className="text-sm text-text-3">Otra hora</span>}
+          <Input id="cita-start" type="time" step={300} value={start} onChange={(e) => setStart(e.target.value)} className="h-11 w-40 pr-10" />
+        </div>
+        {takenTime && <p className="text-xs text-text-3">Esa hora no está entre los horarios libres. Si no se puede usar, te avisaremos al guardar.</p>}
       </div>
 
-      {daySlots.length > 0 && (
-        <div className="space-y-1.5">
-          <Label>Huecos libres este día</Label>
-          <div className="flex flex-wrap gap-1">
-            {daySlots.slice(0, 16).map((s) => (
-              <Button
-                key={s.startUtc}
-                size="sm"
-                variant={start === s.time ? "default" : "outline"}
-                onClick={() => setStart(s.time)}
-              >
-                {s.time}
-              </Button>
-            ))}
-          </div>
+      <div className="space-y-2">
+        <span id="cita-duracion" className="text-sm font-medium">¿Cuánto dura?</span>
+        <div role="group" aria-labelledby="cita-duracion" className="flex flex-wrap gap-2">
+          {DURATIONS.map((item) => (
+            <Choice key={item.minutes} selected={presetDuration && duration === item.minutes} onClick={() => { setEndMode("duration"); setCustomDuration(false); setDuration(item.minutes); }}>{item.label}</Choice>
+          ))}
+          <Choice selected={endMode === "duration" && !presetDuration} onClick={() => { setEndMode("duration"); setCustomDuration(true); }}>Otra</Choice>
+          <Choice selected={endMode === "end"} onClick={() => setEndMode("end")}>Hasta una hora</Choice>
         </div>
-      )}
+        {endMode === "duration" && !presetDuration && (
+          <div className="flex items-center gap-2">
+            <Label htmlFor="cita-duration">Minutos</Label>
+            <Input id="cita-duration" type="number" inputMode="numeric" min={5} max={kind === "block" ? 1440 : 600} step={5} value={duration || ""} onChange={(e) => setDuration(Number(e.target.value) || 0)} className="h-11 w-24" />
+          </div>
+        )}
+        {endMode === "end" && (
+          <div className="flex items-center gap-2">
+            <Label htmlFor="cita-end">Termina a las</Label>
+            <Input id="cita-end" type="time" step={300} value={end} onChange={(e) => setEnd(e.target.value)} className="h-11 w-36" />
+          </div>
+        )}
+      </div>
 
       {kind === "session" && (
-        <div className="space-y-1.5">
-          <Label htmlFor="cita-location">Lugar o modalidad</Label>
-          <Input
-            id="cita-location"
-            list="cita-modalities"
-            value={location}
-            maxLength={255}
-            onChange={(e) => setLocation(e.target.value)}
-            placeholder="Videollamada, oficina, domicilio…"
-          />
-          <datalist id="cita-modalities">
-            {MODALITIES.map((m) => (
-              <option key={m} value={m} />
-            ))}
-          </datalist>
+        <div className="space-y-2">
+          <Label htmlFor="cita-title">Título (opcional)</Label>
+          <Input id="cita-title" value={title} maxLength={255} onChange={(e) => setTitle(e.target.value)} placeholder="Revisión de propuesta" className="h-11" />
         </div>
       )}
 
-      <div className="space-y-1.5">
-        <Label htmlFor="cita-notes">Notas</Label>
-        <textarea
-          id="cita-notes"
-          value={notes}
-          rows={2}
-          onChange={(e) => setNotes(e.target.value)}
-          placeholder="Qué se va a atender, con quién, qué hay que llevar…"
-          className="w-full rounded-md border bg-card p-2 text-sm"
-        />
-      </div>
+      <details className="group rounded-lg border">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
+          <span className="min-w-0 truncate">{kind === "session" ? "Responsable, lugar y notas" : "Notas"}{extras && <span className="font-normal text-text-3"> · {extras}</span>}</span>
+          <ChevronDown aria-hidden className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" />
+        </summary>
+        <div className="space-y-4 border-t p-3">
+          {kind === "session" && (
+            <>
+              <MemberPicker
+                value={assignedUserId}
+                onChange={setAssignedUserId}
+                label={needsContact ? "Responsable de la cita" : "Responsable de la actividad"}
+                emptyLabel={needsContact ? "Quien atiende al cliente" : "Sin responsable"}
+              />
+              <div className="space-y-2">
+                <Label htmlFor="cita-location">Lugar o modalidad</Label>
+                <div className="flex flex-wrap gap-2">
+                  {MODALITIES.map((item) => <Choice key={item} selected={location === item} onClick={() => setLocation(location === item ? "" : item)}>{item}</Choice>)}
+                </div>
+                <Input id="cita-location" value={location} maxLength={255} onChange={(e) => setLocation(e.target.value)} placeholder="O escribe la dirección" className="h-11" />
+              </div>
+            </>
+          )}
+          <div className="space-y-2">
+            <Label htmlFor="cita-notes">Notas</Label>
+            <textarea id="cita-notes" value={notes} rows={3} onChange={(e) => setNotes(e.target.value)} placeholder="Qué se va a atender, qué hay que llevar…" className="w-full rounded-md border bg-card p-3 text-sm" />
+          </div>
+        </div>
+      </details>
 
-      {(localError || error) && (
-        <p role="alert" className="text-sm text-destructive">
-          {localError ?? error}
+      <div className="space-y-3 border-t pt-4">
+        <p aria-live="polite" className="text-sm font-medium">
+          {!day ? "Elige el día." : !ready ? "Elige la hora para guardar." : `${label} · ${dayLabel(day)}, ${hhmm(startMinutes)}–${endHHMM(start, effectiveDuration)}`}
         </p>
-      )}
-
-      <div className="flex flex-wrap gap-2">
-        <Button onClick={() => void submit()} disabled={busy}>
-          {busy
-            ? "Guardando…"
-            : `Guardar ${(ACTIVITY_TYPES.find((item) => item.id === activityType)?.label ?? "Cita").toLowerCase()}`}
-        </Button>
-        <Button variant="ghost" onClick={onCancel} disabled={busy}>
-          Cerrar
-        </Button>
+        {(localError || error) && <p role="alert" className="text-sm text-destructive">{localError ?? error}</p>}
+        <div className="flex flex-wrap gap-2">
+          <Button className="h-11 flex-1 sm:flex-none sm:px-8" onClick={() => void submit()} disabled={busy}>
+            {busy ? "Guardando…" : `Guardar ${label.toLowerCase()}`}
+          </Button>
+          <Button className="h-11" variant="ghost" onClick={onCancel} disabled={busy}>Cancelar</Button>
+        </div>
+        <p className="text-xs text-text-3">Hora de {timezone.split("/").pop()!.replace(/_/g, " ")}.</p>
       </div>
-      <p className="text-xs text-text-3">
-        La hora se entiende en la zona del calendario ({timezone}); el servidor
-        rechaza lo que cae fuera del horario configurado o ya está ocupado.
-      </p>
     </section>
   );
 }
+
+/** Opción que se toca una vez. `aria-pressed` la anuncia elegida sin depender del color. */
+function Choice({ selected, onClick, children }: { selected: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      onClick={onClick}
+      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${selected ? "border-primary bg-primary text-primary-foreground" : "border-border-strong bg-card text-foreground hover:border-foreground"}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** «vie 8 ene»: el día es una fecha de calendario, sin zona. */
+const dayLabel = (day: string) =>
+  new Intl.DateTimeFormat("es-MX", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`)).replace(",", "");

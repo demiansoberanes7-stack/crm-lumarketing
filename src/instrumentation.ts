@@ -87,6 +87,10 @@ export async function register(): Promise<void> {
     await start("visita propia", startKeepAwake);
     const { startCleanupBackupPruner } = await import("./server/data-cleanup");
     await start("purga de respaldos de limpieza", startCleanupBackupPruner);
+    const { startRuntimeMonitor } = await import("./server/performance/runtime");
+    await start("medidor de memoria", async () => startRuntimeMonitor());
+    const { startFileIndex } = await import("./server/files/registry");
+    await start("registro de archivos", startFileIndex);
     const { startRateLimitPurge } = await import("./lib/rate-limit");
     await start("limpieza de contadores de límite", startRateLimitPurge);
     const { featureOn } = await import("./server/features");
