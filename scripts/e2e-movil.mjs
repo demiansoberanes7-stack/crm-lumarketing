@@ -478,10 +478,15 @@ const PLAIN = {
   "/suppliers": ["[data-category-filter]", 'label:has-text("Mostrar archivados")', ':text("resultado")'],
   "/prospectos": ['[title="Importar"]', '[title="Exportar"]', ':text("resultado")'],
 };
+// El calendario se queda con su buscador: sin «Opciones» ni nada desplegable.
+await visit("/bookings");
+await page.locator("[data-month-mini]").waitFor();
+ok("/bookings: solo el buscador, sin «Opciones»", (await page.locator("main [data-phone-toggle]").count()) === 0 && await page.getByLabel(/Buscar cita/).isVisible());
+await shot("limpio-bookings");
 const LONE = new Set(["/hojas", "/tareas", "/recordatorios", "/ofertas", "/expedientes", "/modulo-insumos", "/volantes", "/branches", "/publicaciones"]);
 for (const [path, search] of [
   ["/catalog", true], ["/contacts", true], ["/prospectos", true], ["/projects", true], ["/tareas", true], ["/quotes", true], ["/ofertas", true],
-  ["/suppliers", true], ["/expedientes", true], ["/bookings", true], ["/pipeline", true], ["/inbox", true], ["/modulo-insumos", true],
+  ["/suppliers", true], ["/expedientes", true], ["/pipeline", true], ["/inbox", true], ["/modulo-insumos", true],
   ["/volantes", false], ["/hojas", false], ["/recordatorios", false], ["/publicaciones", false], ["/dashboard", false], ["/balance", true], ["/branches", false], ["/broadcasts", true],
 ]) {
   await visit(path);

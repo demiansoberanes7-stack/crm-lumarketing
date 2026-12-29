@@ -77,7 +77,7 @@ export function ModuleSearch({
 
   return (
     <div className={cn("flex flex-wrap items-center gap-3", className)}>
-      <div className="relative min-w-0 flex-1 sm:min-w-[220px]">
+      <div className={cn("relative min-w-0 flex-1 sm:min-w-[220px]", plain && aside && "max-md:basis-full")}>
         <Search
           className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-3"
           strokeWidth={1.8}

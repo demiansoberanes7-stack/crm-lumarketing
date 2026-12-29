@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { flushSync } from "react-dom";
 import { Check, Plus, X } from "lucide-react";
+import { GUIDE_LEAVE, GUIDE_NEXT } from "@/components/form-guide";
 import { Input } from "@/components/ui/input";
 import { isSupplierId } from "@/lib/party";
 import { cn } from "@/lib/utils";
@@ -113,6 +115,15 @@ function Combobox({ id, label, text, onText, onPick, onClear, selectedId, kinds,
     return () => document.removeEventListener("click", close, true);
   }, [open]);
 
+  // Al pasar al campo siguiente la lista se guarda antes de moverse: si no, estorba arriba.
+  useEffect(() => {
+    const node = root.current;
+    if (!open || !node) return;
+    const leave = () => flushSync(() => setOpen(false));
+    node.addEventListener(GUIDE_LEAVE, leave);
+    return () => node.removeEventListener(GUIDE_LEAVE, leave);
+  }, [open]);
+
   useEffect(() => { setHighlight(-1); }, [query, options]);
   useEffect(() => {
     if (highlight >= 0) list.current?.children[highlight]?.scrollIntoView({ block: "nearest" });
@@ -122,6 +133,8 @@ function Combobox({ id, label, text, onText, onPick, onClear, selectedId, kinds,
     onPick(option);
     setOpen(false);
     setAdding(false);
+    // Contestado: en el teléfono el formulario sigue solo, cuando la lista ya se guardó.
+    window.setTimeout(() => root.current?.dispatchEvent(new CustomEvent(GUIDE_NEXT, { bubbles: true })), 0);
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {

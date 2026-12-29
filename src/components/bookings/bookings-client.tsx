@@ -2,7 +2,6 @@
 
 import { useRemembered } from "@/lib/remembered";
 import { Loading } from "@/components/ui/loading";
-import { useTapAway } from "@/lib/use-tap-away";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -40,7 +39,6 @@ import { addDaysISO } from "@/lib/time/slots";
 import { ModuleSearch } from "@/components/module-search";
 import { matchesAllTerms } from "@/lib/search";
 import {
-  CALENDAR_FILTER_TYPES,
   activityTypeLabel,
   type ActivityTypeId,
 } from "@/lib/agenda/activity-types";
@@ -103,30 +101,26 @@ export function BookingsClient() {
   const [formOpen, setFormOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<number>();
-  const [filtering, setFiltering] = useState(false);
   return (
     <div className="flex h-full flex-col">
       <PageHeader
         module="Operación · Citas"
         title="Calendario"
-        phoneExtras
-        phoneActive={filtering}
       >
-        <ModuleSearch className="mt-3" value={query} onChange={setQuery} placeholder="Buscar cita, contacto o fecha…" resultCount={found} />
+        <ModuleSearch plain className="mt-3" value={query} onChange={setQuery} placeholder="Buscar cita, contacto o fecha…" resultCount={query.trim() ? found : undefined} />
       </PageHeader>
       <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
-        <BookingsBoard formOpen={formOpen} setFormOpen={setFormOpen} query={query} onFound={setFound} onFilter={setFiltering} />
+        <BookingsBoard formOpen={formOpen} setFormOpen={setFormOpen} query={query} onFound={setFound} />
       </div>
     </div>
   );
 }
 
-function BookingsBoard({ formOpen, setFormOpen, query, onFound, onFilter }: {
+function BookingsBoard({ formOpen, setFormOpen, query, onFound }: {
   formOpen: boolean;
   setFormOpen: (open: boolean) => void;
   query: string;
   onFound: (count: number) => void;
-  onFilter: (active: boolean) => void;
 }) {
   const phone = useIsPhone();
   const [chosenView, setView] = useState<AgendaView>("month");
@@ -139,9 +133,8 @@ function BookingsBoard({ formOpen, setFormOpen, query, onFound, onFilter }: {
   const [weeklyHours, setWeeklyHours] = useState<AgendaWeeklyHours>({});
   const [today, setToday] = useState("");
   const [maxDaysAhead, setMaxDaysAhead] = useState(7);
-  const [activityFilter, setActivityFilter] = useState<ActivityTypeId | "all">("all");
   /** La vista con la que se abre el calendario: es la que se enseña al regresar. */
-  const onToday = activityFilter === "all" && (!today || anchor === today);
+  const onToday = !today || anchor === today;
   const [bookings, setBookings] = useRemembered<BookingDto[] | null>("citas", null, onToday);
   const [calendarTasks, setCalendarTasks] = useRemembered<CalendarTask[]>("citas-tareas", [], onToday);
   const [upcomingBookings, setUpcomingBookings] = useRemembered<BookingDto[] | null>("citas-proximas", null);
@@ -162,7 +155,6 @@ function BookingsBoard({ formOpen, setFormOpen, query, onFound, onFilter }: {
   const [error, setError] = useState<string | null>(null);
   /** Día elegido en el calendario pequeño del teléfono. */
   const [pickedDay, setPickedDay] = useState<string | null>(null);
-  useTapAway(activityFilter !== "all", () => setActivityFilter("all"));
   // true solo cuando el operador movió el rango a mano: es lo que impide que el
   // `today` del servidor le devuelva la vista a agosto mientras mira octubre.
   const touched = useRef(false);
@@ -171,7 +163,7 @@ function BookingsBoard({ formOpen, setFormOpen, query, onFound, onFilter }: {
   // Depende del tramo y no del día: moverse dentro del mismo mes no vuelve a pedir todo.
   const { from, to } = rangeForView(anchor, view);
   const refresh = useCallback(async () => {
-    const query = `from=${from}&to=${to}${activityFilter === "all" ? "" : `&activityType=${activityFilter}`}`;
+    const query = `from=${from}&to=${to}`;
     const [listRes, availRes, upcomingRes, tasksRes] = await Promise.all([
       fetch(`/api/bookings?${query}`).catch(() => null),
       fetch(`/api/calendar/availability?${query}`).catch(() => null),
@@ -232,7 +224,7 @@ function BookingsBoard({ formOpen, setFormOpen, query, onFound, onFilter }: {
       setCalendarTasks([]);
     }
     setVersion((current) => current + 1);
-  }, [from, to, activityFilter, setBookings, setUpcomingBookings, setCalendarTasks]);
+  }, [from, to, setBookings, setUpcomingBookings, setCalendarTasks]);
 
   useEffect(() => {
     void refresh();
@@ -241,7 +233,7 @@ function BookingsBoard({ formOpen, setFormOpen, query, onFound, onFilter }: {
   // El alta vive arriba de la rejilla: al elegir un día más abajo, sobre todo en
   // el teléfono, se abriría fuera de la vista.
   useEffect(() => {
-    if (preset) formAnchor.current?.scrollIntoView({ block: "start" });
+    if (preset) formAnchor.current?.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }, [preset]);
 
   // La agenda también la mueve la IA: SSE mantiene la vista viva.
@@ -273,13 +265,11 @@ function BookingsBoard({ formOpen, setFormOpen, query, onFound, onFilter }: {
   const visibleBookings = (bookings ?? []).filter(matchesQuery);
   const foundCount = visibleBookings.length;
   useEffect(() => onFound(foundCount), [onFound, foundCount]);
-  useEffect(() => onFilter(activityFilter !== "all"), [onFilter, activityFilter]);
   const visibleUpcomingBookings = (upcomingBookings ?? []).filter((booking) => matchesAllTerms(query, {
     text: [booking.title, booking.contact?.name, booking.assigneeName, booking.location, STATUS_LABEL[booking.status], booking.status, booking.dayIso, booking.time, booking.scheduledAtUtc, booking.notes],
   }));
 
   const taskBlocks: GridBlock[] = calendarTasks
-    .filter((task) => activityFilter === "all" || (task.activityType ?? "tarea") === activityFilter)
     .map((task) => ({
     id: `task:${task.id}`,
     dayIso: task.dayIso,
@@ -326,8 +316,8 @@ function BookingsBoard({ formOpen, setFormOpen, query, onFound, onFilter }: {
       };
   };
   const dayItems = gridBlocks.filter((block) => block.dayIso === openDay).map(toItem);
-  // En la lista del teléfono van solo las citas; las tareas, si se piden en «Opciones».
-  const listItems = (activityFilter === "all" ? gridBlocks.filter((block) => !block.id.startsWith("task:")) : gridBlocks).map(toItem);
+  // En la lista del teléfono van solo las citas; las tareas se ven en su módulo.
+  const listItems = gridBlocks.filter((block) => !block.id.startsWith("task:")).map(toItem);
 
   // El día elegido; si se cambió de mes, hoy o el primero que tenga algo.
   const month = anchor.slice(0, 7);
@@ -435,16 +425,6 @@ function BookingsBoard({ formOpen, setFormOpen, query, onFound, onFilter }: {
     setError(null);
   }
 
-  const activityFilters = (
-    <div className="flex flex-wrap items-center gap-1.5" aria-label="Filtrar por tipo de actividad">
-      {CALENDAR_FILTER_TYPES.map((item) => (
-        <button key={item.id} type="button" onClick={() => setActivityFilter((current) => current === item.id ? "all" : item.id)} aria-pressed={activityFilter === item.id} className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${activityFilter === item.id ? "border-brand bg-brand-tint text-brand-text" : "border-border-strong text-text-2 hover:bg-accent"}`} title={`Filtrar ${item.label}`}>
-          <span className="h-2 w-2 rounded-full" style={{ backgroundColor: item.color }} aria-hidden />{item.label}
-        </button>
-      ))}
-    </div>
-  );
-
   return (
     <div className="flex flex-col gap-4">
       <div className={`flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between ${phone && !formOpen ? "hidden" : ""}`}>
@@ -503,15 +483,7 @@ function BookingsBoard({ formOpen, setFormOpen, query, onFound, onFilter }: {
         </div>
       </div>
 
-      <div data-phone-extra>{activityFilters}</div>
-      {activityFilter !== "all" && (
-        <p className="flex items-center justify-between gap-3 rounded-lg bg-subtle px-3 text-xs text-text-2 md:hidden">
-          Solo {CALENDAR_FILTER_TYPES.find((item) => item.id === activityFilter)?.label ?? activityTypeLabel(activityFilter)}
-          <button type="button" className="min-h-10 font-semibold underline" onClick={() => setActivityFilter("all")}>Ver todo</button>
-        </p>
-      )}
-
-      <p data-phone-extra className="text-xs text-text-3">
+      <p className="text-xs text-text-3 max-md:hidden">
         {slots.length > 0
           ? `${slots.length} ${slots.length === 1 ? "horario libre" : "horarios libres"} para citas`
           : availFailed
@@ -612,7 +584,7 @@ function BookingsBoard({ formOpen, setFormOpen, query, onFound, onFilter }: {
           {bookings && !listFailed && (
             <ArchivedBookings
               version={version}
-              matches={(booking) => matchesQuery(booking) && (activityFilter === "all" || booking.activityType === activityFilter)}
+              matches={matchesQuery}
               onOpen={(booking) => { setArchived(booking); setSelectedId(booking.id); setFormOpen(false); setError(null); }}
             />
           )}
@@ -648,7 +620,7 @@ function BookingsBoard({ formOpen, setFormOpen, query, onFound, onFilter }: {
         <DayList
           dayIso={openDay}
           items={dayItems}
-          filtered={activityFilter !== "all" || query.trim() !== ""}
+          filtered={query.trim() !== ""}
           busy={busy}
           error={error}
           onOpen={selectBlock}

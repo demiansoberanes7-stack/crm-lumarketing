@@ -101,9 +101,49 @@ try {
   await page.locator("[data-agenda-list]").getByText("Firma de contrato").waitFor();
   await page.waitForFunction(() => !document.querySelector("[data-month-mini]"));
   check("al buscar salen las citas que coinciden, sin elegir el día", (await page.getByText("Visita a Vista Mar").count()) === 0);
-  await toggle().tap();
-  await page.getByRole("button", { name: "Tarea", exact: true }).waitFor();
-  await shot("calendario-filtro");
+  check("el calendario no tiene opciones ni filtros de colores", (await toggle().count()) === 0 && (await page.getByRole("button", { name: "Tarea", exact: true }).count()) === 0 && (await page.getByText(/horarios? libres? para citas/).locator("visible=true").count()) === 0);
+
+  // ── Agendar: pregunta por pregunta, sin saltarse ninguna ni tener que subir a buscarla ──
+  await page.goto("/bookings");
+  await page.getByRole("button", { name: "Agendar aquí" }).tap();
+  const form = page.locator("[data-guided]");
+  const guide = page.locator("[data-form-guide]");
+  await form.waitFor();
+  await page.waitForTimeout(700);
+  const seen = (locator) => locator.evaluate((node) => { const box = node.getBoundingClientRect(); return box.top > 100 && box.top < window.innerHeight * 0.75; });
+  await form.getByRole("button", { name: "Alianza", exact: true }).tap();
+  await page.waitForTimeout(700);
+  const who = form.getByRole("combobox");
+  check("al elegir el tipo sube la pregunta que sigue, sin abrir el teclado", await seen(who) && await page.evaluate(() => !document.activeElement.matches("input")));
+  await who.tap();
+  await form.getByRole("option").first().waitFor();
+  await page.waitForTimeout(900);
+  await shot("cita-1-contacto");
+  // El ✓ del teclado del iPhone quita el foco sin tocar la página.
+  await page.evaluate(() => document.activeElement.blur());
+  await page.waitForTimeout(700);
+  check("el ✓ pasa al día y no se lo salta", /¿Qué día\?/.test(await guide.innerText()), await guide.innerText());
+  check("la lista de contactos se guarda al avanzar", (await form.getByRole("listbox").count()) === 0);
+  check("y el día queda a la vista", await seen(form.getByText("¿Qué día?")));
+  await shot("cita-2-dia");
+  const before = await page.evaluate(() => document.querySelector("[data-guided]").getBoundingClientRect().top);
+  await form.getByRole("button", { name: "Mañana" }).tap();
+  await page.waitForTimeout(900);
+  check("al elegir el día sube la hora", await seen(form.getByText("¿A qué hora empieza?")) && (await page.evaluate(() => document.querySelector("[data-guided]").getBoundingClientRect().top)) < before + 1);
+  await shot("cita-3-hora");
+  const duration = form.getByRole("group", { name: "¿Cuánto dura?" });
+  await duration.getByRole("button", { name: "Otra", exact: true }).tap();
+  const place = await page.evaluate(() => document.querySelector("[data-guided]").getBoundingClientRect().top);
+  await page.waitForTimeout(700);
+  check("«Otra» espera a que se escriban los minutos", Math.abs((await page.evaluate(() => document.querySelector("[data-guided]").getBoundingClientRect().top)) - place) < 2 && await form.getByLabel("Minutos").isVisible());
+  await duration.getByRole("button", { name: "1 h", exact: true }).tap();
+  await page.waitForTimeout(900);
+  check("al elegir la duración quedan a la vista el título y Guardar", await seen(form.getByLabel("Título (opcional)")) && await form.getByRole("button", { name: /^Guardar/ }).evaluate((node) => node.getBoundingClientRect().bottom <= window.innerHeight));
+  await shot("cita-4-final");
+  await who.tap();
+  await form.getByRole("option").first().tap();
+  await page.waitForTimeout(700);
+  check("al elegir el contacto sigue solo al día", /¿Qué día\?/.test(await guide.innerText().catch(() => "")) , await guide.innerText().catch(() => "sin guía"));
 
   // ── Ficha ──
   await page.goto("/prospectos");
