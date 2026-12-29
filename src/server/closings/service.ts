@@ -2,6 +2,7 @@ import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
+import { registerSale } from "@/server/leads/sale";
 import { validateProjectMember } from "@/server/projects/members";
 import { updateCatalogProduct } from "@/server/catalog/service";
 import { publishWebhook } from "@/server/webhooks/dispatcher";
@@ -53,7 +54,7 @@ export async function primaryLeadId(db: Tx | ReturnType<typeof getDb>, organizat
 export async function createClosing(organizationId: string, actorUserId: string | null, input: ClosingInput): Promise<string> {
   const { closing, contact, propertyOffer, quote, catalogProduct, charge } = schema;
   const id = newId("closing");
-  const chargeId = await getDb().transaction(async (tx) => {
+  const { chargeId, leadId } = await getDb().transaction(async (tx) => {
     const [person] = await tx.select({ id: contact.id, advisor: contact.assignedUserId }).from(contact)
       .where(scoped(contact.organizationId, organizationId, eq(contact.id, input.contactId))).limit(1).for("update");
     if (!person) throw new ClosingError(404, "contact_not_found", "Cliente no encontrado.");
@@ -73,9 +74,10 @@ export async function createClosing(organizationId: string, actorUserId: string 
     const advisorUserId = input.advisorUserId === undefined ? offer?.advisorUserId ?? person.advisor : input.advisorUserId;
     try { await validateProjectMember(organizationId, advisorUserId); } catch { throw new ClosingError(422, "invalid_advisor", "El asesor debe pertenecer a este equipo."); }
     const currency = input.currency ?? offer?.currency ?? quoted?.currency ?? "MXN";
+    const leadId = offer?.leadId ?? quoted?.leadId ?? await primaryLeadId(tx, organizationId, person.id);
+    if (leadId && productId) await tx.update(schema.lead).set({ productId }).where(scoped(schema.lead.organizationId, organizationId, eq(schema.lead.id, leadId)));
     await tx.insert(closing).values({
-      id, organizationId, contactId: person.id,
-      leadId: offer?.leadId ?? await primaryLeadId(tx, organizationId, person.id),
+      id, organizationId, contactId: person.id, leadId,
       productId, offerId: offer?.id ?? null, quoteId: quoted?.id ?? null, advisorUserId: advisorUserId ?? null,
       amountCents: input.amountCents ?? offer?.currentAmountCents ?? quoted?.total ?? null, currency,
       closedAt: input.closedAt ?? new Date(), notes: input.notes?.trim() || null, createdBy: actorUserId,
@@ -83,16 +85,18 @@ export async function createClosing(organizationId: string, actorUserId: string 
     await syncContact(tx, organizationId, person.id);
     // La cotización aceptada ya creó su cobro: se liga, no se duplica.
     if (quoted) await tx.update(charge).set({ closingId: id, updatedAt: new Date() }).where(scoped(charge.organizationId, organizationId, eq(charge.quoteId, quoted.id)));
-    if (!input.earningCents || quoted) return null;
+    if (!input.earningCents || quoted) return { chargeId: null, leadId };
     const newCharge = newId("charge");
     await tx.insert(charge).values({
       id: newCharge, organizationId, contactId: person.id, closingId: id, currency,
       concept: `Cierre${product ? ` · ${product.name}` : ""}`.slice(0, 255), totalAmount: input.earningCents, paidAmount: 0, status: "pendiente",
     });
-    return newCharge;
+    return { chargeId: newCharge, leadId };
   });
   const productId = input.productId ?? (input.offerId ? (await getClosing(organizationId, id))?.productId : null);
   if (input.propertyStatus && productId) await updateCatalogProduct({ organizationId, actorUserId: actorUserId ?? undefined, productId, estado: input.propertyStatus });
+  // Un cierre es una venta: su oportunidad pasa a Ganado por la misma puerta que una cotización aceptada.
+  if (leadId) await registerSale({ organizationId, contactId: input.contactId, leadId, actorUserId, occurredAt: input.closedAt });
   publishWebhook(organizationId, "closing.created", { closingId: id, contactId: input.contactId, ...(chargeId ? { chargeId } : {}) });
   await refresh(organizationId);
   return id;
