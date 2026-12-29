@@ -1,4 +1,3 @@
-import { readFile } from "node:fs/promises";
 import { asc, eq } from "drizzle-orm";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { apiError, withPermission } from "@/lib/api";
@@ -9,7 +8,7 @@ import { catalogImageUrl } from "@/lib/product-images";
 import { formatMoneyCents } from "@/lib/money";
 import { safeFichaText } from "@/lib/catalog/ficha-text";
 import { publicCharacteristics } from "@/lib/catalog/public-characteristics";
-import { resolveMediaFile } from "@/server/media-path";
+import { documentPhoto } from "@/server/files/variants";
 import { ensureCatalogFichaSchema } from "@/server/catalog/ficha-schema";
 import { getCatalogProduct, getSupplierName } from "@/server/catalog/service";
 import { getBusinessSettings } from "@/server/business-settings";
@@ -246,24 +245,20 @@ export const GET = withPermission("catalog:access", async (session, req: Request
       const width = row.fichaWidth ?? row.width;
       const height = row.fichaHeight ?? row.height;
       const pixels = width && height ? width * height : null;
-      if (
+      // Sin recorte propio se usa la copia para documentos, que ya viene a la medida.
+      if (row.fichaStoragePath && (
         (width ?? 0) > MAX_PDF_IMAGE_SIDE ||
         (height ?? 0) > MAX_PDF_IMAGE_SIDE ||
         (pixels ?? 0) > MAX_PDF_IMAGE_PIXELS
-      ) continue;
-      const absolute = resolveMediaFile(session.organizationId, ...storagePath.split("/"));
-      if (!absolute) continue;
-      let bytes: Buffer;
-      try {
-        bytes = await readFile(absolute);
-      } catch {
-        continue;
-      }
+      )) continue;
+      const photo = await documentPhoto(session.organizationId, storagePath, mimeType);
+      if (!photo) continue;
+      const bytes = photo.data;
       try {
         const image =
-          mimeType === "image/jpeg"
+          photo.mimeType === "image/jpeg"
             ? await doc.embedJpg(bytes)
-            : mimeType === "image/png"
+            : photo.mimeType === "image/png"
               ? await doc.embedPng(bytes)
               : null;
         if (image) loaded.push({ image, alt: row.altText ?? "" });

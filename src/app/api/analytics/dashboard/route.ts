@@ -22,6 +22,9 @@ export const GET = withManager(async (session, req: Request) => {
   // Ventana del tablero (7d/30d/90d/1y); GA4 la respeta en sus reports.
   const period = new URL(req.url).searchParams.get("period") ?? "30d";
   const orgId = session.organizationId;
+  // Google Ads no depende de Analytics: sale desde el principio.
+  const googleAdsRead = getGoogleAdsDashboard(orgId, period);
+  googleAdsRead.catch(() => undefined);
   const [metaIntegration, ga4Integration] = await Promise.all([
     getIntegration(orgId, "meta_ads"),
     getIntegration(orgId, "ga4"),
@@ -39,7 +42,7 @@ export const GET = withManager(async (session, req: Request) => {
   };
   const ga4Parsed = await resolveGa4(orgId, ga4Credentials);
   const [googleAds, ga4Read] = await Promise.all([
-    getGoogleAdsDashboard(orgId, period),
+    googleAdsRead,
     (async (): Promise<{ metrics: Ga4Metrics | null; connection: SourceConnection }> => {
       if (!ga4Parsed) return { metrics: null, connection: ga4Connection };
       try {

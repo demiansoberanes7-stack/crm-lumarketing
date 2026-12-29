@@ -25,9 +25,9 @@ import { intelEnabled } from "@/server/intel/flag";
  */
 export async function getConnectionsStatus(organizationId: string) {
   const db = getDb();
-  const googleData = await googleOverview(organizationId);
-  const [metaAds, ga4, googleAds, googleCreds, capi, emailAccounts, gbCreds, mlCreds, intelCreds, whatsappMeta, waha, instagramMeta, messengerMeta] =
+  const [googleData, metaAds, ga4, googleAds, googleCreds, capi, emailAccounts, gbCreds, mlCreds, intelCreds, whatsappMeta, waha, instagramMeta, messengerMeta] =
     await Promise.all([
+      googleOverview(organizationId),
       getIntegration(organizationId, "meta_ads"),
       getIntegration(organizationId, "ga4"),
       getIntegration(organizationId, "google_ads"),

@@ -1,6 +1,8 @@
 import { sql, type SQL } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
-import { getDb, schema } from "@/lib/db";
+import { schema } from "@/lib/db";
+import { TtlCache } from "@/lib/ttl-cache";
+import { limitedQuery } from "@/server/statement-timeout";
 import { scoped } from "@/lib/db/tenant";
 import { dashboardRange, type DashboardData } from "./metrics";
 import { zonedDateInput } from "@/lib/dates";
@@ -13,11 +15,10 @@ import { ensurePipelineSchema } from "@/server/leads/pipeline-schema";
 const list = (query: SQL) => sql`coalesce((select jsonb_agg(item) from (${query}) item), '[]'::jsonb)`;
 
 /** 60s in-memory cache per org+period to avoid re-running the heavy CTE on every visit */
-const CACHE_TTL_MS = 60_000;
-const dashboardCache = new Map<string, { data: DashboardData; expiresAt: number }>();
+const dashboardCache = new TtlCache<DashboardData>(60_000);
 /** Un cierre marcado se ve en el Dashboard al momento, sin esperar el minuto. */
 export function forgetDashboard(organizationId: string): void {
-  for (const key of dashboardCache.keys()) if (key.startsWith(`${organizationId}:`)) dashboardCache.delete(key);
+  dashboardCache.forget(`${organizationId}:`);
 }
 
 export async function queryDashboard(
@@ -29,9 +30,16 @@ export async function queryDashboard(
   const accessKey = access ? access.admin ? "admin" : `user:${access.userId}` : "all";
   const timezone = access?.timezone ?? "America/Tijuana";
   const cacheKey = `${orgId}:${period}:${accessKey}:${timezone}`;
-  const cached = dashboardCache.get(cacheKey);
-  if (cached && cached.expiresAt > Date.now()) return cached.data;
+  return dashboardCache.load(cacheKey, () => readDashboard(orgId, period, now, timezone, access));
+}
 
+async function readDashboard(
+  orgId: string,
+  period: string,
+  now: Date,
+  timezone: string,
+  access?: { userId: string; admin: boolean }
+): Promise<DashboardData> {
   const range = dashboardRange(period, now, timezone);
   await ensurePropertyOffersSchema();
   await ensurePipelineSchema();
@@ -66,11 +74,8 @@ export async function queryDashboard(
   const bucketStep = sql.raw(`interval '1 ${bucket}'`);
   const bucketUnit = sql.raw(`'${bucket}'`);
 
-  return getDb().transaction(async (db) => {
-    // A stalled/overloaded database produces the existing recoverable API error,
-    // instead of monopolizing a pool connection indefinitely.
-    await db.execute(sql`set local statement_timeout = '15s'`);
-    const [row] = await db.execute<{ data: DashboardData }>(sql`
+    // Una sola sentencia ya ve una foto consistente de la base.
+    const [row] = await limitedQuery<{ data: DashboardData }>(sql`
       with
       p as (
         select id, name, estado, avance, archived_at, riesgo, stage_id, assigned_user_id, contact_id, created_at, updated_at, start_date, end_date
@@ -660,7 +665,5 @@ export async function queryDashboard(
         },
       },
     };
-    dashboardCache.set(cacheKey, { data, expiresAt: Date.now() + CACHE_TTL_MS });
     return data;
-  }, { isolationLevel: "repeatable read", accessMode: "read only" });
 }

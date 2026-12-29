@@ -16,7 +16,7 @@ export const GET = withAuth(async (session, req: Request) => {
   if (!["7d", "30d", "90d", "1y"].includes(period)) {
     return apiError(422, "invalid_period", "Período inválido");
   }
-  const scope = await resolveDashboardScope(session, params.get("asesor"));
+  const scope = await resolveDashboardScope(session, params.get("asesor"), { withAdvisors: false });
   if (scope instanceof Response) return scope;
   const data = await queryOps(session.organizationId, period, new Date(), scope.access);
   return Response.json(data);

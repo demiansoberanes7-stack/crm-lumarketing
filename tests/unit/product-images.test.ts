@@ -290,9 +290,9 @@ describe("checkProductImageUpload: las orillas de los límites", () => {
   });
 
   it("rechaza fotos con lados o megapíxeles imposibles para una ficha", () => {
-    const wide = rejection(checkProductImageUpload(png(5000, 1000), 0))!;
+    const wide = rejection(checkProductImageUpload(png(12_001, 1000), 0))!;
     expect(wide.code).toBe("bad_dimensions");
-    expect(wide.message).toContain("4096");
+    expect(wide.message).toContain("12000");
     const dense = rejection(checkProductImageUpload(png(4000, 4001), 0))!;
     expect(dense.code).toBe("bad_dimensions");
     expect("image" in checkProductImageUpload(png(4000, 4000), 0)).toBe(true);

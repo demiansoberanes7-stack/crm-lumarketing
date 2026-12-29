@@ -5525,3 +5525,53 @@ export const shortLink = pgTable(
     check("short_link_kind_check", sql`${t.kind} in ('catalogo', 'ficha')`),
   ]
 );
+
+/**
+ * Registro de archivos (migración 0195). Una fila por original en `MEDIA_DIR`;
+ * la fuente de verdad sigue siendo el disco y la tabla de cada módulo.
+ */
+export const storedFile = pgTable(
+  "stored_file",
+  {
+    organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
+    /** Relativa a la carpeta del negocio. */
+    storagePath: varchar("storage_path", { length: 512 }).notNull(),
+    category: varchar("category", { length: 24 }).notNull(),
+    sha256: varchar("sha256", { length: 64 }),
+    mimeType: varchar("mime_type", { length: 255 }),
+    bytes: bigint("bytes", { mode: "number" }).notNull(),
+    derivedBytes: bigint("derived_bytes", { mode: "number" }).notNull().default(0),
+    width: integer("width"),
+    height: integer("height"),
+    ownerId: varchar("owner_id", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
+    /** Falso: ningún registro del CRM apunta ya a este archivo. Solo informa; nada lo borra. */
+    referenced: boolean("referenced").notNull().default(true),
+    status: varchar("status", { length: 10 }).$type<"listo" | "error">().notNull().default("listo"),
+    /** Dos rutas con el mismo inodo ya comparten espacio en disco. */
+    inode: varchar("inode", { length: 40 }),
+    modifiedAt: timestamp("modified_at").notNull(),
+    uploadedAt: timestamp("uploaded_at").notNull(),
+    indexedAt: timestamp("indexed_at").notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: "stored_file_pk", columns: [t.organizationId, t.storagePath] }),
+    index("stored_file_org_hash_idx").on(t.organizationId, t.sha256),
+    check("stored_file_status_check", sql`${t.status} in ('listo', 'error')`),
+  ]
+);
+
+/** Archivos entregados por día: cuentas, nunca quién los pidió. */
+export const fileTransferDaily = pgTable(
+  "file_transfer_daily",
+  {
+    organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
+    day: date("day", { mode: "string" }).notNull(),
+    kind: varchar("kind", { length: 12 }).$type<"original" | "vista" | "miniatura" | "error">().notNull(),
+    requests: integer("requests").notNull().default(0),
+    bytes: bigint("bytes", { mode: "number" }).notNull().default(0),
+  },
+  (t) => [
+    primaryKey({ name: "file_transfer_daily_pk", columns: [t.organizationId, t.day, t.kind] }),
+    check("file_transfer_daily_kind_check", sql`${t.kind} in ('original', 'vista', 'miniatura', 'error')`),
+  ]
+);

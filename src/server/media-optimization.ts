@@ -6,6 +6,8 @@ import { sniffProductImage } from "@/lib/product-images";
 import { resolveMediaFile } from "@/server/media-path";
 import { recordDiagnostic } from "@/server/diagnostics/logger";
 
+/** Un JPEG se reduce mientras se lee; lo demás se abre entero en memoria. */
+const MAX_JPEG_PIXELS = 50_000_000;
 const MAX_OPTIMIZED_PIXELS = 16_000_000;
 const DISPLAY_MAX_SIDE = 2_560;
 
@@ -30,18 +32,21 @@ export async function writeOptimizedWebp(
   const declaredImage = (inputMime ?? "").split(";")[0]!.trim().toLowerCase().startsWith("image/");
   if ((!sniffed && !isSvg && !declaredImage) || sniffed?.mime === "image/webp") return null;
 
+  const maxPixels = sniffed?.mime === "image/jpeg" ? MAX_JPEG_PIXELS : MAX_OPTIMIZED_PIXELS;
   const startedAt = performance.now();
   try {
     const image = sharp(Buffer.from(input), {
       animated: true,
       failOn: "error",
-      limitInputPixels: MAX_OPTIMIZED_PIXELS,
+      limitInputPixels: maxPixels,
     });
     const metadata = await image.metadata();
     if (!metadata.format || !["jpeg", "png", "gif", "webp", "svg", "avif", "heif", "tiff", "bmp"].includes(metadata.format)) return null;
     if (metadata.format === "webp") return null;
-    if (metadata.width && metadata.height && metadata.width * metadata.height > MAX_OPTIMIZED_PIXELS) return null;
+    if (metadata.width && metadata.height && metadata.width * metadata.height > maxPixels) return null;
 
+    // Sin esto, una foto tomada con el teléfono de lado se veía acostada.
+    if ((metadata.orientation ?? 1) > 1) image.rotate();
     const { data, info } = await image
       .resize({ width: DISPLAY_MAX_SIDE, height: DISPLAY_MAX_SIDE, fit: "inside", withoutEnlargement: true })
       .webp({ quality: 84, alphaQuality: 90, effort: 4, smartSubsample: true })

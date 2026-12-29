@@ -1,12 +1,11 @@
 import { and, eq } from "drizzle-orm";
-import { readFile } from "node:fs/promises";
 import { apiError, withPermission } from "@/lib/api";
 import { canAccessAssignedRecord } from "@/lib/auth/team-roles";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { getContactById } from "@/server/contacts";
-import { resolveMediaFile } from "@/server/media-path";
-import { acceptsWebp, readOptimizedWebp } from "@/server/media-optimization";
+import { contentDisposition } from "@/server/media-path";
+import { pickFile, requestedView, streamFile } from "@/server/files/serve";
 
 export const dynamic = "force-dynamic";
 type Params = { params: Promise<{ id: string; noteId: string; attachmentId: string }> };
@@ -28,19 +27,14 @@ export const GET = withPermission("contacts:access", async (session, req: Reques
   )).limit(1);
   if (!attachment) return apiError(404, "not_found", "Evidencia no encontrada.");
 
-  const file = resolveMediaFile(session.organizationId, ...attachment.storagePath.split("/"));
-  if (!file) return apiError(404, "not_found", "Evidencia no encontrada.");
-  let bytes: Buffer;
-  const optimized = attachment.mimeType.startsWith("image/") && acceptsWebp(req.headers.get("accept"))
-    ? await readOptimizedWebp(session.organizationId, attachment.storagePath)
-    : null;
-  try { bytes = optimized ?? await readFile(file); } catch { return apiError(404, "not_found", "Evidencia no encontrada."); }
-  return new Response(new Uint8Array(bytes), { headers: {
-    "Content-Type": optimized ? "image/webp" : attachment.mimeType,
-    "Content-Length": String(bytes.length),
-    "Content-Disposition": "inline",
-    "Cache-Control": "private, no-store",
-    "Vary": "Accept",
-    "X-Content-Type-Options": "nosniff",
-  } });
+  const file = await pickFile(session.organizationId, attachment.storagePath, attachment.mimeType, req);
+  const name = `evidencia-${attachmentId}.${attachment.storagePath.split(".").pop()}`;
+  const response = file && await streamFile(req, session.organizationId, file, {
+    "content-type": file.mime ?? attachment.mimeType,
+    "content-disposition": contentDisposition(requestedView(req).download ? "attachment" : "inline", name),
+    "cache-control": "private, no-store",
+    vary: "Accept",
+    "x-content-type-options": "nosniff",
+  });
+  return response ?? apiError(404, "not_found", "Evidencia no encontrada.");
 });

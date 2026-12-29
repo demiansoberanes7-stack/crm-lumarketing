@@ -1,3 +1,4 @@
+import { servePublicFile } from "@/server/files/serve";
 import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -5,7 +6,6 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   isPublicMediaPath,
   mediaHeaders,
-  publicMediaResponse,
   resolveMediaFile,
 } from "@/server/media-path";
 
@@ -133,9 +133,11 @@ describe("isPublicMediaPath", () => {
   });
 });
 
-describe("publicMediaResponse", () => {
+const ask = (accept?: string) => new Request("http://localhost/archivo", { headers: accept ? { accept } : {} });
+
+describe("servePublicFile", () => {
   it("sirve una foto del catálogo con su tipo", async () => {
-    const res = publicMediaResponse(ORG, ["catalog", "abc123.png"]);
+    const res = await servePublicFile(ask(), ORG, ["catalog", "abc123.png"]);
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("image/png");
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
@@ -146,9 +148,9 @@ describe("publicMediaResponse", () => {
     const sidecar = join(root, ORG, "catalog", "abc123.png.optimized.webp");
     const webpBytes = Buffer.from("RIFF0000WEBPsidecar");
     writeFileSync(sidecar, webpBytes);
-    const original = publicMediaResponse(ORG, ["catalog", "abc123.png"], "image/webp;q=0");
+    const original = await servePublicFile(ask("image/webp;q=0"), ORG, ["catalog", "abc123.png"]);
     expect(original.headers.get("content-type")).toBe("image/png");
-    const optimized = publicMediaResponse(ORG, ["catalog", "abc123.png"], "image/avif,image/webp,*/*");
+    const optimized = await servePublicFile(ask("image/avif,image/webp,*/*"), ORG, ["catalog", "abc123.png"]);
     expect(optimized.headers.get("content-type")).toBe("image/webp");
     expect(optimized.headers.get("vary")).toContain("Accept");
     expect(Buffer.from(await optimized.arrayBuffer())).toEqual(webpBytes);
@@ -157,7 +159,7 @@ describe("publicMediaResponse", () => {
   it("sirve el logo por las dos formas de URL que ya están en producción", async () => {
     // La ruta de un segmento es el alias histórico: así quedó guardada la URL
     // del logo en `organization.metadata`.
-    const res = publicMediaResponse(ORG, ["logo-zorro.png"]);
+    const res = await servePublicFile(ask(), ORG, ["logo-zorro.png"]);
     expect(res.status).toBe(200);
     expect(await res.text()).toBe("logo-falso");
   });
@@ -168,35 +170,35 @@ describe("publicMediaResponse", () => {
     ["el favicon", ["favicon"]],
     ["una ruta con un segmento de más", ["catalog", "abc123.png", "extra"]],
   ])("responde 404 a %s sin confirmar que existe (%j)", async (_label, segments) => {
-    const res = publicMediaResponse(ORG, segments);
+    const res = await servePublicFile(ask(), ORG, segments);
     // 404 y no 403: esta ruta no tiene sesión, y un 403 diría gratis que el
     // archivo del cliente está ahí.
     expect(res.status).toBe(404);
     expect(await res.text()).not.toContain("foto-del-cliente");
   });
 
-  it("404 también cuando el archivo público no está", () => {
-    expect(publicMediaResponse(ORG, ["catalog", "no-existe.png"]).status).toBe(404);
+  it("404 también cuando el archivo público no está", async () => {
+    expect((await servePublicFile(ask(), ORG, ["catalog", "no-existe.png"])).status).toBe(404);
   });
 
-  it("422 si el nombre pedido no puede ser una ruta", () => {
+  it("422 si el nombre pedido no puede ser una ruta", async () => {
     // No es un asunto de permisos sino de entrada mal formada; se dice como es.
-    expect(publicMediaResponse(ORG, ["catalog", "mal nombre.png"]).status).toBe(422);
-    expect(publicMediaResponse("org/../evil", ["catalog", "abc123.png"]).status).toBe(422);
+    expect((await servePublicFile(ask(), ORG, ["catalog", "mal nombre.png"])).status).toBe(422);
+    expect((await servePublicFile(ask(), "org/../evil", ["catalog", "abc123.png"])).status).toBe(422);
   });
 
-  it("el SVG se sirve acotado, no ejecutable", () => {
+  it("el SVG se sirve acotado, no ejecutable", async () => {
     writeFileSync(join(root, ORG, "logo-zorro.svg"), "<svg/>");
-    const res = publicMediaResponse(ORG, ["logo-zorro.svg"]);
+    const res = await servePublicFile(ask(), ORG, ["logo-zorro.svg"]);
     expect(res.headers.get("content-type")).toBe("image/svg+xml");
     expect(res.headers.get("content-security-policy")).toContain("sandbox");
   });
 
-  it("un catálogo ajeno al negocio no se alcanza", () => {
+  it("un catálogo ajeno al negocio no se alcanza", async () => {
     mkdirSync(join(root, "org-otra", "catalog"), { recursive: true });
     writeFileSync(join(root, "org-otra", "catalog", "abc123.png"), "de-otro");
-    expect(publicMediaResponse(ORG, ["catalog", "abc123.png"]).status).toBe(200);
-    expect(publicMediaResponse("org-otra", ["catalog", "inexistente.png"]).status).toBe(404);
+    expect((await servePublicFile(ask(), ORG, ["catalog", "abc123.png"])).status).toBe(200);
+    expect((await servePublicFile(ask(), "org-otra", ["catalog", "inexistente.png"])).status).toBe(404);
     expect(readFileSync(join(root, ORG, "catalog", "abc123.png"), "utf8")).toBe("png-falso");
   });
 });
