@@ -41,6 +41,7 @@ export const DEFAULT_RULES: DefaultRule[] = [
   { type: "team.login", name: "Alguien entró al CRM", recipients: ADMINS, cooldownMinutes: 0, active: false },
   { type: "backup.failed", name: "Falló un respaldo", recipients: ADMINS, cooldownMinutes: 720 },
   { type: "contact.assigned", name: "Te asignaron un contacto", recipients: RESPONSIBLE, cooldownMinutes: 0 },
+  { type: "contact.request", name: "Un cliente pidió que lo atiendan", recipients: RESPONSIBLE, cooldownMinutes: 0 },
   { type: "contact.at_risk", name: "Cliente en riesgo", recipients: BOTH, cooldownMinutes: 10_080 },
   { type: "lead.created", name: "Prospecto nuevo", recipients: RESPONSIBLE },
   { type: "lead.won", name: "Prospecto ganado", recipients: ADMINS },

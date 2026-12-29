@@ -2,6 +2,7 @@ import { asc, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
+import { landingWhatsapp } from "@/lib/inventory-landing";
 import type { AdvisorPortalInput } from "@/lib/advisor-portal";
 
 export async function listAdvisorPortals(organizationId: string) {
@@ -56,6 +57,12 @@ export async function saveAdvisorPortal(organizationId: string, input: AdvisorPo
       updatedAt: new Date(),
     },
   });
+  // El mismo WhatsApp en el enlace de su inventario; vaciarlo aquí no borra el de allá.
+  const whatsapp = landingWhatsapp(input.whatsappNumber);
+  if (whatsapp) {
+    const A = schema.landingAdvisor;
+    await getDb().update(A).set({ whatsapp }).where(scoped(A.organizationId, organizationId, eq(A.userId, input.userId)));
+  }
 }
 
 export async function updateAdvisorWebLink(

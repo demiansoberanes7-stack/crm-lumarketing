@@ -10,6 +10,7 @@ import { safeDiagnosticText } from "@/server/diagnostics/redact";
 import { recordDiagnostic } from "@/server/diagnostics/logger";
 import { ensureAssetAvailable } from "@/server/whatsapp/media";
 import type { Channel } from "@/lib/channels";
+import { distributeContact } from "@/server/distribution/assign";
 import {
   interactiveReplyText,
   isSupportedMetaMessageType,
@@ -499,7 +500,7 @@ export async function ingestInboundMessage(input: {
   const db = getDb();
   const { organizationId } = input;
 
-  const { contact } = await getOrCreateContactByIdentity(
+  const { contact, isNew } = await getOrCreateContactByIdentity(
     organizationId,
     input.identity
   );
@@ -674,6 +675,9 @@ export async function ingestInboundMessage(input: {
   } catch (err) {
     console.error(`[pipeline] no se pudo registrar actividad del contacto ${contact.id}:`, err);
   }
+
+  // Solo quien escribe por primera vez; nunca lanza.
+  if (isNew) await distributeContact(organizationId, contact.id, "chats");
 
   // La ventana se acaba de reabrir: los envíos programados que esperaban al
   // cliente pueden salir ya, dentro de la nueva ventana.

@@ -27,6 +27,9 @@ entra como «Prueba de Meta» y no se le reporta de regreso.
 - El CRM revisa cada 2 minutos. Si estuvo apagado, recoge lo atrasado.
 - Con teléfono: prospecto en la primera etapa del Pipeline, origen «Anuncio», correo,
   campaña y formulario en su ficha y todas sus respuestas en una nota.
+- Lo que contestó sobre comprar o rentar, tipo, presupuesto, zona, recámaras, pago,
+  crédito y plazo se guarda también como dato en la ficha, si la pregunta se reconoce.
+- Con el [reparto](reparto-prospectos.md) encendido, llega con asesor.
 - Teléfono que ya existe: no se duplica ni cambian sus datos; suma la nota y reabre su
   oportunidad.
 - Sin teléfono: entra como borrador, sin oportunidad, hasta que se complete.
