@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PdfActions } from "@/components/pdf-actions";
 import { ItemPhoto } from "./item-photo";
 import { NewQuoteDialog } from "./new-quote-dialog";
-import { QuoteItem, STATUS_LABELS, STATUS_VARIANT, formatMXNCents, formatDate } from "./shared";
+import { QuoteItem, STATUS_LABELS, STATUS_VARIANT, formatQuoteCents, formatDate } from "./shared";
 import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
 import type { ConversationDto } from "@/lib/types";
 import { formatRemaining } from "@/components/inbox/helpers";
@@ -483,8 +483,8 @@ export function QuoteDetail({
                   </div>
                 </td>
                 <td className="py-2 text-right">{it.quantity}</td>
-                <td className="py-2 text-right">{formatMXNCents(it.unitPrice)}</td>
-                <td className="py-2 text-right">{formatMXNCents(it.quantity * it.unitPrice)}</td>
+                <td className="py-2 text-right">{formatQuoteCents(it.unitPrice, quote.currency)}</td>
+                <td className="py-2 text-right">{formatQuoteCents(it.quantity * it.unitPrice, quote.currency)}</td>
               </tr>
             ))}
           </tbody>
@@ -494,21 +494,21 @@ export function QuoteDetail({
         <div className="space-y-1 text-sm">
           <div className="flex justify-between">
             <span className="text-muted-foreground">Subtotal</span>
-            <span>{formatMXNCents(quote.subtotal)}</span>
+            <span>{formatQuoteCents(quote.subtotal, quote.currency)}</span>
           </div>
           {discount > 0 && (
             <div className="flex justify-between text-destructive">
               <span>Descuento</span>
-              <span>-{formatMXNCents(discount)}</span>
+              <span>-{formatQuoteCents(discount, quote.currency)}</span>
             </div>
           )}
           <div className="flex justify-between">
             <span className="text-muted-foreground">IVA ({quote.taxRate}%)</span>
-            <span>{formatMXNCents(quote.taxAmount)}</span>
+            <span>{formatQuoteCents(quote.taxAmount, quote.currency)}</span>
           </div>
           <div className="flex justify-between border-t border-border-strong pt-1 font-semibold">
             <span>Total</span>
-            <span>{formatMXNCents(quote.total)}</span>
+            <span>{formatQuoteCents(quote.total, quote.currency)}</span>
           </div>
         </div>
 

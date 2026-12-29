@@ -288,6 +288,7 @@ try {
   await page.getByText(`Gasto ${suffix}`, { exact: true }).waitFor();
   await page.getByRole("button", { name: "Registrar", exact: true }).click();
   await page.locator("[data-register-option=pago]").click();
+  await page.getByRole("checkbox", { name: /Ingreso general/ }).check();
   await page.getByRole("button", { name: "Siguiente", exact: true }).click();
   await page.locator("#payment-monto").fill("100.10");
   await save("/api/charges");

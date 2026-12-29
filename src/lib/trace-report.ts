@@ -19,8 +19,8 @@ export type TracePerson = {
   closedAt: number | null; products: string[];
 };
 export type TraceQuote = { id: string; number: string; contactId: string | null; status: string; cents: number; currency: string; createdAt: number; acceptedAt: number | null };
-/** Cobro o negociación cerrada: siempre en pesos. */
-export type TraceMoney = { id: string; contactId: string | null; at: number; cents: number; label: string };
+/** Cobro o negociación cerrada, con su moneda. Solo los pesos entran a los totales. */
+export type TraceMoney = { id: string; contactId: string | null; at: number; cents: number; currency: string; label: string };
 export type TraceSpend = { platform: string; externalId: string; name: string; currency: string; cents: number; clicks: number };
 export type TraceCampaign = { id: string; platform: string; externalId: string | null; name: string };
 export type TraceProject = {
@@ -107,7 +107,7 @@ export function dealsOf(facts: Pick<TraceFacts, "people" | "quotes" | "closings"
   const deals: Deal[] = [
     ...facts.quotes.filter((row) => row.status === "accepted" && row.acceptedAt !== null)
       .map((row) => ({ id: row.id, contactId: row.contactId, at: row.acceptedAt!, cents: row.cents, currency: row.currency, label: `Cotización ${row.number}`, href: `/quotes?q=${encodeURIComponent(row.number)}` })),
-    ...facts.closings.map((row) => ({ id: row.id, contactId: row.contactId, at: row.at, cents: row.cents, currency: "MXN", label: row.label, href: "/expedientes" })),
+    ...facts.closings.map((row) => ({ id: row.id, contactId: row.contactId, at: row.at, cents: row.cents, currency: row.currency, label: row.label, href: "/expedientes" })),
   ];
   const sold = new Set(deals.map((row) => row.contactId));
   for (const person of facts.people) {
@@ -134,7 +134,7 @@ export type TraceAlert = { tone: "danger" | "warning" | "success" | "info"; titl
 
 export type TraceTotals = {
   prospects: number; conversations: number; opportunities: number; qualified: number; quoted: number; customers: number; sales: number; salesWithoutAmount: number;
-  contractedCents: number; collectedCents: number | null; pendingQuotes: number; foreign: number;
+  contractedCents: number; collectedCents: number | null; pendingQuotes: number; foreign: number; foreignPayments: number;
   spendCents: number | null; spendCurrency: string | null; costPerLeadCents: number | null; costPerCustomerCents: number | null; roas: number | null;
   coverage: Record<Evidence, number>;
   /** Ventas y cobros que no se pueden atribuir porque no dicen de quién son. */
@@ -280,7 +280,7 @@ export function buildTrace(facts: TraceFacts, range: TraceRange, filter: TraceFi
     }
     if (access.money) for (const item of payments) {
       const group = keyOfPlace(item);
-      if (group) { const current = row(group); current.collectedCents = (current.collectedCents ?? 0) + item.row.cents; }
+      if (group && item.row.currency === "MXN") { const current = row(group); current.collectedCents = (current.collectedCents ?? 0) + item.row.cents; }
     }
     return [...rows.values()].map(({ buyers, ...current }) => {
       const spent = current.spendCents;
@@ -325,19 +325,21 @@ export function buildTrace(facts: TraceFacts, range: TraceRange, filter: TraceFi
   const spendCents = spend && (currency || currencies.length === 0) && spend.length ? sum(paid, (row) => row.spendCents) : null;
   const paidProspects = sum(paid, (row) => row.prospects);
   const paidCustomers = sum(paid, (row) => row.customers);
+  const pesos = (items: typeof payments) => items.reduce((total, item) => total + (item.row.currency === "MXN" ? item.row.cents : 0), 0);
   return {
     totals: {
       prospects: prospects.length, conversations: reached("conversaciones"), opportunities: reached("oportunidades"), qualified: reached("calificados"), quoted: reached("cotizados"),
       customers: new Set(deals.flatMap((item) => (item.row.contactId ? [item.row.contactId] : []))).size, sales: deals.length, salesWithoutAmount: deals.filter((item) => item.row.cents === null).length,
       contractedCents: deals.reduce((total, item) => total + (item.row.currency === "MXN" ? item.row.cents ?? 0 : 0), 0),
-      collectedCents: access.money ? payments.reduce((total, item) => total + item.row.cents, 0) : null,
+      collectedCents: access.money ? pesos(payments) : null,
       pendingQuotes: pendingQuotes.length, foreign: deals.filter((item) => item.row.currency !== "MXN").length,
+      foreignPayments: access.money ? payments.filter((item) => item.row.currency !== "MXN").length : 0,
       spendCents, spendCurrency: currency,
       costPerLeadCents: spendCents && paidProspects ? Math.round(spendCents / paidProspects) : null,
       costPerCustomerCents: spendCents && paidCustomers ? Math.round(spendCents / paidCustomers) : null,
       roas: spendCents && currency === "MXN" && access.money ? Math.round((sum(paid, (row) => row.collectedCents) / spendCents) * 100) / 100 : null,
       coverage, orphanSales: deals.filter((item) => !item.row.contactId).length,
-      orphanCollectedCents: access.money ? payments.filter((item) => !item.row.contactId).reduce((total, item) => total + item.row.cents, 0) : null,
+      orphanCollectedCents: access.money ? pesos(payments.filter((item) => !item.row.contactId)) : null,
     },
     funnel, byCampaign, byAd, bySource, byAdvisor,
     options: {
@@ -373,7 +375,7 @@ export function traceRecords(facts: TraceFacts, range: TraceRange, filter: Trace
     id: item.row.id, title: item.person?.name ?? NO_CLIENT, detail: label, at, cents: item.row.cents, currency, campaign: item.place.name, evidence: item.place.evidence, href,
   });
   if (indicator === "ventas") return recent(selection.deals.filter(fits).map((item) => money(item, item.row.at, item.row.label, item.row.currency, item.row.href)));
-  if (indicator === "cobros" && !group?.cohort) return recent(selection.payments.filter(fits).map((item) => money(item, item.row.at, item.row.label, "MXN", item.person ? `/contacts?contact=${item.person.id}` : "/balance")));
+  if (indicator === "cobros" && !group?.cohort) return recent(selection.payments.filter(fits).map((item) => money(item, item.row.at, item.row.label, item.row.currency, item.person ? `/contacts?contact=${item.person.id}` : "/balance")));
   if (indicator === "cotizaciones") return recent(selection.pendingQuotes.filter(fits).map((item) => money(item, item.row.createdAt, `Cotización ${item.row.number}`, item.row.currency, `/quotes?q=${encodeURIComponent(item.row.number)}`)));
   const quoted = new Set(facts.quotes.filter((quote) => quote.status !== "draft").map((quote) => quote.contactId));
   const sold = new Set(selection.allDeals.map((deal) => deal.contactId));

@@ -6,6 +6,7 @@ export type PendingItem = {
   detail: string;
   at: string | null;
   cents: number | null;
+  currency?: string;
   href: string;
 };
 

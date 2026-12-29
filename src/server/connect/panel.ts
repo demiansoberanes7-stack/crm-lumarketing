@@ -415,7 +415,8 @@ async function financeView(org: string) {
   const months = recentMonths(today, FINANCE_MONTHS);
   const from = new Date(`${months[0]}-01T00:00:00Z`);
   const monthStart = new Date(`${months[FINANCE_MONTHS - 1]}-01T00:00:00Z`);
-  const open = inArray(charge.status, ["pendiente", "parcial"]);
+  // El panel muestra una sola moneda: la de siempre. Los dólares se ven en Balance.
+  const open = and(inArray(charge.status, ["pendiente", "parcial"]), eq(charge.currency, "MXN"));
   const balance = sql<number>`coalesce(sum(${charge.totalAmount} - ${charge.paidAmount}), 0)::float8`;
   const byMonth = (column: SQL | typeof payment.fecha | typeof charge.dueDate) => sql<string>`to_char(${column}, 'YYYY-MM')`;
   const [receivable, overdue, monthly, paymentCount, debts, collected, pending] = await Promise.all([
@@ -428,7 +429,7 @@ async function financeView(org: string) {
     db
       .select({ total: count() })
       .from(payment)
-      .where(scoped(payment.organizationId, org, gte(payment.fecha, monthStart))),
+      .where(scoped(payment.organizationId, org, gte(payment.fecha, monthStart), eq(payment.currency, "MXN"))),
     db
       .select({ total: count() })
       .from(companyDebt)
@@ -438,7 +439,7 @@ async function financeView(org: string) {
     db
       .select({ month: byMonth(payment.fecha), cents: sql<number>`coalesce(sum(${payment.monto}), 0)::float8` })
       .from(payment)
-      .where(scoped(payment.organizationId, org, gte(payment.fecha, from)))
+      .where(scoped(payment.organizationId, org, gte(payment.fecha, from), eq(payment.currency, "MXN")))
       .groupBy(sql`1`),
     db
       .select({ month: byMonth(charge.dueDate), cents: balance })

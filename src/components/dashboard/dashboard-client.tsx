@@ -1,5 +1,6 @@
 "use client";
 
+import { formatMoneyCents } from "@/lib/money";
 import { recall, remember, warm } from "@/lib/remembered";
 import { AcquisitionSection } from "@/components/dashboard/acquisition-section";
 import { LandingSection } from "@/components/dashboard/landing-section";
@@ -186,6 +187,7 @@ interface DashboardData {
     total: number; active: number; newThisPeriod: number; prospectsNewThisPeriod: number; activityRate: number | null;
     bySource: { name: string; count: number }[];
   };
+  otherCurrencies?: { currency: string; income: number; spent: number }[];
   offers: { total: number; negotiating: number; accepted: number; rejected: number; currentValue: number; excludedCurrency: number };
   gantt: {
     projects: { id: string; name: string; progress: number; startDate: string; endDate: string | null; status: string; risk: string | null }[];
@@ -447,6 +449,14 @@ export function DashboardClient({ userName, reports = false }: { userName: strin
             <Metric icon={<CircleAlert className="h-4 w-4" />} label="Cartera vencida" value={formatMoney(data.receivables.overdueAmount)} hint={`${data.receivables.overdueCount} cuentas vencidas`} />
             <Metric icon={<Building2 className="h-4 w-4" />} label="Proyectos activos" value={String(data.projects.active)} hint={`${data.projects.highRisk} en riesgo alto`} />
           </div>
+          {(data.otherCurrencies ?? []).length > 0 && (
+            <p data-otras-monedas className="mt-2 text-xs text-text-2">
+              En otra moneda, sin convertir ni sumar: {data.otherCurrencies!.map((row) => [
+                row.income > 0 && `ingresos ${formatMoneyCents(row.income, row.currency)}`,
+                row.spent > 0 && `gastos ${formatMoneyCents(row.spent, row.currency)}`,
+              ].filter(Boolean).join(" y ")).join("; ")}.
+            </p>
+          )}
           <div className="grid gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
             <Panel title={wholeTeam ? "Flujo de caja" : "Ingresos de sus clientes"} subtitle={wholeTeam ? `Ingresos frente a gastos · ${currency}` : `Pagos registrados · ${currency}`}>
               {hasCash

@@ -51,14 +51,17 @@ export function RentasClient() {
     void refetch();
   }
 
+  /** Sin cobros se elimina; con cobros se cancela, para no borrar ingresos de tu Balance. */
   async function remove(item: CreditItem) {
-    const lost = item.paid > 0 ? `También se borrarán los ${pesos(item.paid, item.currency)} que ya cobraste y saldrán de tu Balance. ` : "";
-    if (!(await confirmAction({ title: `¿Eliminar el crédito de ${item.client} y todos sus cobros?`, description: `${lost}Esta acción no se puede deshacer.`, confirmLabel: "Eliminar crédito", tone: "danger" }))) return;
+    const cancel = item.paid > 0;
+    if (!(await confirmAction(cancel
+      ? { title: `¿Cancelar el crédito de ${item.client}?`, description: `Ya no se le cobrará lo que falta. Los ${pesos(item.paid, item.currency)} que cobraste se quedan en tu Balance.`, confirmLabel: "Cancelar crédito", tone: "danger" }
+      : { title: `¿Eliminar el crédito de ${item.client} y todos sus cobros?`, description: "Esta acción no se puede deshacer.", confirmLabel: "Eliminar crédito", tone: "danger" }))) return;
     setDeletingId(item.id);
-    const failure = await sendJson(`/api/rentas/contratos/${item.id}`, "DELETE");
+    const failure = await sendJson(`/api/rentas/contratos/${item.id}`, cancel ? "PATCH" : "DELETE", cancel ? { status: "cancelado" } : undefined);
     setDeletingId(null);
     if (failure) setError(failure);
-    else saved("Crédito eliminado.");
+    else saved(cancel ? "Crédito cancelado. Lo cobrado sigue en tu Balance." : "Crédito eliminado.");
   }
 
   function collect(item: CreditItem, charge: CreditCharge) {
@@ -95,7 +98,7 @@ export function RentasClient() {
                 </li>
               ))}
             </ul>
-            <Button className="mt-2" size="sm" variant="ghost" disabled={deletingId === item.id} onClick={() => void remove(item)}>{deletingId === item.id ? "Eliminando…" : "Eliminar crédito"}</Button>
+            {!item.cancelled && <Button className="mt-2" size="sm" variant="ghost" disabled={deletingId === item.id} onClick={() => void remove(item)}>{deletingId === item.id ? "Guardando…" : item.paid > 0 ? "Cancelar crédito" : "Eliminar crédito"}</Button>}
           </details>
         )}
       </Card>

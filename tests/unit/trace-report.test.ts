@@ -27,6 +27,20 @@ describe("fichas confirmadas como la misma persona", () => {
   });
 });
 
+describe("cobros y negociaciones en otra moneda", () => {
+  const paid = (id: string, cents: number, currency: string) => ({ id, contactId: "p1", at: at(12), cents, currency, label: "Pago" });
+  const mixed = facts({ people: [person("p1", [meta("t1", 1, "100")])], payments: [paid("y1", 300_000, "MXN"), paid("y2", 50_000, "USD")], closings: [paid("e1", 70_000, "USD")] });
+  it("no se suman a los pesos y se avisa cuántos son", () => {
+    const report = buildTrace(mixed, range, {}, all);
+    expect(report.totals).toMatchObject({ collectedCents: 300_000, contractedCents: 0, sales: 1, foreign: 1, foreignPayments: 1 });
+    expect(report.byCampaign[0]!.collectedCents).toBe(300_000);
+  });
+  it("el detalle los enseña con su moneda", () => {
+    expect(traceRecords(mixed, range, {}, "cobros").map((row) => [row.id, row.currency]).sort()).toEqual([["y1", "MXN"], ["y2", "USD"]]);
+    expect(traceRecords(mixed, range, {}, "ventas")[0]).toMatchObject({ cents: 70_000, currency: "USD" });
+  });
+});
+
 describe("evidencia y reglas de atribución", () => {
   const dated = (item: TraceTouch) => ({ ...item, occurredAt: new Date(item.at) });
   it("solo el número de la campaña la confirma", () => {
@@ -64,7 +78,7 @@ describe("del anuncio al ingreso", () => {
   const base = facts({
     people: [person("p1", [meta("t1", 2, "100")], { qualifiedAt: at(4), conversationAt: at(2) }), person("p2", [meta("t2", 3, "100")]), person("p3", [], { source: null })],
     quotes: [quote("Q1", "p1", 10)],
-    payments: [{ id: "y1", contactId: "p1", at: at(12), cents: 300_000, label: "Anticipo" }],
+    payments: [{ id: "y1", contactId: "p1", at: at(12), cents: 300_000, currency: "MXN", label: "Anticipo" }],
     spend: [{ platform: "meta_ads", externalId: "100", name: "Preventa Norte", currency: "MXN", cents: 100_000, clicks: 40 }],
   });
   const report = buildTrace(base, range, {}, all);
@@ -108,7 +122,7 @@ describe("del anuncio al ingreso", () => {
     expect(closed.totals).toMatchObject({ sales: 2, salesWithoutAmount: 1, contractedCents: 1_000_000 });
   });
   it("la venta y el cobro sin cliente cuentan en el total y se señalan", () => {
-    const orphan = buildTrace({ ...base, quotes: [quote("Q9", null, 9)], payments: [{ id: "y9", contactId: null, at: at(9), cents: 100, label: "Pago" }] }, range, {}, all);
+    const orphan = buildTrace({ ...base, quotes: [quote("Q9", null, 9)], payments: [{ id: "y9", contactId: null, at: at(9), cents: 100, currency: "MXN", label: "Pago" }] }, range, {}, all);
     expect(orphan.totals).toMatchObject({ orphanSales: 1, orphanCollectedCents: 100, sales: 1 });
     expect(orphan.bySource.find((row) => row.key === NO_CLIENT)?.sales).toBe(1);
   });

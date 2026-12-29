@@ -2,6 +2,7 @@ import { publicMessage } from "@/lib/public-error";
 import { partyError } from "@/server/party";
 import { advisorId } from "@/server/auth/advisor-scope";
 import { z } from "zod";
+import { CURRENCIES } from "@/lib/money";
 import { parseBody, withAuth } from "@/lib/api";
 import { zonedDateInput } from "@/lib/dates";
 import { getBusinessSettings } from "@/server/business-settings";
@@ -33,7 +34,7 @@ const postSchema = z.object({
   tenantName: z.string().min(1).max(255),
   monthlyRent: z.number().int().positive(),
   deposit: z.number().int().min(0).default(0),
-  currency: z.string().min(3).max(10).default("MXN"),
+  currency: z.enum(CURRENCIES).default("MXN"),
   startDate: fecha,
   endDate: fecha,
   paymentDay: z.number().int().min(1).max(31).default(1),

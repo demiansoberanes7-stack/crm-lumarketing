@@ -3,6 +3,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/page-header";
+import { formatMoneyCents } from "@/lib/money";
+import type { CurrencyTotals } from "@/lib/money-totals";
 import { cn } from "@/lib/utils";
 import { BalanceClient } from "./balance-client";
 import { RentasClient } from "./rentas-client";
@@ -16,8 +18,9 @@ interface ResumenData {
     rentaMensual: number;
     cobrado: number;
     porCobrar: number;
+    porMoneda: Array<{ currency: string; rentaMensual: number; cobrado: number; porCobrar: number }>;
   };
-  balance: { ingresos: number; egresos: number; balance: number };
+  balance: { ingresos: number; egresos: number; balance: number; porMoneda: CurrencyTotals[] };
 }
 
 const TABS: Array<{ id: Tab; label: string }> = [
@@ -34,10 +37,6 @@ const DESCRIPTIONS: Record<Tab, string> = {
   debts: "Deudas es el dinero que tu negocio le debe a otros.",
   resumen: "Créditos, cobranza y estado financiero del negocio en un solo lugar.",
 };
-
-function formatCurrency(amount: number): string {
-  return `$${(amount / 100).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
 
 function Resumen() {
   const [data, setData] = useState<ResumenData | null>(null);
@@ -60,15 +59,18 @@ function Resumen() {
     })();
   }, []);
 
-  const rows: Array<[string, number]> = data
+  /** Una cifra por moneda, en su propio renglón. La primera es la del negocio. */
+  const each = <T extends { currency: string }>(list: T[], pick: (row: T) => number) =>
+    list.filter((row, index) => index === 0 || pick(row) !== 0).map((row) => formatMoneyCents(pick(row), row.currency) ?? "");
+  const rows: Array<[string, string[]]> = data
     ? [
-        ["Créditos mensuales", data.rentas.contratos],
-        ["Cobro mensual", data.rentas.rentaMensual],
-        ["Crédito cobrado", data.rentas.cobrado],
-        ["Crédito por cobrar", data.rentas.porCobrar],
-        ["Ingresos del periodo", data.balance.ingresos],
-        ["Egresos del periodo", data.balance.egresos],
-        ["Balance", data.balance.balance],
+        ["Créditos mensuales", [String(data.rentas.contratos)]],
+        ["Cobro mensual", each(data.rentas.porMoneda, (row) => row.rentaMensual)],
+        ["Crédito cobrado", each(data.rentas.porMoneda, (row) => row.cobrado)],
+        ["Crédito por cobrar", each(data.rentas.porMoneda, (row) => row.porCobrar)],
+        ["Ingresos del periodo", each(data.balance.porMoneda, (row) => row.ingresos)],
+        ["Egresos del periodo", each(data.balance.porMoneda, (row) => row.egresos)],
+        ["Balance", each(data.balance.porMoneda, (row) => row.balance)],
       ]
     : [];
 
@@ -80,15 +82,13 @@ function Resumen() {
         </p>
       )}
       <dl data-resumen-rentas-y-balance className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {rows.map(([label, value]) => (
+        {rows.map(([label, values]) => (
           <Card key={label}>
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground">{label}</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-2xl font-bold tabular-nums">
-                {label === "Créditos mensuales" ? value : formatCurrency(value)}
-              </p>
+              {values.map((value) => <p key={value} className="text-2xl font-bold tabular-nums">{value}</p>)}
             </CardContent>
           </Card>
         ))}

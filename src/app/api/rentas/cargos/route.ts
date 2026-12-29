@@ -1,5 +1,6 @@
 import { advisorId, canAccess, contactExists } from "@/server/auth/advisor-scope";
 import { z } from "zod";
+import { CURRENCIES } from "@/lib/money";
 import { PDF_TEXT_LIMITS, textOverLimit } from "@/lib/pdf-text-limits";
 import { apiError, parseBody, withAuth } from "@/lib/api";
 import { partyError } from "@/server/party";
@@ -13,6 +14,7 @@ const schema = z.object({
   supplierId: z.string().nullable().optional(),
   concept: z.string().trim().min(1).max(255),
   amount: z.number().int().positive(),
+  currency: z.enum(CURRENCIES).optional(),
   dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Usa YYYY-MM-DD"),
 });
 
@@ -41,6 +43,7 @@ export const POST = withAuth(async (session, req: Request) => {
     supplierId: body.data.supplierId ?? null,
     concept: body.data.concept,
     totalAmount: body.data.amount,
+    currency: body.data.currency,
     dueDate: new Date(`${body.data.dueDate}T12:00:00.000Z`),
   });
   if (!created.ok) return apiError(404, created.code, created.code === "contact_not_found" ? "Cliente o prospecto no encontrado" : "Contrato no encontrado");

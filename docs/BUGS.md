@@ -13,13 +13,7 @@ abiertos. Esos se siguen en el manual privado del proyecto.
 | Bug o límite | Qué provoca | Gravedad |
 | --- | --- | --- |
 | En producción sobran tablas y columnas de una versión anterior | Confunde y complica una mudanza | Media |
-| Cobros, ingresos y gastos no guardan moneda | Pagar una deuda en dólares se suma como pesos | Media |
-| Una cotización copia el precio de un producto en dólares como si fuera en pesos | Total equivocado | Media |
 | Aceptar una oferta no registra el cierre ni cambia la propiedad | Se puede seguir ofreciendo | Media |
-| Limpieza de datos borra pagos sin recalcular su cobro | El cobro queda como pagado | Baja |
-| Un contacto puede quedar con dos oportunidades principales si una se archivó | Se puede mostrar la etapa equivocada | Baja |
-| Las métricas de Google Ads capturadas a la vez pueden repetir un día | Gasto doble | Baja |
-| El borrado de un crédito deja sus documentos | Archivos sin dueño | Baja |
 | El aviso en vivo solo existe dentro de cada proceso | Con dos procesos a la vez, un mensaje puede no aparecer en un chat abierto hasta recargar. Deducido del código; no se ha visto en pantalla | Media |
 | El seguimiento por inactividad revisa 50 contactos por vuelta | Con muchos pendientes, algunos salen tarde o no salen | Media |
 | Crear un contacto se hace en varios pasos sueltos | Si uno falla, queda incompleto | Media |
@@ -64,6 +58,11 @@ Funcionan con simuladores. Falta usarlos con la cuenta o el aparato de verdad.
 | El Dashboard y Reportes sumaban ofertas cuyo cliente o propiedad ya se había borrado | 166 |
 | El costo vigente de un producto tomaba uno vencido | 166 |
 | Comercial y Dashboard sumaban costos fuera de su vigencia | 166 |
+| Pagar una deuda en dólares se sumaba como pesos | 169 |
+| Una cotización copiaba el precio de un producto en dólares como si fuera en pesos | 169 |
+| Borrar un crédito borraba los ingresos ya cobrados y dejaba sus documentos | 169 |
+| Limpieza de datos borraba pagos sin recalcular su cobro | 169 |
+| Un contacto podía quedar con dos oportunidades principales, o sin ninguna al archivar la suya | 169 |
 
 ## Corregidos el 26 de diciembre de 2026
 

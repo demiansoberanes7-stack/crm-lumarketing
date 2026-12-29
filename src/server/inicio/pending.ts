@@ -70,7 +70,7 @@ export async function listPending(session: SessionContext, now = new Date()): Pr
       .limit(PER_KIND),
     hasPermission(session.role, "charges:access")
       ? db
-          .select({ id: schema.charge.id, concept: schema.charge.concept, due: schema.charge.dueDate, name: partyName(), cents: sql<number>`${schema.charge.totalAmount} - ${schema.charge.paidAmount}`.mapWith(Number) })
+          .select({ id: schema.charge.id, concept: schema.charge.concept, due: schema.charge.dueDate, name: partyName(), currency: schema.charge.currency, cents: sql<number>`${schema.charge.totalAmount} - ${schema.charge.paidAmount}`.mapWith(Number) })
           .from(schema.charge)
           .leftJoin(schema.contact, and(eq(schema.contact.id, schema.charge.contactId), eq(schema.contact.organizationId, org)))
           .leftJoin(schema.supplier, and(eq(schema.supplier.id, schema.charge.supplierId), eq(schema.supplier.organizationId, org)))
@@ -95,7 +95,7 @@ export async function listPending(session: SessionContext, now = new Date()): Pr
       kind: "tarea", id: task.id, title: task.title, detail: "", at: task.due!.toISOString(), cents: null, href: task.projectId ? `/projects?projectId=${encodeURIComponent(task.projectId)}&taskId=${encodeURIComponent(task.id)}` : `/tareas?q=${encodeURIComponent(task.title.slice(0, 60))}`,
     })),
     ...charges.map((charge): PendingItem => ({
-      kind: "cobro", id: charge.id, title: charge.name ?? charge.concept, detail: charge.name ? charge.concept : "", at: charge.due!.toISOString(), cents: charge.cents, href: "/balance",
+      kind: "cobro", id: charge.id, title: charge.name ?? charge.concept, detail: charge.name ? charge.concept : "", at: charge.due!.toISOString(), cents: charge.cents, currency: charge.currency, href: "/balance",
     })),
   ];
 }

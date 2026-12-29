@@ -244,16 +244,18 @@ export async function archiveLeadFromPipeline(input: {
   if (!lead) return { ok: false };
   if (lead.archivedAt) return { ok: true };
 
-  await db
-    .update(schema.lead)
-    .set({ archivedAt: new Date(), updatedAt: new Date() })
-    .where(
-      scoped(
-        schema.lead.organizationId,
-        input.organizationId,
-        eq(schema.lead.id, input.leadId),
-        isNull(schema.lead.archivedAt)
-      )
-    );
+  await db.transaction(async (tx) => {
+    const [archived] = await tx
+      .update(schema.lead)
+      .set({ archivedAt: new Date(), updatedAt: new Date() })
+      .where(scoped(schema.lead.organizationId, input.organizationId, eq(schema.lead.id, input.leadId), isNull(schema.lead.archivedAt)))
+      .returning({ contactId: schema.lead.contactId, isPrimary: schema.lead.isPrimary });
+    if (!archived?.isPrimary) return;
+    // Al archivar la principal, la activa más antigua ocupa su lugar.
+    const [next] = await tx.select({ id: schema.lead.id }).from(schema.lead)
+      .where(scoped(schema.lead.organizationId, input.organizationId, eq(schema.lead.contactId, archived.contactId), isNull(schema.lead.archivedAt)))
+      .orderBy(schema.lead.createdAt, schema.lead.id).limit(1).for("update");
+    if (next) await tx.update(schema.lead).set({ isPrimary: true }).where(scoped(schema.lead.organizationId, input.organizationId, eq(schema.lead.id, next.id)));
+  });
   return { ok: true };
 }
