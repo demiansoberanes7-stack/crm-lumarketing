@@ -311,6 +311,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: $RECORRIDO scripts/e2e-ciclo-cliente.mjs
 
+      - name: cierres, precios, rentas y metas inmobiliarias
+        if: ${{ !cancelled() }}
+        run: $RECORRIDO scripts/e2e-inmobiliario.mjs
+
       - name: caída del servidor
         if: ${{ !cancelled() }}
         run: node scripts/e2e-caida.mjs

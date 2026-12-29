@@ -5,8 +5,8 @@
 
 | Qué | Cuántas |
 | --- | --- |
-| Pantallas | 106 |
-| Direcciones de API | 416 |
+| Pantallas | 107 |
+| Direcciones de API | 417 |
 | Tablas declaradas en `schema.ts` | 194 |
 | Migraciones registradas | 192 (última: `0201_google_conversion`, `when` 1798700000058) |
 | Procesos de fondo | 27 |
@@ -35,6 +35,7 @@
 | `/crear-negocio` | `src/app/(auth)/crear-negocio/page.tsx` |
 | `/cuenta` | `src/app/(app)/cuenta/page.tsx` |
 | `/dashboard` | `src/app/(app)/dashboard/page.tsx` |
+| `/dashboard/inmobiliario` | `src/app/(app)/dashboard/inmobiliario/page.tsx` |
 | `/dashboard/reporte` | `src/app/(app)/dashboard/reporte/page.tsx` |
 | `/dashboard/trazabilidad` | `src/app/(app)/dashboard/trazabilidad/page.tsx` |
 | `/email` | `src/app/(app)/email/page.tsx` |
@@ -375,6 +376,7 @@
 | `/api/dashboard/captacion` | GET | Sesión |
 | `/api/dashboard/catalogo` | GET | Sesión |
 | `/api/dashboard/errors` | GET | Administración |
+| `/api/dashboard/inmobiliario` | GET, PUT | Administración, Sesión |
 | `/api/dashboard/ops` | GET | Sesión |
 
 ### /api/debts
