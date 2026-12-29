@@ -1,6 +1,6 @@
 # Bugs y estado
 
-Actualizado el 27 de diciembre de 2026 sobre la versión 1.8.0, con lo unido hasta la propuesta 115.
+Actualizado el 28 de diciembre de 2026 sobre la versión 1.8.0, con lo unido hasta la propuesta 164.
 
 «Corregido» quiere decir publicado en `main` y probado contra servicios simulados, salvo que
 se diga otra cosa. El repositorio es público: aquí no se describen fallos de seguridad
@@ -12,7 +12,16 @@ abiertos. Esos se siguen en el manual privado del proyecto.
 
 | Bug o límite | Qué provoca | Gravedad |
 | --- | --- | --- |
-| La base de producción no coincide con las migraciones: sobran tablas y columnas y faltan relaciones | Una migración que funciona en pruebas podría fallar en producción | Alta |
+| En producción sobran tablas y columnas de una versión anterior | Confunde y complica una mudanza | Media |
+| El Dashboard suma ofertas cuyo cliente o propiedad ya se borró, y la lista de Ofertas no las muestra | El monto en negociación sale de más | Alta |
+| El costo vigente de un producto toma uno vencido, y Comercial suma costos sin mirar su vigencia | Margen equivocado cuando hay costos con fechas | Media |
+| Cobros, ingresos y gastos no guardan moneda | Pagar una deuda en dólares se suma como pesos | Media |
+| Una cotización copia el precio de un producto en dólares como si fuera en pesos | Total equivocado | Media |
+| Aceptar una oferta no registra el cierre ni cambia la propiedad | Se puede seguir ofreciendo | Media |
+| Limpieza de datos borra pagos sin recalcular su cobro | El cobro queda como pagado | Baja |
+| Un contacto puede quedar con dos oportunidades principales si una se archivó | Se puede mostrar la etapa equivocada | Baja |
+| Las métricas de Google Ads capturadas a la vez pueden repetir un día | Gasto doble | Baja |
+| El borrado de un crédito deja sus documentos | Archivos sin dueño | Baja |
 | El aviso en vivo solo existe dentro de cada proceso | Con dos procesos a la vez, un mensaje puede no aparecer en un chat abierto hasta recargar. Deducido del código; no se ha visto en pantalla | Media |
 | El seguimiento por inactividad revisa 50 contactos por vuelta | Con muchos pendientes, algunos salen tarde o no salen | Media |
 | Crear un contacto se hace en varios pasos sueltos | Si uno falla, queda incompleto | Media |
