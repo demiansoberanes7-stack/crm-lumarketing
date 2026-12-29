@@ -99,7 +99,7 @@ const SCANS: Partial<Record<EventType, { subject: string; ahead?: true; fromNow?
     subject: "mailbox", fromNow: true,
     query: ({ organizationId, from, to }) => sql`
       select e.account_id as id, max(e.created_at)::text as anchor, '{}'::jsonb as data from email_message e
-      where e.organization_id = ${organizationId} and e.direction = 'in' and e.seen = false and e.archived_at is null and e.created_at between ${at(from)} and ${at(to)}
+      where e.organization_id = ${organizationId} and e.direction = 'inbound' and e.seen = false and e.archived_at is null and e.created_at between ${at(from)} and ${at(to)}
       group by e.account_id limit ${LIMIT}`,
   },
   "comment.created": {
