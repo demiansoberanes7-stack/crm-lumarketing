@@ -77,6 +77,8 @@ export type ZernioEvent = {
     sender?: { id?: string; name?: string | null; username?: string | null };
   };
   account?: { id?: string; platform?: string };
+  /** El anuncio que trajo el mensaje: `ad` es el resumen de Zernio, `referral` el objeto de Meta tal cual. */
+  metadata?: { ad?: unknown; referral?: unknown } | null;
 };
 
 /**

@@ -95,6 +95,7 @@ export type WebhookReferral = {
   video_url?: string;
   thumbnail_url?: string;
   ctwa_clid?: string;
+  ref?: string;
 };
 
 export type WebhookMessage = {

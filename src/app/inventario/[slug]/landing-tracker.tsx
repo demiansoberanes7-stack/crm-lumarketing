@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { rememberTracking } from "@/lib/landing-tracking";
 import type { LandingHit } from "@/lib/landing-metrics";
 
 /** Sin moverse este rato, ya no se está leyendo. */
@@ -9,6 +10,7 @@ const IDLE_MS = 45_000;
 /** Cuenta la visita, el tiempo con la página a la vista y los toques a WhatsApp. No guarda quién es. */
 export function LandingTracker({ slug, advisor, product }: { slug: string; advisor: string | null; product?: string }) {
   useEffect(() => {
+    rememberTracking(slug);
     const url = `/api/public/inventario/${encodeURIComponent(slug)}/visita`;
     const send = (hit: LandingHit) => {
       const body = JSON.stringify({ ...hit, ...(advisor ? { advisor } : {}) });

@@ -48,6 +48,8 @@ const db = {
   transaction: (work: (tx: unknown) => Promise<unknown>) => work(db),
 };
 
+// La oportunidad ligada y el paso a Ganado se prueban con la base real en e2e-trazabilidad.
+vi.mock("@/server/leads/sale", () => ({ openLeadOf: vi.fn(async () => null), registerSale: vi.fn(async () => "no_lead") }));
 vi.mock("@/lib/db", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/db")>(),
   getDb: mocks.getDb,

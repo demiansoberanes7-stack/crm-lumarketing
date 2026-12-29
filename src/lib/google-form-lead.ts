@@ -13,6 +13,9 @@ export const googleLeadSchema = z.object({
   is_test: z.boolean().optional(),
   form_id: id,
   campaign_id: id,
+  adgroup_id: id,
+  creative_id: id,
+  gcl_id: z.string().max(255).optional(),
   lead_submit_time: z.string().max(64).optional(),
   user_column_data: z.array(z.object({
     column_id: z.string().max(500).optional(),

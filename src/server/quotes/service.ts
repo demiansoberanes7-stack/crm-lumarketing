@@ -18,6 +18,7 @@ import { acceptQuoteIntoProjectTx } from "@/server/projects/from-quote";
 import { syncTaskById } from "@/server/agenda/tasks-sync";
 import { quotePdfFileName } from "./filename";
 import { ProjectError } from "@/server/projects/errors";
+import { openLeadOf, registerSale } from "@/server/leads/sale";
 import { createChargeFromQuoteTx } from "@/server/finances/service";
 
 export type QuoteStatus =
@@ -237,6 +238,7 @@ export async function createQuote(
     organizationId,
     quoteNumber,
     contactId: input.contactId ?? null,
+    leadId: await openLeadOf(organizationId, input.contactId, db),
     clientPhone: normalizeClientPhone(input.clientPhone),
     status: "draft",
     currency: "MXN",
@@ -360,6 +362,8 @@ export async function updateQuote(
     .update(schema.quote)
     .set({
       contactId: input.contactId ?? null,
+      // Con otro cliente, la oportunidad es otra.
+      ...((input.contactId ?? null) === quote.contactId && quote.leadId ? {} : { leadId: await openLeadOf(organizationId, input.contactId, db) }),
       clientPhone:
         input.clientPhone === undefined ? quote.clientPhone : normalizeClientPhone(input.clientPhone),
       subtotal: totals.subtotal,
@@ -697,10 +701,13 @@ export async function changeQuoteStatus(
     if (!quote) throw new Error("Cotización no encontrada");
     if (!["draft", "sent", "viewed"].includes(quote.status))
       throw new Error("Solo se pueden aprobar o rechazar cotizaciones en borrador, enviadas o vistas");
+    const decidedAt = new Date();
+    // La oportunidad pudo abrirse después de hacer la cotización.
+    const leadId = quote.leadId ?? await openLeadOf(organizationId, quote.contactId, db);
 
     await db
       .update(schema.quote)
-      .set({ status: newStatus, updatedAt: new Date() })
+      .set({ status: newStatus, updatedAt: decidedAt, ...(newStatus === "accepted" ? { acceptedAt: decidedAt, leadId } : {}) })
       .where(eq(schema.quote.id, quoteId));
 
     // Al ACEPTAR se descuenta el inventario de los productos vinculados, una
@@ -767,8 +774,13 @@ export async function changeQuoteStatus(
       charge = await createChargeFromQuoteTx(db, organizationId, quoteId);
     }
 
-    return { quoteNumber: quote.quoteNumber, conversion, charge };
+    return { quoteNumber: quote.quoteNumber, conversion, charge, contactId: quote.contactId, leadId, decidedAt, amount: { cents: quote.total, currency: quote.currency } };
   });
+
+  // La venta ya quedó guardada: su oportunidad pasa a Ganado y el contacto cuenta como cierre.
+  if (newStatus === "accepted") {
+    await registerSale({ organizationId, contactId: done.contactId, leadId: done.leadId, actorUserId: opts?.actorUserId ?? null, occurredAt: done.decidedAt, amount: done.amount });
+  }
 
   publishWebhook(
     organizationId,

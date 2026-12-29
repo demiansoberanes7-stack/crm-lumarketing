@@ -15,6 +15,10 @@ export type EventInput = {
   severity?: Priority;
   dedupeKey?: string;
   ruleId?: string;
+  /** Quién lo originó: crm (por defecto), meta, google o web. */
+  source?: string;
+  /** Cuándo pasó en su origen, si no fue ahora. */
+  occurredAt?: Date;
 };
 
 /**
@@ -49,6 +53,8 @@ export function eventRow(input: EventInput, now = new Date()): typeof schema.app
     data: eventData(input.type, input.data),
     correlationId: currentDiagnosticCorrelationId() ?? null,
     dedupeKey: input.dedupeKey?.slice(0, 255) ?? null,
+    source: input.source ?? "crm",
+    occurredAt: input.occurredAt ?? now,
     runAt: now,
     createdAt: now,
   };
@@ -98,6 +104,7 @@ export function eventFromWebhook(event: string, payload: Payload): Pick<EventInp
     case "lead.amount_changed":
     case "lead.priority_changed":
       return { type: event, subject: subjectOf("contact", payload.contactId), data: payload };
+    case "quote.created":
     case "quote.sent":
     case "quote.accepted":
     case "quote.rejected":

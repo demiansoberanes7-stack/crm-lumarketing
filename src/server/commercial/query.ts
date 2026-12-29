@@ -1,4 +1,4 @@
-import { and, count, eq, gte, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
+import { and, count, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
@@ -271,7 +271,8 @@ export async function queryCommercial(
   const campaignRows = await db
     .select({
       plannedBudget: sql<number>`coalesce(sum(${schema.campaign.budgetPlannedCents}), 0)`,
-      campaigns: count(),
+      // Las campañas leídas de Meta no traen presupuesto: contarlas mostraría $0 planeado.
+      campaigns: count(schema.campaign.budgetPlannedCents),
     })
     .from(schema.campaign)
     .where(and(orgScope(schema.campaign.organizationId), campaignIdFilter ? eq(schema.campaign.id, campaignIdFilter) : undefined, gte(schema.campaign.createdAt, from), lte(schema.campaign.createdAt, to)));
@@ -308,7 +309,10 @@ export async function queryCommercial(
     .where(
       and(
         orgScope(schema.serviceCost.organizationId),
-        serviceFilter ? eq(schema.serviceCost.service, serviceFilter) : undefined
+        serviceFilter ? eq(schema.serviceCost.service, serviceFilter) : undefined,
+        // Vigente en algún momento del periodo, el mismo corte que usa el Dashboard.
+        or(isNull(schema.serviceCost.effectiveFrom), lte(schema.serviceCost.effectiveFrom, to)),
+        or(isNull(schema.serviceCost.effectiveTo), gte(schema.serviceCost.effectiveTo, from))
       )
     );
   const hasCosts = costRows.length > 0;

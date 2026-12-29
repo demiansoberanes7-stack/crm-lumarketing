@@ -105,3 +105,9 @@
   .detail { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 40px; align-items: start; }
   .info h1 { font-size: 28px; }
 }
+
+/* Permiso para medir: pegado abajo, sin tapar lo que se está leyendo. */
+.cookies { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px 24px; padding: 16px 20px max(16px, env(safe-area-inset-bottom)); font-size: 14px; line-height: 1.5; color: #333a45; background: #fff; border-top: 1px solid #e5e7eb; position: sticky; bottom: 0; z-index: 5; }
+.cookies p { max-width: 60ch; }
+.cookies div { display: flex; gap: 8px; }
+.cookies button { min-height: 44px; padding: 0 18px; font-weight: 600; color: #16181d; background: #fff; border: 1px solid #9aa1ad; border-radius: 12px; }

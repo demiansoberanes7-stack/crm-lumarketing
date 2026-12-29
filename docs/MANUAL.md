@@ -45,7 +45,7 @@ o renombrar módulos en Ajustes.
 | --- | --- | --- |
 | Inicio | `/inicio` | Pendientes del día y asistente que entiende frases como «agrega nota a Juan: pidió informes». Si el nombre no existe o está repetido, pregunta antes de cambiar algo. Con «Conocimiento», administración carga hasta 10 archivos .md que la IA de consultas usa para contestar a todo el equipo |
 | Notificaciones | `/notificaciones` | Avisos del CRM con sus preferencias por persona. Se abre desde la campana. Un asesor solo recibe lo de sus clientes. Guía: [notificaciones.md](notificaciones.md) |
-| Dashboard | `/dashboard` | Cifras del negocio con filtro por asesor y gráfica de evolución. «Captación de prospectos» dice por canal, campaña y asesor cuántos entraron, con seguimiento, calificados, con cita y cerrados, y filtra por inmueble y segmento. El asesor ve solo lo suyo. Con `reportes`, administración tiene «Reporte»: comparación con el periodo anterior, costo y ganancia por campaña, descarga para Excel y envío por correo diario, semanal o mensual |
+| Dashboard | `/dashboard` | Cifras del negocio con filtro por asesor y gráfica de evolución. «Captación de prospectos» dice por canal, campaña y asesor cuántos entraron, con seguimiento, calificados, con cita y cerrados, y filtra por inmueble y segmento. El asesor ve solo lo suyo. Con `reportes`, administración tiene «Reporte»: comparación con el periodo anterior, costo y ganancia por campaña, descarga para Excel y envío por correo diario, semanal o mensual. «Del anuncio a la venta» sigue cada campaña hasta el cobro, con embudo, vendedores, rentabilidad de proyectos y calidad de datos; cada número abre sus registros. Reglas en [trazabilidad.md](trazabilidad.md) |
 
 ### Operación
 
@@ -57,7 +57,7 @@ o renombrar módulos en Ajustes.
 | Pipeline | `/pipeline` | Embudo en tablero. Cada tipo de contacto (Exclusiva, Venta, Renta) tiene el suyo |
 | Agente IA | `/agent` | Personalidad, conocimientos y límites del agente. En «Capacidades» se enciende o apaga la IA por canal. Solo el propietario |
 | Prospectos | `/prospectos` | Personas que todavía no compran. Pasan a Clientes con «Convertir a cliente» y pueden regresar |
-| Clientes | `/contacts` | Cartera, ficha, notas, consentimientos y datos para contratos. Con `salud`, «Salud de clientes» ordena por quién necesita atención, de 0 a 100 y con su porqué: tiempo de respuesta, actividad, constancia, seguimientos cumplidos e interés, todo con lo que el CRM ya registra. En cada ficha, «Marcar cierre» dice que la operación se concretó; es lo que cuentan el Dashboard, el reparto y los reportes |
+| Clientes | `/contacts` | Cartera, ficha, notas, consentimientos y datos para contratos. Con `salud`, «Salud de clientes» ordena por quién necesita atención, de 0 a 100 y con su porqué: tiempo de respuesta, actividad, constancia, seguimientos cumplidos e interés, todo con lo que el CRM ya registra. En cada ficha, «Marcar cierre» dice que la operación se concretó (aceptar una cotización o cerrar un expediente lo marca solo); es lo que cuentan el Dashboard, el reparto y los reportes |
 | Calendario | `/bookings` | Citas. Al tocar un día se ven todas y se pueden borrar. Desde una cita se abre el WhatsApp del cliente. En el celular es una lista de citas por día |
 
 Exclusiva, Venta y Renta son etiquetas con nombre editable. No deciden si alguien es
@@ -247,7 +247,8 @@ encendido en Ajustes, le toca a un asesor por turnos o por desempeño.
 
 ## 6. Base de datos
 
-PostgreSQL 17 en producción. La lista de tablas está en la [referencia](REFERENCIA.md#tablas).
+PostgreSQL 17 en producción. La lista de tablas está en la [referencia](REFERENCIA.md#tablas) y
+cómo se conectan, en el [modelo de datos](modelo-datos.md).
 
 ### Crear una migración
 
@@ -264,8 +265,8 @@ PostgreSQL 17 en producción. La lista de tablas está en la [referencia](REFERE
 El último número y su `when` están al inicio de la [referencia](REFERENCIA.md). No edites una
 migración ya aplicada. Antes de tomar un número, revisa los que usan las propuestas abiertas.
 
-La base de producción tiene tablas y columnas que no nacieron de estas migraciones, y le
-faltan algunas relaciones. Revisa la tabla real antes de alterarla.
+La base de producción tiene todo lo que crean estas migraciones, y además tablas y columnas de
+una versión anterior que el código no usa. Revisa la tabla real antes de alterarla.
 
 ## 7. API
 
@@ -461,4 +462,5 @@ revisiones y únela. Si traía una migración, lee antes
 | [ADR 001](adr-001-canales-opcionales.md), [002](adr-002-conectores-de-agenda.md), [003](adr-003-canal-web-multi-instancia.md) | Decisiones de arquitectura | Vigentes |
 | [capacitacion-arveo-crm](capacitacion-arveo-crm/README.md) | Curso y manual de usuario con capturas | Vigente |
 | [deuda-tecnica](deuda-tecnica.md) | Historial de auditorías hasta diciembre | Histórico; mezcla resueltos y abiertos |
-| [DOCUMENTACION-COMPLETA-SISTEMA](DOCUMENTACION-COMPLETA-SISTEMA.md), [SISTEMA-COMPLETO](SISTEMA-COMPLETO.md), [modelo-datos](modelo-datos.md) | Descripciones de octubre | Históricos |
+| [modelo-datos](modelo-datos.md) | Cómo se conectan las tablas del ciclo comercial y sus límites | Vigente |
+| [DOCUMENTACION-COMPLETA-SISTEMA](DOCUMENTACION-COMPLETA-SISTEMA.md), [SISTEMA-COMPLETO](SISTEMA-COMPLETO.md) | Descripciones de octubre | Históricos |
