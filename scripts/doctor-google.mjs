@@ -47,6 +47,7 @@ else {
         else if (!refresh) say(name, "ERROR", "la clave guardada no abre");
         else if (missing.length) say(name, "NEEDS_REAUTH", "falta un permiso");
         else if (!row.resource_id) say(name, "NEEDS_CONFIGURATION", "falta elegir qué ver");
+        else if (row.client_id === "service_account") say(name, "OK", "archivo JSON");
         else if (process.argv.includes("--red") && secret) {
           const res = await fetch(`${(env.GOOGLE_OAUTH_BASE_URL ?? "https://oauth2.googleapis.com").replace(/\/+$/, "")}/token`, { method: "POST", signal: AbortSignal.timeout(15_000), body: new URLSearchParams({ client_id: app.client_id, client_secret: secret, refresh_token: refresh, grant_type: "refresh_token" }) }).catch(() => null);
           const error = res?.ok ? null : (await res?.json().catch(() => null))?.error;
@@ -59,6 +60,5 @@ else {
     say("CALENDAR", !calendars.length ? "NOT_CONNECTED" : broken ? "NEEDS_REAUTH" : "OK", calendars.length ? `${calendars.reduce((sum, row) => sum + row.n, 0)} conectados${broken ? `, ${broken} por reconectar` : ""}` : "");
   } catch (error) { say("DATABASE", "ERROR", error?.code === "42P01" ? "faltan migraciones" : "no se pudo leer"); } finally { await sql.end(); }
 }
-say("SERVICE ACCOUNT", env.GOOGLE_SERVICE_ACCOUNT_ENABLED?.trim().toLowerCase() === "true" ? "ENABLED" : "DISABLED");
 console.log(lines.join("\n"));
 process.exit(bad ? 1 : 0);

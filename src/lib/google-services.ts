@@ -41,6 +41,13 @@ export const GOOGLE_FAILURES: Record<GoogleFailure, string> = {
   config: "Falta configurar Google en el sistema.",
   not_found: "Ese recurso ya no existe o cambió de nombre. Elige otro.",
 };
+/** Lo mismo cuando se conectó con el archivo JSON: ahí no hay cuenta que reconectar, sino clave y acceso por revisar. */
+const FILE_FAILURES: Partial<Record<GoogleFailure, string>> = {
+  needs_reauth: "Google ya no acepta ese archivo. Crea una clave nueva en Google Cloud y cárgala aquí.",
+  forbidden: "Esa cuenta de servicio no tiene acceso a la propiedad. En Analytics, agrega su correo como Lector.",
+  api_disabled: "Falta activar Analytics Data y Analytics Admin en Google Cloud, en el proyecto de ese archivo. Después de activarlas, espera unos minutos.",
+};
+export const failureText = (failure: GoogleFailure, file: boolean): string => (file && FILE_FAILURES[failure]) || GOOGLE_FAILURES[failure];
 export const isRetryable = (failure: GoogleFailure) => failure === "temporary";
 
 type ErrorBody = { error?: string | { message?: string; status?: string; errors?: { reason?: string }[]; details?: { reason?: string }[] } } | null;
@@ -61,5 +68,5 @@ export function classifyGoogleError(status: number, body: ErrorBody): GoogleFail
 }
 
 export type GoogleResource = { id: string; name: string; group: string | null };
-export type GoogleConnectionView = { id: string; email: string; status: GoogleConnectionStatus; message: string | null; services: GoogleService[] };
+export type GoogleConnectionView = { id: string; email: string; status: GoogleConnectionStatus; message: string | null; services: GoogleService[]; /** Conectada con un archivo JSON, no con el botón. */ file: boolean };
 export type GoogleServiceView = { service: GoogleService; connectionId: string; resourceId: string | null; resourceName: string | null; lastSyncAt: string | null; permission: boolean };
