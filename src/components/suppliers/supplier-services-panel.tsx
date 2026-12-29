@@ -167,7 +167,7 @@ export function SupplierServicesPanel({ supplierId, canManage }: { supplierId: s
                   <span className="min-w-0 break-words font-semibold">{service.title}{!service.active && <span className="sr-only"> (inactivo)</span>}</span>
                   <span className="shrink-0 text-right tabular-nums">
                     {service.kind === "insumo"
-                      ? <span className="block text-xs text-text-2">Insumo</span>
+                      ? <>{service.costCents != null && <span className="block">{money(service.costCents, service.currency)}</span>}<span className="block text-xs text-text-2">por {unitName(service.unit)}</span></>
                       : <span className="block"><span className="sr-only">Costo de venta </span>{money(service.suggestedPriceCents, service.currency)}</span>}
                     {canManage && service.kind !== "insumo" && service.profitCents != null && <span className="block text-xs text-text-2">Ganamos <strong className="text-success-text">{money(service.profitCents, service.currency)}</strong></span>}
                   </span>
@@ -183,24 +183,26 @@ export function SupplierServicesPanel({ supplierId, canManage }: { supplierId: s
                       <InlineField label="Descripción" kind="area" value={service.description ?? ""} display={service.description || "Agregar descripción"} limit={4000} valueClassName="text-text-2" onSave={canManage ? (description) => saveField(service, { description: description || null }) : undefined} />
                     )}
                     {service.kind === "insumo" ? (
-                      <Link href="/modulo-insumos" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4 md:min-h-8">Ver en Insumos</Link>
+                      <>
+                        <div className="mt-2 grid grid-cols-2 gap-3 border-t pt-2">
+                          {service.costCents != null && <CostField label="Costo" service={service} canManage={canManage} onSave={saveField} />}
+                          <InlineField label="Se vende por" value={unitName(service.unit)} valueClassName="first-letter:uppercase" />
+                        </div>
+                        <Link href="/modulo-insumos" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4 md:min-h-8">Ver en Insumos</Link>
+                      </>
                     ) : (
                       <dl className="mt-2 grid grid-cols-2 gap-2 border-t pt-3 text-center tabular-nums">
                         <Amount label="Costo de venta" value={money(service.suggestedPriceCents, service.currency)} />
                         {canManage && service.profitCents != null && <Amount label="Ganamos" value={money(service.profitCents, service.currency)} strong />}
                       </dl>
                     )}
-                    {/* Lo que cobra el proveedor no se muestra; se corrige aquí porque de él sale el costo de venta. */}
-                    {canManage && service.costCents != null && (
+                    {/* Lo que cobra el proveedor por un servicio no se muestra; se corrige aquí porque de él sale el costo de venta. */}
+                    {canManage && service.kind !== "insumo" && service.costCents != null && (
                       <details className="mt-2 rounded-lg border" data-supplier-price>
                         <summary className="flex min-h-11 cursor-pointer items-center px-3 text-sm font-semibold">Cambiar precio</summary>
                         <div className="grid grid-cols-2 gap-3 border-t px-3 py-2">
-                          <InlineField label={service.kind === "insumo" ? `Costo por ${unitName(service.unit)}` : "Nos cuesta"} kind="money" value={(service.costCents / 100).toFixed(2)} display={money(service.costCents, service.currency)} required onSave={async (value) => {
-                            const costCents = pesosToCents(value);
-                            if (costCents == null) throw new Error("Escribe un costo válido.");
-                            await saveField(service, { costCents });
-                          }} />
-                          {service.kind !== "insumo" && service.profitPercentBps != null && (
+                          <CostField label="Nos cuesta" service={service} canManage onSave={saveField} />
+                          {service.profitPercentBps != null && (
                             <InlineField label="Ganancia (%)" value={String(service.profitPercentBps / 100)} display={`${(service.profitPercentBps / 100).toLocaleString("es-MX")}%`} required onSave={async (value) => {
                               const percent = Number(value.replace("%", "").replace(",", "."));
                               if (!Number.isFinite(percent) || percent < 0 || percent > 1000) throw new Error("Escribe un porcentaje entre 0 y 1000.");
@@ -268,6 +270,17 @@ export function SupplierServicesPanel({ supplierId, canManage }: { supplierId: s
       )}
       {error && !formOpen && <p className="mt-2 text-xs text-destructive" role="alert">{error}</p>}
     </RecordSection>
+  );
+}
+
+function CostField({ label, service, canManage, onSave }: { label: string; service: Service; canManage: boolean; onSave: (service: Service, change: Record<string, unknown>) => Promise<void> }) {
+  const cents = service.costCents ?? 0;
+  return (
+    <InlineField label={label} kind="money" value={(cents / 100).toFixed(2)} display={money(cents, service.currency)} required onSave={canManage ? async (value) => {
+      const costCents = pesosToCents(value);
+      if (costCents == null) throw new Error("Escribe un costo válido.");
+      await onSave(service, { costCents });
+    } : undefined} />
   );
 }
 
