@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { DataFields } from "@/components/ui/data-fields";
-import { count, day, EvidenceBadge, money } from "@/components/trace/trace-ui";
+import { count, day, EvidenceBadge, Fold, money } from "@/components/trace/trace-ui";
 import type { JourneyResponse } from "@/lib/trace-journey";
 
 const FIRST = 12;
@@ -23,7 +23,7 @@ export function JourneyCard({ contactId }: { contactId: string }) {
   }, [open, data, failed, contactId]);
   return (
     <details className="form-dialog-section mt-4" data-contact-journey onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold">Origen y recorrido</summary>
+      <Fold className="min-h-11">Origen y recorrido</Fold>
       {failed ? <p role="alert" className="mt-2 text-sm">No se pudo leer el recorrido. <button type="button" className="min-h-11 font-semibold underline" onClick={() => setFailed(false)}>Reintentar</button></p> : !data ? <p className="mt-2 text-sm text-text-2">Cargando…</p> : (
         <div className="mt-2 space-y-4 text-sm">
           <DataFields columns={3} items={[{ label: "Contratado", value: money(data.totals.contractedCents) }, data.totals.collectedCents !== null && { label: "Cobrado", value: money(data.totals.collectedCents) }, { label: "Proyectos", value: count(data.totals.projects) }]} />
@@ -31,7 +31,7 @@ export function JourneyCard({ contactId }: { contactId: string }) {
             <li key={touch.label} className="space-y-2 rounded-lg border p-3">
               <div className="flex items-start justify-between gap-2"><p className="font-semibold">{touch.label}</p><EvidenceBadge evidence={touch.evidence} /></div>
               <DataFields layout="lines" items={[{ label: "Fecha", value: day(touch.at) }, { label: "Campaña", value: touch.campaign }, touch.adSet && { label: "Conjunto", value: touch.adSet }, touch.ad && { label: "Anuncio", value: touch.ad }, touch.source && { label: "Fuente", value: touch.source }]} />
-              {touch.ids.length > 0 && <details><summary className="flex min-h-11 cursor-pointer items-center text-[13px] font-semibold">Identificadores</summary><dl className="space-y-1 text-[13px]">{touch.ids.map((item) => <div key={item.label}><dt className="text-text-2">{item.label}</dt><dd className="break-all">{item.value}</dd></div>)}</dl></details>}
+              {touch.ids.length > 0 && <details><Fold className="min-h-11 text-[13px]">Identificadores</Fold><dl className="space-y-1 text-[13px]">{touch.ids.map((item) => <div key={item.label}><dt className="text-text-2">{item.label}</dt><dd className="break-all">{item.value}</dd></div>)}</dl></details>}
             </li>
           ))}</ul>}
           {data.same.length > 0 && <p>También es {data.same.map((item, index) => <span key={item.id}>{index > 0 && ", "}<Link href={`/contacts?contact=${item.id}`} className="font-semibold underline">{item.name}</Link></span>)}. Comparten recorrido.</p>}

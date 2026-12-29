@@ -9,7 +9,7 @@ import { DataFields } from "@/components/ui/data-fields";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SIGNAL_LABELS, type QualityCheck, type QualityPair, type QualityResponse, type SyncLine } from "@/lib/trace-quality";
 import { cn } from "@/lib/utils";
-import { count } from "./trace-ui";
+import { count, Fold } from "./trace-ui";
 
 const SYNC: Record<SyncLine["status"], { label: string; tone: string }> = {
   ok: { label: "Al día", tone: "bg-success-tint text-success-text" },
@@ -68,10 +68,10 @@ export function QualityTab() {
           <ul className="divide-y rounded-lg border">{pending.map((check) => (
             <li key={check.id} data-quality-check={check.id}>
               <details>
-                <summary className="flex min-h-14 cursor-pointer items-center justify-between gap-3 px-3 py-2">
-                  <span className="min-w-0 text-sm font-semibold">{check.title}</span>
+                <Fold className="min-h-14 px-3 py-2">
+                  <span className="min-w-0 flex-1 text-sm font-semibold">{check.title}</span>
                   <span className={cn("shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold tabular-nums", TONE[check.severity])}>{count(check.count)} de {count(check.total)}</span>
-                </summary>
+                </Fold>
                 <div className="space-y-3 px-3 pb-3">
                   <p className="text-[13px] text-text-2">{check.rule}</p>
                   <p className="text-[13px] text-text-2">Fuente: {check.source}.</p>
@@ -84,7 +84,7 @@ export function QualityTab() {
             </li>
           ))}</ul>
         )}
-        {fine.length > 0 && <details className="mt-3"><summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold">{count(fine.length)} {fine.length === 1 ? "revisión sin problemas" : "revisiones sin problemas"}</summary><ul className="space-y-2 pt-1 text-[13px]">{fine.map((check) => <li key={check.id} data-quality-fine={check.id}><strong className="font-semibold">{check.title}.</strong> <span className="text-text-2">{check.rule}</span></li>)}</ul></details>}
+        {fine.length > 0 && <details className="mt-3"><Fold className="min-h-11 w-fit">{count(fine.length)} {fine.length === 1 ? "revisión sin problemas" : "revisiones sin problemas"}</Fold><ul className="space-y-2 pt-1 text-[13px]">{fine.map((check) => <li key={check.id} data-quality-fine={check.id}><strong className="font-semibold">{check.title}.</strong> <span className="text-text-2">{check.rule}</span></li>)}</ul></details>}
       </Panel>
       <Panel title="Lecturas de cada plataforma" subtitle="Cuándo llegó por última vez un dato de fuera">
         <ul className="divide-y rounded-lg border">{data.syncs.map((sync) => (

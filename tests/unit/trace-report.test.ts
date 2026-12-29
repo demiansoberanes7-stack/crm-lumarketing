@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { attributionOf, evidenceOf } from "@/lib/attribution";
-import { buildTrace, campaignFinder, NO_CAMPAIGN, NO_CLIENT, profitBy, projectRows, traceAlerts, traceRecords, type TraceFacts, type TracePerson, type TraceProject, type TraceTouch } from "@/lib/trace-report";
+import { joinPeople, buildTrace, campaignFinder, NO_CAMPAIGN, NO_CLIENT, profitBy, projectRows, traceAlerts, traceRecords, type TraceFacts, type TracePerson, type TraceProject, type TraceTouch } from "@/lib/trace-report";
 import { phoneKey, syncLine } from "@/lib/trace-quality";
 
 const DAY = 86_400_000;
@@ -17,6 +17,15 @@ const person = (id: string, touches: TraceTouch[], extra: Partial<TracePerson> =
 });
 const facts = (extra: Partial<TraceFacts> = {}): TraceFacts => ({ people: [], quotes: [], closings: [], payments: [], spend: [], campaigns: [{ id: "c1", platform: "meta_ads", externalId: "100", name: "Preventa Norte" }], projects: [], ...extra });
 const quote = (id: string, contactId: string | null, acceptedDay: number | null, cents = 1_000_000, currency = "MXN") => ({ id, number: id, contactId, status: acceptedDay === null ? "sent" : "accepted", cents, currency, createdAt: at(5), acceptedAt: acceptedDay === null ? null : at(acceptedDay) });
+
+describe("fichas confirmadas como la misma persona", () => {
+  it("cuentan una vez, con las ventas y los toques de todas, sin perder a las demás", () => {
+    const joined = joinPeople(facts({ people: [person("b", [], { createdAt: at(3), qualifiedAt: at(6), source: null }), person("a", [], { createdAt: at(1), source: "Google" }), person("c", [], { createdAt: at(4), qualifiedAt: at(5) }), person("z", [])], quotes: [quote("q1", "c", 7)] }), [["a", "b"], ["b", "c"], ["a", "fuera"]]);
+    expect(joined.people.map((row) => row.id).sort()).toEqual(["a", "z"]);
+    expect(joined.people.find((row) => row.id === "a")).toMatchObject({ createdAt: at(1), qualifiedAt: at(5), source: "Google" });
+    expect(joined.quotes[0]!.contactId).toBe("a");
+  });
+});
 
 describe("evidencia y reglas de atribución", () => {
   const dated = (item: TraceTouch) => ({ ...item, occurredAt: new Date(item.at) });

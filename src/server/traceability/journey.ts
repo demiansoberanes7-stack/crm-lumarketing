@@ -65,7 +65,7 @@ export async function contactJourney(organizationId: string, contactId: string, 
     const place = find(touch);
     const ids = ([["Campaña", touch.campaignExternalId], ["Conjunto", touch.adSetExternalId], ["Anuncio", touch.adExternalId], ["Formulario", touch.formId], ["Prospecto en la plataforma", touch.leadId], ["Clic", touch.clickId ? `${touch.clickType ?? "clic"} ${touch.clickId}` : null],
       ["utm_source", touch.utmSource], ["utm_medium", touch.utmMedium], ["utm_campaign", touch.utmCampaign], ["utm_content", touch.utmContent], ["utm_term", touch.utmTerm], ["Página de entrada", touch.landing]] as const).flatMap(([label, value]) => (value ? [{ label, value }] : []));
-    return { label: roles.get(touch.id)!.join(" y "), at: touch.occurredAt.toISOString(), campaign: place.name, ad: touch.adName ?? touch.adExternalId, adSet: touch.adSetName, source: touch.channel ?? touch.source, evidence: place.evidence, ids };
+    return { label: roles.get(touch.id)!.map((role, index) => (index ? role.charAt(0).toLowerCase() + role.slice(1) : role)).join(" y "), at: touch.occurredAt.toISOString(), campaign: place.name, ad: touch.adName ?? touch.adExternalId, adSet: touch.adSetName, source: touch.channel ?? touch.source, evidence: place.evidence, ids };
   });
   return {
     touches: shown, touchCount: dated.length, same: [...same],

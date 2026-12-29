@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
-import type { TraceCampaign, TraceFacts, TraceMoney, TracePerson, TraceProject, TraceQuote, TraceSpend, TraceTouch } from "@/lib/trace-report";
+import { joinPeople, type TraceCampaign, type TraceFacts, type TraceMoney, type TracePerson, type TraceProject, type TraceQuote, type TraceSpend, type TraceTouch } from "@/lib/trace-report";
 import { getGoogleAdsDashboard } from "@/server/ads/google-ads-dashboard";
 import { notLab } from "@/server/distribution/metrics";
 
@@ -34,7 +34,17 @@ export async function loadTrace(organizationId: string, range: { from: number; t
           or exists (select 1 from quote q where q.organization_id = ${org} and q.contact_id = c.id and q.archived_at is null and ((${inside("q.accepted_at")}) or (q.status = 'sent' and ${inside("q.created_at")})))
           or exists (select 1 from expediente e where e.organization_id = ${org} and e.contact_id = c.id and ${inside("e.closed_at")})
           or c.id in (select ${paymentContact} from ${paymentFrom} where p.organization_id = ${org} and ${inside("p.fecha")}))`);
-    const ids = sql`(select jsonb_array_elements_text(${JSON.stringify(found.map((row) => row.id))}::jsonb))`;
+    // La otra ficha de una persona confirmada entra aunque sea de antes: si no, contaría como prospecto nuevo.
+    const links = (await db.execute<{ a: string; b: string }>(sql`
+      select m.contact_a_id as a, m.contact_b_id as b from contact_match m
+        join contact ca on ca.id = m.contact_a_id and ca.organization_id = ${org} join contact cb on cb.id = m.contact_b_id and cb.organization_id = ${org}
+      where m.organization_id = ${org} and m.decision = 'misma_persona' ${advisorId ? sql`and ca.assigned_user_id = ${advisorId} and cb.assigned_user_id = ${advisorId}` : sql``}`)).map((row): [string, string] => [row.a, row.b]);
+    const wanted = new Set(found.map((row) => row.id));
+    for (let size = -1; size !== wanted.size;) {
+      size = wanted.size;
+      for (const [a, b] of links) if (wanted.has(a) || wanted.has(b)) wanted.add(a).add(b);
+    }
+    const ids = sql`(select jsonb_array_elements_text(${JSON.stringify([...wanted])}::jsonb))`;
     const people = await db.execute<Omit<TracePerson, "touches">>(sql`
       with qualified_from as (
         select pipeline, min(position) as position from pipeline_stage where organization_id = ${org} and kind = 'qualified' group by 1
@@ -109,10 +119,10 @@ export async function loadTrace(organizationId: string, range: { from: number; t
       group by 1, 2, currency`) : [];
     const byContact = new Map<string, TraceTouch[]>();
     for (const { contactId, ...touch } of touches) byContact.set(contactId, [...(byContact.get(contactId) ?? []), touch]);
-    return {
+    return joinPeople({
       people: [...people].map((person) => ({ ...person, touches: byContact.get(person.id) ?? [] })),
       quotes: [...quotes], closings: [...closings], payments: [...payments], campaigns: [...campaigns], projects: [...projects], spend: [...spend].filter((row) => row.cents > 0 || row.clicks > 0),
-    };
+    }, links);
   });
   const meta = facts.spend.length ? "real" as const : "empty" as const;
   const ads = await google;

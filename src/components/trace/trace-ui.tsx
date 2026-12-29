@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { InspectorPanel } from "@/components/inspector-panel";
 import { DataFields } from "@/components/ui/data-fields";
 import { Skeleton } from "@/components/ui/skeleton";
-import { X } from "lucide-react";
+import { ChevronDown, X } from "lucide-react";
 import { EVIDENCE_LABELS, EVIDENCE_NOTES, type Evidence } from "@/lib/attribution";
 import type { TraceRecord } from "@/lib/trace-report";
 import { cn } from "@/lib/utils";
@@ -17,6 +17,13 @@ export const percent = (part: number, whole: number) => (whole > 0 ? `${Math.rou
 
 const EVIDENCE_TONE: Record<Evidence, string> = { confirmada: "bg-success-tint text-success-text", parcial: "bg-warning-tint text-warning-text", desconocida: "bg-subtle text-text-2" };
 export const EvidenceBadge = ({ evidence }: { evidence: Evidence }) => <span title={EVIDENCE_NOTES[evidence]} className={cn("inline-block shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold", EVIDENCE_TONE[evidence])}>{EVIDENCE_LABELS[evidence]}</span>;
+
+/** Encabezado de un apartado plegable; la flecha avisa que se puede abrir. */
+export const Fold = ({ className, children }: { className?: string; children: ReactNode }) => (
+  <summary className={cn("flex cursor-pointer list-none items-center gap-2 text-sm font-semibold [&::-webkit-details-marker]:hidden", className)}>
+    {children}<ChevronDown className="h-4 w-4 shrink-0 text-text-3 transition-transform [details[open]>summary>&]:rotate-180" aria-hidden />
+  </summary>
+);
 
 /** Un número que se puede abrir para ver de qué registros sale. */
 export function Figure({ label, value, hint, onOpen, wide }: { label: string; value: string; hint: ReactNode; onOpen?: () => void; wide?: boolean }) {

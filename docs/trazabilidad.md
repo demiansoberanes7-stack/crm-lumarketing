@@ -128,7 +128,8 @@ propietario y administradores.
 
 **Fichas repetidas.** Se proponen parejas con el mismo teléfono (últimos diez
 dígitos) o el mismo correo. El nombre no es una señal. Alguien decide: «Es la
-misma persona» une su recorrido de campañas, sin borrar ni mezclar fichas; «Son
+misma persona» une su recorrido de campañas y las cuenta como un solo prospecto,
+sin borrar ni mezclar fichas; «Son
 distintas» deja de proponerlas. Queda en `contact_match` con quién y cuándo.
 
 ## Permisos

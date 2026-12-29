@@ -129,13 +129,13 @@ try {
   await owner.must("/api/settings/whatsapp", "PUT", { wabaId: `WABA-${run}`, phoneNumberId: PHONE_ID, token: `tok-${run}` });
   await whatsapp(`wamid.${run}.1`, `521${phone(2)}`, `Marcos ${run}`, { source_type: "ad", source_id: ads[1].id, source_url: "https://fb.me/x", headline: "Tu nuevo hogar", ctwa_clid: `clid-${run}` });
   const marcos = await until(() => contactOf(`Marcos ${run}`), Boolean);
-  const [click] = await until(() => sql`select * from attribution_event where organization_id = ${owner.org} and contact_id = ${marcos?.id ?? ""} and touch_type = 'first'`, (rows) => rows.length > 0);
+  const [click] = await until(() => sql`select * from attribution_event where organization_id = ${owner.org} and contact_id = ${marcos?.id ?? ""} and touch_type = 'last'`, (rows) => rows.length > 0);
   check("el clic a WhatsApp solo trae el anuncio y el CRM encuentra su campaña", click?.ad_external_id === ads[1].id && click.campaign_external_id === SUR.id && click.campaign_name === SUR.name, click);
 
   await whatsapp(`wamid.${run}.2`, `521${phone(1)}`, `Laura ${run}`);
   const quote = async (contactId, unitPrice) => (await owner.must("/api/quotes", "POST", { contactId, items: [{ name: "Departamento Norte", quantity: 1, unitPrice }], taxRate: 0 }));
   const created = await quote(laura.id, 5_000_000);
-  const quoteId = created.id ?? created.quote?.id;
+  const quoteId = created.quoteId;
   const [before] = await sql`select lead_id, status from quote where id = ${quoteId}`;
   check("la cotización queda ligada a la oportunidad", Boolean(before?.lead_id), before);
   const drafted = await report();
@@ -200,12 +200,12 @@ try {
   const seen = await until(events, (list) => list.some((item) => item[1] === "view_item"));
   check("con permiso mide la propiedad vista", google.length > 0 && seen.some((item) => item[1] === "view_item" && item[2].item_id === home.id), seen);
   check("los anuncios de Google siguen negados", seen.some((item) => item[0] === "consent" && item[2].ad_storage === "denied"), seen);
-  const ask = (extra) => fetch(`${BASE}/api/public${landing}/asesor`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ requestId: randomUUID(), name: `Nadia ${run}`, phone: phone(3), consent: true, propertyId: home.id, answers: {}, ...extra }) });
+  const ask = (extra) => fetch(`${BASE}/api/public${landing}/asesor`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ requestId: randomUUID(), name: `Nadia ${run}`, phone: phone(3), consent: true, propertyId: home.id, answers: { operacion: "Comprar", tipo: "Casa", presupuesto: "2500000", zona: "Playas", plazo: "Este mes" }, ...extra }) });
   const tracking = await web.evaluate(() => Object.keys(sessionStorage).filter((key) => key.startsWith("origen:")).map((key) => JSON.parse(sessionStorage.getItem(key)))[0]);
   check("recuerda la campaña al navegar", tracking?.utm_campaign === NORTE.name && tracking.click_id === `FB${run}`, tracking);
   const requestId = randomUUID();
   const asked = [await ask({ requestId, tracking }), await ask({ requestId, tracking })];
-  check("la solicitud entra aunque se repita", asked.every((res) => res.status < 300), asked.map((res) => res.status));
+  check("la solicitud entra aunque se repita", asked.every((res) => res.status < 300), await Promise.all(asked.map((res) => res.text())));
   const nadia = await contactOf(`Nadia ${run}`);
   const visits = await sql`select * from attribution_event where organization_id = ${owner.org} and contact_id = ${nadia.id}`;
   check("el prospecto web queda con sus UTM, su clic y su página, una sola vez por toque", visits.length > 0 && visits.length <= 2 && visits.some((row) => row.utm_campaign === NORTE.name && row.click_id === `FB${run}` && row.click_id_type === "fbclid" && row.landing_path?.startsWith("/inventario/")), visits);
@@ -229,6 +229,9 @@ try {
   await owner.must("/api/trazabilidad/calidad", "POST", { contactos: [pair.a.id, pair.b.id], decision: "misma_persona" });
   const joined = await owner.must(`/api/contacts/ct_dup_${run}/trayecto`);
   check("confirmarlo une el recorrido sin borrar ninguna ficha", joined.same[0]?.id === laura.id && joined.touches.some((item) => item.campaign === NORTE.name) && (await owner.must("/api/contacts")).contacts.length === 5, joined);
+
+  const once = await report();
+  check("y cuenta como un solo prospecto", once.totals.prospects === 4 && campaign(once, NORTE)?.prospects === 2, [once.totals.prospects, campaign(once, NORTE)]);
 
   await sql`insert into quote (id, organization_id, quote_number, status, currency, subtotal, total, accepted_at) values (${`qt_sin_${run}`}, ${owner.org}, ${`SIN-${run}`}, 'accepted', 'MXN', 100, 100, now() at time zone 'UTC')`;
   await owner.must("/api/charges", "POST", { monto: 12_300, metodo: "Efectivo", referencia: "Mostrador" });

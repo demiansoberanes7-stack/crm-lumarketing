@@ -13,7 +13,7 @@ import type { TraceAlert, TraceIndicator, TraceRow } from "@/lib/trace-report";
 import { cn } from "@/lib/utils";
 import { ProjectsTab } from "./projects-tab";
 import { QualityTab } from "./quality-tab";
-import { count, Figure, money, percent, RecordsPanel } from "./trace-ui";
+import { count, Figure, Fold, money, percent, RecordsPanel } from "./trace-ui";
 
 const TABS = [["resumen", "Resumen"], ["campanas", "Campañas"], ["vendedores", "Vendedores"], ["proyectos", "Proyectos"], ["calidad", "Calidad de datos"]] as const;
 type Tab = (typeof TABS)[number][0];
@@ -39,7 +39,7 @@ type Open = { title: string; indicator: TraceIndicator; extra?: Record<string, s
 function Rows({ rows, kind, access, onOpen }: { rows: TraceRow[]; kind: "campana" | "anuncio" | "grupo_fuente" | "grupo_asesor"; access: { money: boolean; invest: boolean }; onOpen: (open: Open) => void }) {
   const [all, setAll] = useState(false);
   if (rows.length === 0) return <p className="py-4 text-sm text-text-2">{kind === "anuncio" ? "Ningún contacto del período trae el número de su anuncio." : "Sin registros en el período."}</p>;
-  const link = (label: string, value: number, indicator: TraceIndicator, row: TraceRow) => ({ label, value: value > 0 ? <button type="button" className="min-h-8 font-semibold underline" aria-label={`${label} de ${row.name}: ${value}`} onClick={() => onOpen({ title: `${label} de ${row.name}`, indicator, extra: { [kind]: row.key } })}>{count(value)}</button> : "0" });
+  const link = (label: string, value: number, indicator: TraceIndicator, row: TraceRow) => ({ label, value: value > 0 ? <button type="button" className="-my-2 min-h-9 min-w-9 text-left font-semibold underline" aria-label={`${label} de ${row.name}: ${value}`} onClick={() => onOpen({ title: `${label} de ${row.name}`, indicator, extra: { [kind]: row.key } })}>{count(value)}</button> : "0" });
   const spend = access.invest && kind === "campana";
   return (
     <>
@@ -124,7 +124,7 @@ export function TraceClient({ manager }: { manager: boolean }) {
               {custom && (["desde", "hasta"] as const).map((key) => <label key={key} className="flex min-w-0 items-center gap-2 text-sm font-medium">{key === "desde" ? "Desde" : "Hasta"}<input type="date" className="min-h-11 w-full min-w-0 rounded-lg border border-border bg-background px-3" value={dates[key]} onChange={(event) => { const next = { ...dates, [key]: event.target.value }; setDates(next); if (next.desde && next.hasta && next.desde <= next.hasta) set({ ...next, period: "" }); }} /></label>)}
             </div>
             <details open={used > 0 || undefined}>
-              <summary className="flex min-h-11 w-fit cursor-pointer items-center text-sm font-semibold">Más filtros{used ? ` (${used})` : ""}</summary>
+              <Fold className="min-h-11 w-fit">Más filtros{used ? ` (${used})` : ""}</Fold>
               <div className="grid gap-3 pt-2 sm:grid-cols-2 xl:grid-cols-3">
                 {filters.map((item) => <select key={item.key} aria-label={item.label} className={selectClass} value={value(item.key)} onChange={(event) => set({ [item.key]: event.target.value })}>
                   <option value="">{item.all}</option>
@@ -179,7 +179,7 @@ export function TraceClient({ manager }: { manager: boolean }) {
             </>)}
             {active === "vendedores" && <Panel title="Por vendedor" subtitle="Las ventas se cuentan a quien atiende hoy al cliente"><Rows rows={data.byAdvisor} kind="grupo_asesor" access={access} onOpen={setOpen} /></Panel>}
             {active === "proyectos" && data.projects && <ProjectsTab projects={data.projects} byClient={data.profitByClient} byService={data.profitByService} />}
-            {active !== "proyectos" && <Panel title="De dónde sale cada número"><details><summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold">Ver las reglas</summary><dl className="space-y-3 pt-2 text-sm">{GLOSSARY.map(([term, rule]) => <div key={term}><dt className="font-semibold">{term}</dt><dd className="text-text-2">{rule}</dd></div>)}</dl></details><p className="mt-1 text-[13px] text-text-2">{data.period.label}. Actualizado a las {new Date(data.updatedAt).toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit" })}.</p></Panel>}
+            {active !== "proyectos" && <Panel title="De dónde sale cada número"><details><Fold className="min-h-11">Ver las reglas</Fold><dl className="space-y-3 pt-2 text-sm">{GLOSSARY.map(([term, rule]) => <div key={term}><dt className="font-semibold">{term}</dt><dd className="text-text-2">{rule}</dd></div>)}</dl></details><p className="mt-1 text-[13px] text-text-2">{data.period.label}. Actualizado a las {new Date(data.updatedAt).toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit" })}.</p></Panel>}
           </div>
         )}
       </div>

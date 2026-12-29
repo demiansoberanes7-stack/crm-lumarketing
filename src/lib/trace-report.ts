@@ -157,6 +157,39 @@ const median = (values: number[]): number | null => {
 const within = (range: TraceRange, at: number | null): at is number => at !== null && at >= range.from && at <= range.to;
 const uniqueSorted = (values: (string | null)[]) => [...new Set(values.filter((value): value is string => Boolean(value)))].sort((a, b) => a.localeCompare(b, "es"));
 
+const earliest = (values: (number | null)[]) => values.reduce<number | null>((low, value) => (value === null ? low : low === null ? value : Math.min(low, value)), null);
+
+/**
+ * Dos fichas que el equipo confirmó como la misma persona cuentan una vez: la
+ * más antigua lleva las fechas, los toques, las ventas y los cobros de todas.
+ * Es solo para la cuenta; las fichas siguen separadas en la base.
+ */
+export function joinPeople(facts: TraceFacts, links: [string, string][]): TraceFacts {
+  if (!links.length) return facts;
+  const parent = new Map(facts.people.map((person) => [person.id, person.id]));
+  const root = (id: string): string => { const up = parent.get(id)!; return up === id ? id : root(up); };
+  for (const [a, b] of links) if (parent.has(a) && parent.has(b)) parent.set(root(a), root(b));
+  const groups = new Map<string, TracePerson[]>();
+  for (const person of facts.people) groups.set(root(person.id), [...(groups.get(root(person.id)) ?? []), person]);
+  const main = new Map<string, string>();
+  const people = [...groups.values()].map((group) => {
+    const [first, ...rest] = [...group].sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id)) as [TracePerson, ...TracePerson[]];
+    for (const person of group) main.set(person.id, first.id);
+    if (!rest.length) return first;
+    const pick = (key: "conversationAt" | "opportunityAt" | "qualifiedAt" | "closedAt") => earliest(group.map((person) => person[key]));
+    const advised = [first, ...rest].find((person) => person.advisorId);
+    return {
+      ...first, archived: group.every((person) => person.archived), advisorId: advised?.advisorId ?? null, advisor: advised?.advisor ?? null,
+      source: [first, ...rest].find((person) => person.source)?.source ?? null,
+      touches: [...new Map(group.flatMap((person) => person.touches).map((touch) => [touch.id, touch])).values()].sort((a, b) => a.at - b.at || a.id.localeCompare(b.id)),
+      conversationAt: pick("conversationAt"), opportunityAt: pick("opportunityAt"), qualifiedAt: pick("qualifiedAt"), closedAt: pick("closedAt"),
+      products: [...new Set(group.flatMap((person) => person.products))],
+    };
+  });
+  const move = <T extends { contactId: string | null }>(rows: T[]) => rows.map((row) => (row.contactId && main.has(row.contactId) ? { ...row, contactId: main.get(row.contactId)! } : row));
+  return { ...facts, people, quotes: move(facts.quotes), closings: move(facts.closings), payments: move(facts.payments), projects: move(facts.projects) };
+}
+
 /** Lo que pasó en el período, ya con su persona, su campaña y los filtros aplicados. */
 export function selectTrace(facts: TraceFacts, range: TraceRange, filter: TraceFilter = {}) {
   const find = campaignFinder(facts.campaigns, facts.spend);
