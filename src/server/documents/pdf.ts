@@ -197,7 +197,7 @@ export async function svgToPng(svg: Uint8Array): Promise<Uint8Array | null> {
 }
 
 /** Quita el margen vacío (blanco o transparente) con el que suelen subirse los logos: encogía la marca. */
-async function trimLogo(data: Uint8Array): Promise<Uint8Array | null> {
+export async function trimLogo(data: Uint8Array): Promise<Uint8Array | null> {
   try {
     const { default: sharp } = await import("sharp");
     const upright = await sharp(data).rotate().ensureAlpha().png().toBuffer();

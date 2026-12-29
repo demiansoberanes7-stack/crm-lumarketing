@@ -89,6 +89,8 @@ const patchSchema = z.object({
   purchaseAmountCents: z.number().int().nullable().optional(),
   /** Opt-in para plantillas de WhatsApp de marketing (requisito de Meta). */
   waMarketingOptIn: z.boolean().optional(),
+  /** Hubo cierre: lo cuentan el Dashboard y los reportes. */
+  closed: z.boolean().optional(),
   /** Módulo en el que vive. No toca su tipo ni su oportunidad. */
   estado: z.enum(["cliente", "prospecto"]).optional(),
   /** Tipo de contacto (etiqueta editable): mueve su oportunidad a ese pipeline. */

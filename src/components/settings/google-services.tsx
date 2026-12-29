@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { confirmAction } from "@/components/ui/confirm";
 import { GOOGLE_SERVICE_KEYS, GOOGLE_SERVICES, type GoogleConnectionView, type GoogleResource, type GoogleService, type GoogleServiceView } from "@/lib/google-services";
 import type { GoogleReport } from "@/server/google/services";
+import { Loading } from "@/components/ui/loading";
 
 const ICONS = { analytics: BarChart3, "search-console": Search } as const;
 type Overview = { connections: GoogleConnectionView[]; services: GoogleServiceView[] };
@@ -33,7 +34,7 @@ export function GoogleServices({ ready, result }: { ready: boolean; result: { ok
       {result && <p role={result.ok ? "status" : "alert"} className={result.ok ? "rounded-md border border-success-soft bg-success-tint p-3 text-sm text-success-text" : "rounded-md border border-danger-soft bg-danger-tint p-3 text-sm text-danger-text"}>{result.text}</p>}
       {!ready && <p className="rounded-md border border-warning-soft bg-warning-tint p-3 text-sm text-warning-text">Para usar el botón «Conectar» falta registrar la aplicación de Google. Lo hace una sola vez quien opera el sistema. Google Analytics también se puede conectar con un archivo JSON.</p>}
       {error && <LoadError message={error} onRetry={() => void load()} />}
-      {!data && !error && <p className="text-sm text-text-2">Cargando…</p>}
+      {!data && !error && <Loading kind="form" rows={4} label="Cargando…" />}
       {data && GOOGLE_SERVICE_KEYS.map((service) => <ServiceCard key={service} service={service} ready={ready} data={data} reload={load} />)}
       <section className="flex flex-wrap items-center gap-3 rounded-lg border bg-card p-4">
         <CalendarDays className="h-5 w-5 shrink-0" aria-hidden />
@@ -150,7 +151,7 @@ function Report({ service }: { service: GoogleService }) {
       <summary className="min-h-11 cursor-pointer content-center text-sm font-semibold">Ver cifras</summary>
       <label className="block max-w-xs text-sm font-semibold">Periodo<select className={selectClass} value={days} onChange={(event) => setDays(Number(event.target.value))}><option value={7}>Últimos 7 días</option><option value={28}>Últimos 28 días</option><option value={90}>Últimos 90 días</option></select></label>
       {error && <p role="alert" className="mt-3 text-sm text-danger-text">{error}</p>}
-      {!report && !error && <p className="mt-3 text-sm text-text-2">Cargando…</p>}
+      {!report && !error && <Loading kind="form" rows={4} label="Cargando…" />}
       {report && <div className="mt-3 space-y-4">
         <p className="text-sm text-text-2">Del {report.from} al {report.to}, contra el periodo anterior.</p>
         <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">{report.totals.map((item) => <div key={item.label} className="rounded-lg border p-3"><dt className="text-xs text-text-2">{item.label}</dt><dd className="text-lg font-bold tabular-nums">{show(item.value, item.kind)}</dd><dd className="text-xs text-text-2">antes {show(item.before, item.kind)}</dd></div>)}</dl>

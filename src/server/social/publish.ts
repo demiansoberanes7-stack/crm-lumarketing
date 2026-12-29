@@ -7,7 +7,8 @@ import { readPageToken } from "@/server/meta-leads/graph";
 import { recordEvent } from "@/server/notifications/events";
 import {
   createInstagramContainer, createPagePost, createPageVideo, describeSocialError, isAmbiguous, isMissing, isTransient,
-  publishInstagram, readInstagramContainer, readPagePost, readPageVideo, readPermalink, uploadPagePhotos,
+  publishInstagram, publishPageMoment, publishPagePhotoStory, readInstagramContainer, readPageMoment, readPagePost, readPageVideo, readPermalink,
+  uploadPageMoment, uploadPagePhotos,
 } from "./graph";
 import { socialPhotoUrl } from "./media";
 import { getSocialConnection } from "./settings";
@@ -102,6 +103,53 @@ async function confirmFacebook(row: Row, token: string, now: Date): Promise<void
   await again(5);
 }
 
+/** Meta ya tiene el video y lo está procesando: ¿ya salió? */
+async function confirmMoment(row: Row, token: string): Promise<void> {
+  let video: Awaited<ReturnType<typeof readPageMoment>>;
+  try {
+    video = await readPageMoment(token, row.facebookPostId!);
+  } catch (error) {
+    if (isMissing(error)) return fail("facebook", row, "El video ya no está en Facebook. Si lo reintentas, sale uno nuevo.", { facebookPostId: null });
+    return later("facebook", row, "No pudimos confirmar con Facebook si salió. Revisa tu página.", "scheduled");
+  }
+  if (video.state === "published") return void await save(row, { facebookStatus: "published", facebookTryAt: null, facebookError: null, facebookUrl: video.url });
+  if (video.state === "error") return fail("facebook", row, `Facebook no aceptó el video${video.reason ? `: ${video.reason.slice(0, 200)}` : "."}`, { facebookPostId: null });
+  await later("facebook", row, "Facebook sigue procesando el video. Reinténtalo en unos minutos para confirmar.", "scheduled");
+}
+
+/** Reels e historias: Meta no los programa como una publicación, así que salen cuando llega su hora. */
+async function sendFacebookMoment(row: Row, kind: "reel" | "story"): Promise<void> {
+  let sent = false;
+  try {
+    const { token, connection: { pageId } } = await pageAccess(row.organizationId);
+    if (row.facebookPostId) return await confirmMoment(row, token);
+    const video = row.video ? fileUrl(row, row.video) : null;
+    if (!video) {
+      const [photoId] = await uploadPagePhotos(token, pageId, photoUrls(row).slice(0, 1), false);
+      if (!photoId) return await fail("facebook", row, "La historia no tiene foto. Edítala y elige una.");
+      sent = true;
+      const postId = await publishPagePhotoStory(token, pageId, photoId);
+      return void await save(row, { facebookStatus: "published", facebookPostId: postId, facebookError: null, facebookTryAt: null });
+    }
+    const videoId = await uploadPageMoment(token, pageId, kind, video);
+    // Se anota antes de publicar: si la red se corta aquí, después se le pregunta a Meta en vez de repetir.
+    await save(row, { facebookPostId: videoId });
+    try {
+      await publishPageMoment(token, pageId, kind, videoId, row.body);
+    } catch (error) {
+      if (!isAmbiguous(error)) {
+        await save(row, { facebookPostId: null });
+        throw error;
+      }
+    }
+    await save(row, { facebookStatus: "scheduled", facebookAttempts: 0, facebookError: null, facebookTryAt: new Date(Date.now() + RETRY_MS[0]!) });
+  } catch (error) {
+    // Sin respuesta puede que sí haya salido: repetirla la duplicaría.
+    if (sent && isAmbiguous(error)) return fail("facebook", row, UNSURE);
+    return retryOrFail("facebook", row, error, row.facebookPostId ? "scheduled" : "waiting");
+  }
+}
+
 async function sendFacebook(row: Row, now: Date): Promise<void> {
   // Quien la tenía se cayó a la mitad y no dejó número: no se repite a ciegas.
   if (row.facebookStatus === "sending" && !row.facebookPostId) return fail("facebook", row, UNSURE);
@@ -109,8 +157,10 @@ async function sendFacebook(row: Row, now: Date): Promise<void> {
   if (!row.facebookPostId) {
     if (ahead < -LATE_MS) return fail("facebook", row, LATE);
     // El video lo manda el CRM a su hora, porque Facebook tarda en prepararlo.
-    if (ahead > 0 && (row.video || ahead < META_SCHEDULE_MS)) return void await save(row, { facebookStatus: "waiting", facebookTryAt: row.scheduledAt });
+    if (ahead > 0 && (row.video || row.kind !== "post" || ahead < META_SCHEDULE_MS)) return void await save(row, { facebookStatus: "waiting", facebookTryAt: row.scheduledAt });
   }
+
+  if (row.kind !== "post") return sendFacebookMoment(row, row.kind);
 
   let token: string;
   let pageId: string;
@@ -170,7 +220,7 @@ async function sendInstagram(row: Row, now: Date): Promise<void> {
       if (status_code === "EXPIRED" || status_code === "ERROR") container = null;
     }
     if (!container) {
-      container = await createInstagramContainer(token, connection.instagramId, row.instagramBody || row.body, photoUrls(row), row.video ? fileUrl(row, row.video) : null);
+      container = await createInstagramContainer(token, connection.instagramId, row.instagramBody || row.body, photoUrls(row), row.video ? fileUrl(row, row.video) : null, row.kind === "story");
       await save(row, { instagramContainerId: container });
     }
     const { status_code, status } = await readInstagramContainer(token, container);

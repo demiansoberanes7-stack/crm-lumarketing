@@ -1,5 +1,6 @@
 "use client";
 
+import { Loading } from "@/components/ui/loading";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DataFields } from "@/components/ui/data-fields";
 import { Archive, ArchiveRestore, ArrowLeft, FolderKanban, Plus } from "lucide-react";
@@ -118,7 +119,7 @@ export function ProjectDetail({
     finally { setAddingStep(false); }
   }
 
-  if (!project) return <div className="space-y-3 p-6"><Button variant="outline" onClick={onBack}>Volver a proyectos</Button>{error ? <><p role="alert" className="text-destructive">{error}</p><Button onClick={() => void refetch()}>Reintentar</Button></> : <p role="status">Cargando proyecto…</p>}</div>;
+  if (!project) return <div className="space-y-3 p-6"><Button variant="outline" onClick={onBack}>Volver a proyectos</Button>{error ? <><p role="alert" className="text-destructive">{error}</p><Button onClick={() => void refetch()}>Reintentar</Button></> : <Loading kind="form" rows={5} label="Cargando proyecto…" />}</div>;
 
   const typeLabel = projectTypeBadge(project);
   const changed = () => { void refetch(); onUpdated(); };

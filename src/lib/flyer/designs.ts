@@ -2,7 +2,7 @@ import { safeFichaText } from "@/lib/catalog/ficha-text";
 import { textWidth } from "./helvetica";
 import { FLYER_MAX_FEATURES, priceLabel } from "./model";
 import {
-  cleanText, createPen, ellipsis, fit, FLYER_H, FLYER_W, GAP, ICONS, mix, qrPath, textOn, W, wrap, X,
+  cleanText, createPen, ellipsis, fit, FLYER_H, FLYER_W, GAP, ICONS, logoSize, mix, qrPath, textOn, W, wrap, X,
   type FlyerArt, type FlyerLayout,
 } from "./pen";
 
@@ -120,18 +120,25 @@ export function coverLayout(art: FlyerArt): FlyerLayout {
   const tagLines = v.tag ? wrap(v.tag.toUpperCase(), 7.5, true, 120).slice(0, 2) : [];
   const tagW = tagLines.length ? Math.max(...tagLines.map((row) => textWidth(row, 7.5, true))) + 18 : 0;
   const headY = y + 9;
-  if (v.brand) {
+  const headH = art.logo ? 40 : 26;
+  if (art.logo) {
+    const tile = art.logo.light ? c1 : showPhoto || background !== "#ffffff" ? "#ffffff" : null;
+    const pad = tile ? 5 : 0;
+    const size = logoSize(art.logo, W - (tagW ? tagW + 12 : 0) - pad * 2, headH - pad * 2);
+    if (tile) ops.push({ kind: "rect", x: X, y: headY, w: size.w + pad * 2, h: headH, r: 6, fill: tile });
+    ops.push({ kind: "logo", x: X + pad, y: headY + (headH - size.h) / 2, ...size, logoId: art.logo.id });
+  } else if (v.brand) {
     const brand = fit(v.brand, showPhoto ? 15 : 22, true, W - (showPhoto ? 20 : 0) - (tagW ? tagW + 8 : 0), 7, 0.6);
     if (showPhoto) ops.push({ kind: "rect", x: X, y: headY, w: textWidth(brand.text, brand.size, true, 0.6) + 20, h: 26, r: 6, fill: background });
     text(brand.text, X + (showPhoto ? 10 : 0), headY + 13 + brand.size * 0.36, brand.size, { bold: true, fill: c1, spacing: 0.6 });
   }
   if (tagLines.length) {
     const h = tagLines.length * 9 + 8;
-    const top = headY + (26 - h) / 2;
+    const top = headY + (headH - h) / 2;
     ops.push({ kind: "rect", x: X + W - tagW, y: top, w: tagW, h, r: h / 2, fill: c1 });
     tagLines.forEach((row, i) => text(row, X + W - tagW / 2, top + 10.6 + i * 9, 7.5, { bold: true, fill: on, align: "center" }));
   }
-  y = showPhoto ? F + photoH - overlap : headY + 26 + (v.status ? 16 : GAP);
+  y = showPhoto ? F + photoH - overlap : headY + headH + (v.status ? 16 : GAP);
 
   if (hasPanel) {
     ops.push({ kind: "rect", x: X, y, w: W, h: panelH, r: 10, fill: c1 });
@@ -241,11 +248,18 @@ export function sideLayout(art: FlyerArt): FlyerLayout {
   const cw = colW - 24;
   ops.push({ kind: "rect", x: F, y: F, w: colW, h: FH, r: 12, fill: c1 });
   let y = F + 14;
-  const brand = titleBlock(v.brand, 21, 9, cw, 3);
+  const brand = titleBlock(art.logo ? "" : v.brand, 21, 9, cw, 3);
   drawTitle(pen, brand, cx, y, on);
   y += brand.height;
+  if (art.logo) {
+    const pad = art.logo.light ? 0 : 6;
+    const size = logoSize(art.logo, cw - pad * 2, 64);
+    if (pad) ops.push({ kind: "rect", x: cx, y, w: cw, h: size.h + pad * 2, r: 7, fill: "#ffffff" });
+    ops.push({ kind: "logo", x: cx + (pad ? (cw - size.w) / 2 : 0), y: y + pad, ...size, logoId: art.logo.id });
+    y += size.h + pad * 2;
+  }
   if (v.tag) {
-    if (brand.lines.length) y += 5;
+    if (brand.lines.length || art.logo) y += 5;
     const rows = wrap(v.tag, 8.5, false, cw);
     const shown = rows.length > 3 ? [...rows.slice(0, 2), ellipsis(rows[2]!, 8.5, false, cw)] : rows;
     shown.forEach((row, i) => text(row, cx, y + 8 + i * 10.5, 8.5, { fill: on }));

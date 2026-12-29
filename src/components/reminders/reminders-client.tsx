@@ -1,5 +1,6 @@
 "use client";
 
+import { Loading } from "@/components/ui/loading";
 import { useCallback, useEffect, useState } from "react";
 import { AlarmClock, Check, Pause, Play, Repeat, Trash2 } from "lucide-react";
 import { LoadError } from "@/components/load-error";
@@ -132,7 +133,7 @@ export function RemindersClient({ userId, admin }: { userId: string; admin: bool
 
           <AlarmStatus />
 
-          {failed && !data ? <LoadError message="No se pudieron cargar los recordatorios." onRetry={() => void load()} /> : !data ? <p role="status" className="text-sm text-text-2">Cargando recordatorios…</p> : groups.length > 0 ? groups.map(({ group, items }) => (
+          {failed && !data ? <LoadError message="No se pudieron cargar los recordatorios." onRetry={() => void load()} /> : !data ? <Loading rows={4} label="Cargando recordatorios…" /> : groups.length > 0 ? groups.map(({ group, items }) => (
             <section key={group} data-reminder-group={group}>
               <h2 className="mb-2 text-sm font-semibold">{REMINDER_GROUPS[group]} <span className="font-medium text-text-2">{items.length}</span></h2>
               <ul className="space-y-2">

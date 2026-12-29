@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { getShared, recall, remember } from "@/lib/remembered";
 import { DataFields } from "@/components/ui/data-fields";
 import Link from "next/link";
 import {
@@ -20,7 +21,7 @@ import { FOLLOW_UP_SAVED } from "@/lib/outcomes";
 import { cn } from "@/lib/utils";
 import { dashboardCurrencyValue, type DashboardCurrency } from "./currency-context";
 import { Metric, Panel } from "./overview-ui";
-import { MountainChart } from "./charts";
+import { MountainChart } from "./lazy-charts";
 import { bucketLabel } from "./series";
 
 /**
@@ -32,6 +33,8 @@ import { bucketLabel } from "./series";
  * Lo que no existe en el backend (estado «running» del agente, actividad por
  * hora) no se dibuja como si existiera: se declara ausente.
  */
+
+export const opsUrl = (period: string, advisor: string) => `/api/dashboard/ops?${new URLSearchParams({ period, ...(advisor ? { asesor: advisor } : {}) })}`;
 
 export type OverviewKpis = {
   newProspects: number;
@@ -102,19 +105,23 @@ export function OpsOverview({
   currency?: DashboardCurrency;
   usdMxnRate?: number | null;
 }) {
-  const [ops, setOps] = useState<OpsData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [ops, setOps] = useState<OpsData | null>(() => (period === "30d" && !advisor ? recall<OpsData>("dashboard-ops") ?? null : null));
+  const [loading, setLoading] = useState(!ops);
+  const shown = useRef(ops !== null);
   const [failed, setFailed] = useState(false);
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
-      setLoading(true);
+      // Lo de la última visita se queda a la vista mientras llega lo actual.
+      if (!shown.current) setLoading(true);
+      shown.current = false;
       setFailed(false);
       try {
-        const res = await fetch(`/api/dashboard/ops?${new URLSearchParams({ period, ...(advisor ? { asesor: advisor } : {}) })}`, { signal });
-        if (!res.ok) throw new Error("ops_failed");
-        const json = (await res.json()) as OpsData;
-        if (!signal?.aborted) setOps(json);
+        const json = await getShared<OpsData>(opsUrl(period, advisor));
+        if (signal?.aborted) return;
+        if (!json) throw new Error("ops_failed");
+        setOps(json);
+        if (period === "30d" && !advisor) remember("dashboard-ops", json);
       } catch {
         // Un fallo de lectura no es «no hay actividad»: se dice y se reintenta.
         if (!signal?.aborted) setFailed(true);
@@ -549,8 +556,7 @@ function InlineError({ onRetry }: { onRetry: () => void }) {
 function ChartSkeleton() {
   return (
     <div className="animate-pulse space-y-2" aria-hidden>
-      <div className="h-[210px] rounded-lg bg-subtle" />
-      <div className="h-3 w-2/5 rounded bg-subtle" />
+      <div className="h-[304px] rounded-lg bg-subtle" />
     </div>
   );
 }

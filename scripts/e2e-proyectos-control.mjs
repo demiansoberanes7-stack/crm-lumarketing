@@ -91,7 +91,8 @@ try {
   await control({ action: "expense.add", description: "Hospedaje web", kind: "Servicios", amountCents: 50_000 });
   const money = (await read()).finance;
   check("acordado y cobrado van aparte", money.agreedCents === 1_000_000 && money.collectedCents === 400_000, money);
-  check("la utilidad resta gastos y horas", money.expenseCents === 50_000 && money.laborCents >= 20_000 && money.profitCents === 1_000_000 - 50_000 - money.laborCents, money);
+  // Mientras se trabaja cuentan las 10 horas previstas, no solo las 2 que van: si no, la ganancia saldría inflada.
+  check("la ganancia resta gastos y las horas previstas", money.expenseCents === 50_000 && money.laborCents >= 20_000 && money.estimatedLaborCents === 100_000 && money.profitCents === 1_000_000 - 50_000 - 100_000, money);
   const balance = () => owner.must("/api/finances/balance");
   const before = (await balance()).balance;
   const income = (extra) => control({ action: "income.add", description: "Extra", method: "Efectivo", chargeId: null, ...extra });

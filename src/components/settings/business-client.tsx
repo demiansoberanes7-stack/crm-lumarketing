@@ -13,6 +13,7 @@ import { LimitedInput } from "@/components/ui/limited-field";
 import { PDF_TEXT_LIMITS } from "@/lib/pdf-text-limits";
 import { Label } from "@/components/ui/label";
 import { DEFAULT_FICHA_DESIGN, type BusinessSettings } from "@/lib/business-settings";
+import { Loading } from "@/components/ui/loading";
 
 export function BusinessSettingsClient() {
   const router = useRouter();
@@ -115,7 +116,7 @@ export function BusinessSettingsClient() {
   }
 
   if (loadFailed) return <LoadError message="No se pudieron cargar los datos de la empresa." onRetry={() => void load()} />;
-  if (!loaded) return <p className="text-sm text-muted-foreground">Cargando…</p>;
+  if (!loaded) return <Loading kind="form" rows={4} label="Cargando…" />;
 
   return (
     <Card>

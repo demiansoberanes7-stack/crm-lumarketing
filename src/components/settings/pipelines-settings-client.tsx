@@ -6,6 +6,7 @@ import type { PipelineDefinitionDto } from "@/components/pipeline/pipeline-clien
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { confirmAction } from "@/components/ui/confirm";
+import { Loading } from "@/components/ui/loading";
 
 export function PipelinesSettingsClient() {
   const [pipelines, setPipelines] = useState<PipelineDefinitionDto[]>([]);
@@ -55,7 +56,7 @@ export function PipelinesSettingsClient() {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
-        {loading && <p className="text-sm text-muted-foreground">Cargando pipelines…</p>}
+        {loading && <Loading kind="form" rows={4} label="Cargando pipelines…" />}
         {error && <p role="alert" className="text-sm text-danger-text">{error}</p>}
         {!loading && !error && personal.length === 0 && (
           <p className="text-sm text-muted-foreground">No hay pipelines personales.</p>

@@ -2,6 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { setMemoryOwner } from "@/lib/remembered";
 import type { Branding } from "@/lib/branding";
 import type { ThemePreference } from "@/lib/theme";
 import type { NavPreferences } from "@/config/nav";
@@ -85,6 +86,8 @@ export function AppShell({
   deviceOwner: string;
   children: React.ReactNode;
 }) {
+  // Lo recordado de los módulos es de esta persona, en este negocio y con este rol.
+  setMemoryOwner(`${deviceOwner}:${role}:${visiting ?? ""}`);
   const pathname = usePathname();
   const [navOpen, setNavOpen] = useState(false);
   const [navCollapsed, setNavCollapsed] = useState(false);

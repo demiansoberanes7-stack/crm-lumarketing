@@ -9,6 +9,7 @@ import { request, when } from "@/components/notifications/api";
 import { Button } from "@/components/ui/button";
 import { confirmAction } from "@/components/ui/confirm";
 import { teamRoleLabel } from "@/lib/auth/team-roles";
+import { Loading } from "@/components/ui/loading";
 
 type OpenSession = {
   id: string; userId: string; name: string; role: string; browser: string; system: string; ip: string | null;
@@ -38,7 +39,7 @@ export function SessionsClient() {
     if (result.ok) setNotice(done); else { setNotice(""); setError(result.message); }
   }
 
-  if (!sessions) return error ? <LoadError message={error} onRetry={() => void load()} /> : <p className="text-sm text-text-2">Cargando…</p>;
+  if (!sessions) return error ? <LoadError message={error} onRetry={() => void load()} /> : <Loading kind="list" rows={4} label="Cargando…" />;
   const people = [...new Set(sessions.map((session) => session.userId))].map((userId) => sessions.filter((session) => session.userId === userId));
   return (
     <div className="max-w-3xl space-y-4" data-sessions>

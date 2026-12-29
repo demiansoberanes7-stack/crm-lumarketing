@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { reportBlocks, FREQUENCIES, PERIODS, rangeText, reportConfigSchema, showFigure, type Frequency, type Period, type Report, type ReportConfig } from "@/lib/reports";
 import { ReportBlock, ReportParts } from "./report-parts";
 import { cn } from "@/lib/utils";
+import { Loading } from "@/components/ui/loading";
 
 type Data = { report: Report; config: ReportConfig; accounts: { id: string; label: string }[] };
 const fieldClass = "mt-1 h-11 w-full rounded-md border bg-background px-3 text-sm";
@@ -74,7 +75,7 @@ export function ReportClient({ initial }: { initial: Period }) {
           <button key={key} type="button" aria-pressed={period === key} onClick={() => setPeriod(key)} className={cn("min-h-11 shrink-0 rounded-full border px-4 text-sm font-semibold", period === key ? "border-foreground bg-foreground text-background" : "border-border-strong bg-card")}>{PERIODS[key]}</button>
         ))}</div>
         {error && <LoadError message={error} onRetry={() => void load()} />}
-        {!data && !error && <p className="text-sm text-text-2">Cargando…</p>}
+        {!data && !error && <Loading kind="list" rows={4} label="Cargando…" />}
         {data && report && <>
           <p className="text-sm text-text-2"><span className="inline-block first-letter:uppercase">{rangeText(report.range)}</span><span className="block">Antes: {rangeText(report.previous)}</span></p>
           {blocks.length === 0 && <p className="rounded-lg border border-dashed p-6 text-center text-sm text-text-2">En este periodo no hay movimientos que mostrar.</p>}

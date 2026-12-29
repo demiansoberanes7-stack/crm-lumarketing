@@ -22,6 +22,7 @@ const product: FlyerProduct = {
 };
 const setup: FlyerSetup = {
   baseStyle: style, visibility: DEFAULT_FICHA_DESIGN, businessPhone: "664 000 0000", templates: [], saved: [], canSetDefault: true,
+  businessLogo: null,
   advisors: [
     { userId: "u1", name: "Ana Ruiz", phone: "5216645495385", email: "ana@e2e.test", portalUrl: "https://crm.test/c/org--ana" },
     { userId: "u2", name: "Beto Díaz", phone: "6641112233", email: "beto@e2e.test", portalUrl: "" },
@@ -172,6 +173,41 @@ describe("diseños del volante", () => {
     expect(propertyArt(resolve({}, null, { templates }).doc).layout).toBe("portada");
     expect(propertyArt(resolve({ layout: "lateral" }, null, { templates }).doc).layout).toBe("lateral");
     expect(freeFlyerSchema.safeParse({ ...FREE_FLYER_DEFAULT, layout: "otro" }).success).toBe(false);
+  });
+});
+
+describe("logo del volante", () => {
+  const business = { id: "empresa", ratio: 4 };
+  const drawn = (art: FlyerArt) => layoutFlyer(art).ops.flatMap((op) => (op.kind === "logo" ? [op] : []));
+  const words = (art: FlyerArt) => layoutFlyer(art).ops.flatMap((op) => (op.kind === "text" ? [op.text] : [])).join("|");
+
+  it("sale solo el de la empresa, en los tres diseños y sin deformarse", () => {
+    for (const { id: layout } of FLYER_LAYOUTS) for (const ratio of [0.4, 1, 4, 12]) for (const photo of [null, "fph_1"]) for (const background of ["#ffffff", "#101820"]) {
+      const art = freeArt({ ...FREE_FLYER_DEFAULT, brand: "ARVEO", tag: "Una frase larga para la pastilla", logo: "auto", layout, photo, background }, { ...business, ratio });
+      const [logo, ...rest] = drawn(art);
+      expect(rest).toEqual([]);
+      expect(logo!.w / logo!.h).toBeCloseTo(ratio, 5);
+      expect(words(art)).not.toContain("ARVEO");
+      expectInside(art);
+    }
+    expect(drawn(propertyArt(resolve().doc, business))).toHaveLength(1);
+  });
+
+  it("se puede quitar, cambiar o dejar sin logo", () => {
+    const own = { id: "flg_1", ratio: 2 };
+    const flyer = { ...FREE_FLYER_DEFAULT, brand: "ARVEO" };
+    expect(drawn(freeArt({ ...flyer, logo: "none" }, business))).toEqual([]);
+    expect(words(freeArt({ ...flyer, logo: "none" }, business))).toContain("ARVEO");
+    expect(drawn(freeArt({ ...flyer, logo: own }, business))[0]).toMatchObject({ logoId: "flg_1" });
+    expect(words(freeArt({ ...flyer, logo: "auto" }, null))).toContain("ARVEO");
+    expect(drawn(propertyArt(resolve({ logo: "none" }).doc, business))).toEqual([]);
+    expect(freeFlyerSchema.safeParse({ ...flyer, logo: { id: "../../x", ratio: 1 } }).success).toBe(false);
+    expect(freeFlyerSchema.safeParse({ ...flyer, logo: { id: "empresa", ratio: 1 } }).success).toBe(false);
+  });
+
+  it("los volantes guardados antes conservan la marca escrita", () => {
+    expect(drawn(freeArt({ ...FREE_FLYER_DEFAULT, brand: "Casa Creativa" }, business))).toEqual([]);
+    expect(drawn(freeArt(FREE_FLYER_DEFAULT, business))).toHaveLength(1);
   });
 });
 

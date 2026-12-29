@@ -13,6 +13,7 @@ import { ensureAdvisorPortalSchema } from "@/server/advisor-portal/schema";
 import { listAdvisorPortals } from "@/server/advisor-portal/service";
 import { getBranding } from "@/server/branding";
 import { getBusinessSettings } from "@/server/business-settings";
+import { businessFlyerLogo } from "@/server/flyers/logo";
 import { resolveMediaFile } from "@/server/media-path";
 import { listProjectMembers } from "@/server/projects/members";
 
@@ -46,7 +47,7 @@ function toTemplate(row: typeof schema.flyerTemplate.$inferSelect, session: Sess
 export async function getFlyerSetup(session: SessionContext, origin: string): Promise<FlyerSetup> {
   await ensureAdvisorPortalSchema();
   const { organizationId } = session;
-  const [business, branding, members, portals, templates, saved] = await Promise.all([
+  const [business, branding, members, portals, templates, saved, businessLogo] = await Promise.all([
     getBusinessSettings(organizationId),
     getBranding(organizationId),
     listProjectMembers(organizationId),
@@ -58,12 +59,14 @@ export async function getFlyerSetup(session: SessionContext, origin: string): Pr
       .from(schema.productFlyer)
       .innerJoin(schema.catalogProduct, eq(schema.catalogProduct.id, schema.productFlyer.productId))
       .where(scoped(schema.productFlyer.organizationId, organizationId, visibleProducts(session))),
+    businessFlyerLogo(organizationId),
   ]);
   const design = business.fichaDesign;
   const baseStyle: FlyerStyle = {
-    brand: shorten(branding.name || business.companyName, FLYER_LIMITS.brand),
+    brand: shorten(business.companyName || branding.name, FLYER_LIMITS.brand),
     tag: shorten(design.flyerTagline, FLYER_LIMITS.tag),
     layout: "clasico",
+    logo: "auto",
     c1: design.primaryColor,
     c2: DEFAULT_ACCENT,
     pl: "Precio",
@@ -76,6 +79,7 @@ export async function getFlyerSetup(session: SessionContext, origin: string): Pr
     baseStyle,
     visibility: design,
     businessPhone: displayPhone(business.phone),
+    businessLogo,
     templates: templates.map((row) => toTemplate(row, session, baseStyle)),
     advisors: members.map((member) => {
       const portal = portalByUser.get(member.userId);

@@ -4,6 +4,7 @@ import { propertyArt } from "@/lib/flyer/layout";
 import { FLYERS_PER_SHEET, flyerDocSchema, savedFlyerSchema } from "@/lib/flyer/model";
 import { getBranding } from "@/server/branding";
 import { canUseProducts, flyerPhotoFiles, getFlyerSetup, saveFlyers } from "@/server/catalog/flyers";
+import { businessFlyerLogo, flyerLogoFiles } from "@/server/flyers/logo";
 import { flyerSheetPdf } from "@/server/documents/flyer-pdf";
 import { pdfResponse } from "@/server/documents/pdf";
 
@@ -44,7 +45,8 @@ export const POST = withPermission("catalog:access", async (session, req: Reques
   if (flyers.some((flyer) => flyer.photoIds.some((id) => photos.get(id)?.productId !== flyer.productId))) {
     return apiError(400, "invalid_photos", "Selecciona fotos que pertenezcan a la propiedad.");
   }
-  const branding = await getBranding(session.organizationId);
-  const pdf = await flyerSheetPdf(flyers.map(propertyArt), new Map([...photos].map(([id, photo]) => [id, photo.paths])), branding.name);
+  const [branding, businessLogo] = await Promise.all([getBranding(session.organizationId), businessFlyerLogo(session.organizationId)]);
+  const arts = flyers.map((flyer) => propertyArt(flyer, businessLogo));
+  const pdf = await flyerSheetPdf(arts, new Map([...photos].map(([id, photo]) => [id, photo.paths])), branding.name, await flyerLogoFiles(session.organizationId, arts));
   return pdfResponse(pdf, "volantes.pdf", true);
 });

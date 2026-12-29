@@ -14,7 +14,7 @@ export async function acquisitionGroups(organizationId: string, period: string, 
     await db.execute(sql`set local statement_timeout = '15s'`);
     const rows = await db.execute(sql`
       with people as (
-        select c.id, c.assigned_user_id, c.customer_since, c.created_at, c.ficha, c.acquisition_channel_id
+        select c.id, c.assigned_user_id, c.customer_since, c.closed_at, c.created_at, c.ficha, c.acquisition_channel_id
         from contact c
         where c.organization_id = ${organizationId} and c.archived_at is null
           and ${notLab}
@@ -29,12 +29,12 @@ export async function acquisitionGroups(organizationId: string, period: string, 
         union
         select e.contact_id, e.to_stage_id from lead_stage_event e where e.organization_id = ${organizationId} and e.contact_id in (select id from people)
       ), progress as (
-        select r.contact_id, bool_or(s.kind = 'won') as won,
+        select r.contact_id,
           bool_or(s.kind in ('won', 'qualified') or (s.kind <> 'lost' and s.position >= q.position)) as qualified
         from reached r join pipeline_stage s on s.id = r.stage_id and s.organization_id = ${organizationId}
         left join qualified_from q on q.pipeline = s.pipeline group by 1
       ), detail as (
-        select p.*, coalesce(g.won, false) or p.customer_since is not null as is_won, coalesce(g.qualified, false) as is_qualified,
+        select p.*, p.closed_at is not null as is_won, coalesce(g.qualified, false) or p.customer_since is not null as is_qualified,
           exists (select 1 from booking b where b.organization_id = ${organizationId} and b.contact_id = p.id and b.is_test = false and b.status <> 'cancelada') as has_booking,
           exists (select 1 from ${humanActivity(organizationId)} h where h.contact_id = p.id and h.at >= p.created_at) as is_followed,
           nullif(trim(p.ficha ->> 'propiedad_interes'), '') as property,

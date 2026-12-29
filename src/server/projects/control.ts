@@ -100,9 +100,9 @@ async function financeOf(org: string, projectId: string) {
   return {
     ...projectFinance({
       agreedCents: agreed!.cents, collectedCents: total(charges.map((row) => row.paidCents)) + total(direct.map((row) => row.amountCents)), expenseCents: total(expenses.map((row) => row.amountCents)),
-      minutes: time!.minutes, hourlyCostCents: budget?.hourlyCostCents ?? null, budgetCents: budget?.amountCents ?? null,
+      minutes: time!.minutes, budgetMinutes: budget?.minutes ?? null, hourlyCostCents: budget?.hourlyCostCents ?? null, budgetCents: budget?.amountCents ?? null,
     }),
-    budgetMinutes: budget?.minutes ?? null, foreignQuotes: agreed!.foreign, expenses,
+    foreignQuotes: agreed!.foreign, expenses,
     incomes: incomes.map((row) => ({ id: row.id, description: row.description || charges.find((charge) => charge.id === row.chargeId)?.concept || "Pago", method: row.method, amountCents: Number(row.amountCents), at: row.at, own: row.projectId === projectId })),
     openCharges: charges.filter((row) => row.status !== "cancelado" && row.totalCents > row.paidCents).map((row) => ({ id: row.id, concept: row.concept, pendingCents: row.totalCents - row.paidCents })),
   };

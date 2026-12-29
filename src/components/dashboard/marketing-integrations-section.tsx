@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { BarChart3, DollarSign, Eye, MessagesSquare, MousePointerClick, Users } from "lucide-react";
 import { CampaignTable, type CampaignRow } from "./campaign-explorer";
-import { AreaChartCard, HorizontalBarChart, MountainChart } from "./charts";
+import { AreaChartCard, HorizontalBarChart, MountainChart } from "./lazy-charts";
 import { bucketLabel } from "./series";
 import { Metric, Panel } from "./overview-ui";
 

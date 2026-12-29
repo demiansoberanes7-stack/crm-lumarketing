@@ -169,7 +169,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
       # `pdftotext`, con el que se lee el contrato en PDF.
-      - run: sudo apt-get install -y poppler-utils
+      # `ffmpeg` fabrica los videos de prueba de los reels.
+      - run: sudo apt-get install -y poppler-utils ffmpeg
       - run: pnpm build
 
       # `pnpm start` migra primero, igual que en producción. Si el proceso
@@ -250,6 +251,12 @@ jobs:
       - name: ADS, publicaciones en Facebook e Instagram
         if: ${{ !cancelled() }}
         run: $RECORRIDO scripts/e2e-publicaciones.mjs
+      - name: salud del cliente y cierre en la ficha
+        if: ${{ !cancelled() }}
+        run: $RECORRIDO scripts/e2e-salud.mjs
+      - name: volantes y su logo
+        if: ${{ !cancelled() }}
+        run: $RECORRIDO scripts/e2e-volantes.mjs
       - name: panel de seguridad y documentos legales
         if: ${{ !cancelled() }}
         run: $RECORRIDO scripts/e2e-panel-seguridad.mjs

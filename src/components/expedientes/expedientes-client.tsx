@@ -1,5 +1,7 @@
 "use client";
 
+import { useRemembered } from "@/lib/remembered";
+import { Loading } from "@/components/ui/loading";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Download, Eye, FileText, Folder, FolderOpen, FolderPlus, Plus, Trash2, UploadCloud, X } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -47,7 +49,7 @@ function DriveFileCard({ doc, folder, uploader, onPreview, onDelete }: {
       <div className="flex items-center gap-3">
         {/* El toque cubre todo el renglón; descargar y eliminar quedan encima. */}
         <button type="button" onClick={onPreview} className="flex min-w-0 flex-1 items-center gap-3 text-left after:absolute after:inset-0">
-          <span className="shrink-0 rounded-lg bg-brand-soft p-2"><FileText className="h-4 w-4 text-brand-text" /></span>
+          <span className="shrink-0 rounded-lg bg-danger-tint p-2 text-danger-text"><FileText className="h-4 w-4" aria-hidden /></span>
           <span className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">{doc.name}</span>
           <span className="hidden items-center gap-1 text-xs font-medium text-brand-text sm:inline-flex"><Eye className="h-3.5 w-3.5" /> Abrir</span>
         </button>
@@ -71,8 +73,21 @@ function DriveFileCard({ doc, folder, uploader, onPreview, onDelete }: {
   );
 }
 
+/** Carpetas en ámbar y PDF en rojo, igual que sus iconos; lo que está en cero se apaga. */
+function Contents({ folders, files, className }: { folders: number; files: number; className?: string }) {
+  const part = (count: number, one: string, many: string, color: string, Icon: typeof Folder) => (
+    <span className={`inline-flex items-center gap-1 ${count ? `font-semibold ${color}` : "text-muted-foreground"}`}><Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />{count} {count === 1 ? one : many}</span>
+  );
+  return (
+    <span className={`flex flex-wrap items-center gap-x-3 gap-y-0.5 ${className ?? ""}`}>
+      {part(folders, "carpeta", "carpetas", "text-warning-text", Folder)}
+      {part(files, "PDF", "PDF", "text-danger-text", FileText)}
+    </span>
+  );
+}
+
 export function ExpedientesClient() {
-  const [dossiers, setDossiers] = useState<Dossier[]>([]);
+  const [dossiers, setDossiers, known] = useRemembered<Dossier[]>("expedientes", []);
   const [canSeeBalance, setCanSeeBalance] = useState(false);
   const [currency, setCurrency] = useState("MXN");
   const [query, setQuery] = useState("");
@@ -121,7 +136,7 @@ export function ExpedientesClient() {
     setCanSeeBalance(data.canSeeBalance === true);
     if (data.currency) setCurrency(data.currency);
     setError("");
-  }, []);
+  }, [setDossiers]);
 
   useEffect(() => {
     void (async () => {
@@ -386,7 +401,8 @@ export function ExpedientesClient() {
               <button type="button" onClick={() => void eliminarExpediente(dossier.id)} aria-label={`Eliminar expediente ${dossier.title}`} title="Eliminar expediente" className="shrink-0 rounded p-1 text-muted-foreground opacity-60 hover:bg-danger-tint hover:text-danger-text group-hover:opacity-100"><Trash2 className="h-3.5 w-3.5" /></button>
             </div>
           ))}
-          {dossiersVisibles.length === 0 && (
+          {!known && !error && <Loading rows={4} label="Cargando expedientes…" />}
+          {(known || error) && dossiersVisibles.length === 0 && (
             <p className="px-2 text-xs text-muted-foreground">
               {dossiers.length === 0 ? "Todavía no hay expedientes. Crea el primero con «Agregar expediente»." : "Ningún expediente coincide con la búsqueda."}
             </p>
@@ -441,7 +457,7 @@ export function ExpedientesClient() {
                   <h2 className="text-2xl font-semibold tracking-tight">{selected.title}</h2>
                   <Badge variant="success">{dossiers.find((dossier) => dossier.id === selected.ownerId)?.status ?? "abierto"}</Badge>
                 </div>
-                <p className="mt-1 text-sm text-muted-foreground">{documents.length} PDF · {folders.length} carpetas</p>
+                <Contents className="mt-1 text-sm" folders={folders.length} files={documents.length} />
               </div>
               <div className="flex items-center gap-2">
                 {activeFolder && <Button size="sm" variant="outline" onClick={subirNivel}>Regresar</Button>}
@@ -514,10 +530,10 @@ export function ExpedientesClient() {
                   {childFolderRows.map((folder) => (
                     <div key={folder.id} className="flex min-w-0 items-center gap-2 rounded-lg border p-2.5 hover:bg-accent">
                       <button type="button" data-expediente-carpeta={folder.path} onClick={() => irACarpeta(folder.path)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-                        <span className="shrink-0 rounded-lg bg-brand-soft p-2"><Folder className="h-5 w-5 text-brand-text" /></span>
+                        <span className="shrink-0 rounded-lg bg-warning-tint p-2 text-warning-text"><Folder className="h-5 w-5" aria-hidden /></span>
                         <span className="min-w-0">
                           <span className="block truncate text-sm font-medium">{folder.name}</span>
-                          <span className="block text-[11px] text-muted-foreground">{subcarpetasEnCarpeta(folder.path)} carpetas · {documentosEnCarpeta(folder.path)} PDF</span>
+                          <Contents className="text-xs" folders={subcarpetasEnCarpeta(folder.path)} files={documentosEnCarpeta(folder.path)} />
                         </span>
                       </button>
                       <button type="button" onClick={() => void eliminarCarpeta(folder)} aria-label={`Eliminar carpeta ${folder.name}`} title="Eliminar carpeta" className="shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-danger-tint hover:text-danger-text"><Trash2 className="h-4 w-4" /></button>
@@ -573,7 +589,7 @@ export function ExpedientesClient() {
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-6" role="dialog" aria-modal="true" aria-label={`Previsualización de ${preview.name}`}>
             <div className="flex h-[92dvh] w-full max-w-5xl flex-col overflow-hidden rounded-xl bg-card shadow-2xl">
               <div className="flex items-center gap-3 border-b px-4 py-3">
-                <FileText className="h-4 w-4 text-brand-text" />
+                <FileText className="h-4 w-4 text-danger-text" aria-hidden />
                 <p className="min-w-0 flex-1 truncate text-sm font-semibold">{preview.name}</p>
                 <a href={`/api/expedientes/documentos/${preview.id}?download=1`} download className="inline-flex items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-medium hover:bg-accent"><Download className="h-3.5 w-3.5" /> Descargar</a>
                 <button type="button" onClick={() => setPreview(null)} aria-label="Cerrar previsualización" className="rounded-md p-1.5 hover:bg-accent"><X className="h-4 w-4" /></button>

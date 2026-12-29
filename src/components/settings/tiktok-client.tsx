@@ -14,6 +14,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ZernioSignatureCard } from "@/components/settings/zernio-signature-card";
+import { Loading } from "@/components/ui/loading";
 
 type Connection = {
   tiktokUserId: string | null;
@@ -108,7 +109,7 @@ export function TikTokClient() {
     }
   }
 
-  if (!loaded) return <p className="text-sm text-muted-foreground">Cargando…</p>;
+  if (!loaded) return <Loading kind="form" rows={4} label="Cargando…" />;
 
   // La key guardada sirve mientras no cambie la cuenta.
   const keepsToken = Boolean(connection) && connection?.accountRef === accountRef.trim();

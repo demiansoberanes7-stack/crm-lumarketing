@@ -173,7 +173,7 @@ try {
   // ── Consentimientos en pantalla y celular ──
   await page.goto(`${BASE}/settings/consents`);
   await page.getByLabel("Para qué").selectOption({ label: "Anuncios en Facebook e Instagram" });
-  check("el historial distingue el permiso de anuncios", await page.getByText("Autorización revocada para anuncios").first().isVisible());
+  check("el historial distingue el permiso de anuncios", await page.getByText("Autorización revocada para anuncios").first().waitFor({ timeout: 15_000 }).then(() => true, () => false));
   await page.setViewportSize({ width: 390, height: 844 });
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/consentimientos-celular.png` });
   const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);

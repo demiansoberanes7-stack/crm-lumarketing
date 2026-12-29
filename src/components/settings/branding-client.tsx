@@ -21,6 +21,7 @@ import { LoadError } from "@/components/load-error";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
+import { Loading } from "@/components/ui/loading";
 
 const ID_ESTILO_MARCA = "marca-acento";
 
@@ -108,7 +109,7 @@ export function BrandingClient() {
   }
 
   if (loadFailed) return <LoadError message="No se pudo cargar la marca." onRetry={() => void load()} />;
-  if (!loaded) return <p className="text-sm text-text-3">Cargando…</p>;
+  if (!loaded) return <Loading kind="form" rows={4} label="Cargando…" />;
 
   return (
     <div className="max-w-2xl space-y-6">

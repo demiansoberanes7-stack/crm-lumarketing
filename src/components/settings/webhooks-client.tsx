@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { LoadError } from "@/components/load-error";
 import { confirmAction } from "@/components/ui/confirm";
+import { Loading } from "@/components/ui/loading";
 
 type Webhook = {
   id: string;
@@ -141,7 +142,7 @@ export function WebhooksClient() {
       )}
 
       {webhooks === null ? (
-        <p className="text-sm text-muted-foreground">Cargando…</p>
+        <Loading kind="form" rows={4} label="Cargando…" />
       ) : webhooks.length === 0 ? (
         <div className="rounded-lg border border-dashed p-8 text-center">
           <p className="text-sm font-medium">Sin webhooks configurados</p>

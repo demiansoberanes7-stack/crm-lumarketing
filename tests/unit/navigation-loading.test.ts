@@ -24,9 +24,13 @@ describe("frontera de carga al navegar", () => {
     const ruta = path.join(RAIZ, "src", "app", "(app)", "loading.tsx");
     expect(existsSync(ruta), "falta src/app/(app)/loading.tsx").toBe(true);
     const fuente = readFileSync(ruta, "utf8");
-    expect(fuente).toMatch(/role="status"/);
-    expect(fuente).toMatch(/aria-live="polite"/);
-    expect(fuente).toMatch(/Cargando/);
+    expect(fuente).toMatch(/<Loading /);
+    // La figura común es la que lo anuncia, aquí y en todos los módulos.
+    const figura = leer("src", "components", "ui", "loading.tsx");
+    expect(figura).toMatch(/role="status"/);
+    expect(figura).toMatch(/aria-live="polite"/);
+    expect(figura).toMatch(/label = "Cargando…"/);
+    expect(figura).toMatch(/sr-only[^>]*>\{label\}/);
   });
 });
 

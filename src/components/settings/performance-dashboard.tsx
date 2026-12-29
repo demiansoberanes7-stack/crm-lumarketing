@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { LoadError } from "@/components/load-error";
 import { AdminOperationsPanel } from "@/components/settings/admin-operations-panel";
 import { DataLeftoversPanel } from "@/components/settings/data-leftovers-panel";
+import { Loading } from "@/components/ui/loading";
 
 type RouteMetric = { route: string; requests: number; errors: number; errorRate: number; p50Ms: number | null; p95Ms: number | null; maxMs: number | null };
 type MetricSummary = Omit<RouteMetric, "route">;
@@ -160,7 +161,7 @@ export function PerformanceDashboard() {
           <AdminOperationsPanel />
           <p className="text-xs text-muted-foreground">{snapshot.scope} Última actualización: {new Date(snapshot.generatedAt).toLocaleTimeString("es-MX")}.</p>
         </>
-      ) : <p className="text-sm text-muted-foreground">Cargando métricas…</p>}
+      ) : <Loading kind="form" rows={4} label="Cargando métricas…" />}
     </div>
   );
 }

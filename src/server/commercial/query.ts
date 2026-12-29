@@ -165,16 +165,17 @@ export async function queryCommercial(
             lte(schema.leadStageEvent.occurredAt, to)
           )
         ),
+      // Cierres marcados en la ficha.
       db
         .select({ value: count() })
-        .from(schema.leadStageEvent)
+        .from(schema.contact)
         .where(
           and(
-            orgScope(schema.leadStageEvent.organizationId),
-            byChannel(schema.leadStageEvent.contactId),
-            eq(schema.leadStageEvent.toStageKind, "won"),
-            gte(schema.leadStageEvent.occurredAt, from),
-            lte(schema.leadStageEvent.occurredAt, to)
+            orgScope(schema.contact.organizationId),
+            byChannel(schema.contact.id),
+            isNull(schema.contact.archivedAt),
+            gte(schema.contact.closedAt, from),
+            lte(schema.contact.closedAt, to)
           )
         ),
       db
@@ -443,7 +444,7 @@ export async function queryCommercial(
         { stage: "Prospectos", value: newLeads },
         { stage: "Calificados", value: qualifiedLeads },
         { stage: "Cotizados", value: quotesSent },
-        { stage: "Ganados", value: won },
+        { stage: "Cierres", value: won },
       ],
       leadToQualified: maybe(conversionRate(qualifiedLeads, newLeads)),
       qualifiedToQuote: maybe(conversionRate(quotesSent, qualifiedLeads)),

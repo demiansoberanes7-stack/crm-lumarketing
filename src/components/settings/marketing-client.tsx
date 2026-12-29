@@ -14,6 +14,7 @@ import { GoogleLeadsCard } from "@/components/settings/google-leads-card";
 import { MetaAudiencesCard } from "@/components/settings/meta-audiences-card";
 import { SocialTemplatesCard } from "@/components/settings/social-templates-card";
 import { MetaLeadsCard } from "@/components/settings/meta-leads-card";
+import { Loading } from "@/components/ui/loading";
 
 /* ─── Types ─── */
 interface GoogleAdsCreds {
@@ -299,7 +300,7 @@ export function MarketingClient() {
   }
 
   if (loading) {
-    return <p className="text-sm text-muted-foreground">Cargando integraciones…</p>;
+    return <Loading kind="form" rows={4} label="Cargando integraciones…" />;
   }
 
   return (

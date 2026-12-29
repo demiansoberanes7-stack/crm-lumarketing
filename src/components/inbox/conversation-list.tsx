@@ -1,5 +1,6 @@
 "use client";
 
+import { Loading } from "@/components/ui/loading";
 import { PhoneOptions } from "@/components/phone-options";
 import { useEffect, useRef, useState } from "react";
 import { Search, UserRound, X, Mail } from "lucide-react";
@@ -311,7 +312,7 @@ export function ConversationList({
 
       <div ref={rowsRef} className="flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
         {loading ? (
-          <p className="p-6 text-center text-xs text-text-3">Cargando…</p>
+          <Loading kind="chat" rows={8} label="Cargando chats…" />
         ) : loadFailed && conversations.length === 0 ? (
           <LoadError
             message="No se pudo leer la bandeja."

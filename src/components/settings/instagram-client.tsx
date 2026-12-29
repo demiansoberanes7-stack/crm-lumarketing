@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ZernioSignatureCard } from "@/components/settings/zernio-signature-card";
 import { cn } from "@/lib/utils";
+import { Loading } from "@/components/ui/loading";
 
 type Source = "zernio" | "meta";
 
@@ -150,7 +151,7 @@ export function InstagramClient() {
     setSaved("Instagram desvinculado del CRM. Ya puedes conectar otra cuenta de Zernio.");
   }
 
-  if (!loaded) return <p className="text-sm text-muted-foreground">Cargando…</p>;
+  if (!loaded) return <Loading kind="form" rows={4} label="Cargando…" />;
 
   const help = HELP[source];
   // El token guardado sirve mientras no cambie la cuenta.

@@ -19,6 +19,7 @@ import {
 } from "@/lib/agenda-connectors";
 import { ConnectorCredentials } from "@/components/settings/connector-credentials";
 import { GoogleCalendarCard } from "@/components/settings/google-calendar-card";
+import { Loading } from "@/components/ui/loading";
 
 /**
  * 015 — Ajustes → Agenda: cuándo atiende el negocio y cómo se entrega la
@@ -187,7 +188,7 @@ export function AgendaClient() {
         </div>
       );
     }
-    return <p className="text-sm text-text-3">Cargando…</p>;
+    return <Loading kind="form" rows={4} label="Cargando…" />;
   }
 
   return (

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { confirmAction } from "@/components/ui/confirm";
+import { Loading } from "@/components/ui/loading";
 
 type Channel = {
   id: string;
@@ -158,7 +159,7 @@ export function GlobalChannelClient() {
       <section className="space-y-3">
         <h4 className="font-semibold">Sitios conectados</h4>
         {channels === null ? (
-          !error && <p className="text-sm text-muted-foreground">Cargando…</p>
+          !error && <Loading kind="form" rows={4} label="Cargando…" />
         ) : channels.length === 0 ? (
           <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
             Aún no hay sitios conectados.
@@ -273,7 +274,7 @@ function SelectionPanel({ channel }: { channel: Channel }) {
         </p>
       </div>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      {!instances && !error && <p className="text-sm text-muted-foreground">Cargando…</p>}
+      {!instances && !error && <Loading kind="form" rows={4} label="Cargando…" />}
       {instances?.map((instance) => {
         const shown = instance.properties.filter((property) => property.included).length;
         return (
