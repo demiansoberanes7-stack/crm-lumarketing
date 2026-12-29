@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CURRENCIES } from "@/lib/money";
 import { PDF_TEXT_LIMITS, textOverLimit } from "@/lib/pdf-text-limits";
 import { apiError, intParam, parseBody, withPermission } from "@/lib/api";
 import { canManageTeam } from "@/lib/auth/team-roles";
@@ -20,6 +21,7 @@ const postSchema = z.object({
   categoria: z.string().min(1),
   proveedor: z.string().nullable().optional(),
   monto: z.number().int().positive(),
+  currency: z.enum(CURRENCIES).optional(),
   metodo: z.string().min(1),
   referencia: z.string().nullable().optional(),
   comprobanteUrl: z.string().nullable().optional(),
@@ -48,6 +50,7 @@ export const POST = withPermission("expenses:access", async (session, req: Reque
       categoria: body.data.categoria,
       proveedor: body.data.proveedor ?? undefined,
       monto: body.data.monto,
+      currency: body.data.currency,
       metodo: body.data.metodo,
       referencia: body.data.referencia ?? undefined,
       comprobanteUrl: body.data.comprobanteUrl ?? undefined,

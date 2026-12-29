@@ -217,11 +217,11 @@ export async function queryCommercial(
       db
         .select({ total: sql<number>`coalesce(sum(${schema.payment.monto}), 0)`, cnt: count() })
         .from(schema.payment)
-        .where(and(orgScope(schema.payment.organizationId), byChannel(schema.payment.contactId), gte(schema.payment.fecha, from), lte(schema.payment.fecha, to))),
+        .where(and(orgScope(schema.payment.organizationId), eq(schema.payment.currency, "MXN"), byChannel(schema.payment.contactId), gte(schema.payment.fecha, from), lte(schema.payment.fecha, to))),
       db
         .select({ total: sql<number>`coalesce(sum(${schema.expense.monto}), 0)` })
         .from(schema.expense)
-        .where(and(orgScope(schema.expense.organizationId), gte(schema.expense.fecha, from), lte(schema.expense.fecha, to))),
+        .where(and(orgScope(schema.expense.organizationId), eq(schema.expense.currency, "MXN"), gte(schema.expense.fecha, from), lte(schema.expense.fecha, to))),
       // Gasto real persistido por el poller de Meta Ads (no el presupuesto planeado).
       db
         .select({
@@ -309,6 +309,7 @@ export async function queryCommercial(
       and(
         orgScope(schema.serviceCost.organizationId),
         serviceFilter ? eq(schema.serviceCost.service, serviceFilter) : undefined,
+        eq(schema.serviceCost.currency, "MXN"),
         // Vigente en algún momento del periodo, el mismo corte que usa el Dashboard.
         or(isNull(schema.serviceCost.effectiveFrom), lte(schema.serviceCost.effectiveFrom, to)),
         or(isNull(schema.serviceCost.effectiveTo), gte(schema.serviceCost.effectiveTo, from))
@@ -378,7 +379,7 @@ export async function queryCommercial(
   const mlRows = await db
     .select({ amount: sql<number>`coalesce(sum(${schema.marketplaceOrder.amountCents}), 0)`, cnt: count() })
     .from(schema.marketplaceOrder)
-    .where(and(orgScope(schema.marketplaceOrder.organizationId), gte(schema.marketplaceOrder.orderedAt, from), lte(schema.marketplaceOrder.orderedAt, to)));
+    .where(and(orgScope(schema.marketplaceOrder.organizationId), eq(schema.marketplaceOrder.currency, "MXN"), gte(schema.marketplaceOrder.orderedAt, from), lte(schema.marketplaceOrder.orderedAt, to)));
   const mlRevenue = n(mlRows[0]?.amount);
   const mlCount = n(mlRows[0]?.cnt);
 

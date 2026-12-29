@@ -1,6 +1,6 @@
 import { notifySoon } from "@/server/notifications/events";
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
@@ -69,12 +69,11 @@ export async function getControl(session: SessionContext, projectId: string) {
   };
 }
 
-/** Las cuentas por cobrar de las cotizaciones en pesos ligadas al proyecto. */
+/** Las cuentas por cobrar en pesos del proyecto: las suyas y las de sus cotizaciones. */
 const linkedCharges = (org: string, projectId: string) => getDb()
   .select({ id: schema.charge.id, concept: schema.charge.concept, status: schema.charge.status, totalCents: schema.charge.totalAmount, paidCents: schema.charge.paidAmount }).from(schema.charge)
-  .innerJoin(schema.quote, and(eq(schema.quote.id, schema.charge.quoteId), eq(schema.quote.currency, "MXN")))
-  .innerJoin(schema.projectQuote, and(eq(schema.projectQuote.quoteId, schema.quote.id), eq(schema.projectQuote.organizationId, org), eq(schema.projectQuote.projectId, projectId)))
-  .where(scoped(schema.charge.organizationId, org));
+  .leftJoin(schema.projectQuote, and(eq(schema.projectQuote.quoteId, schema.charge.quoteId), eq(schema.projectQuote.organizationId, org), eq(schema.projectQuote.projectId, projectId)))
+  .where(scoped(schema.charge.organizationId, org, and(eq(schema.charge.currency, "MXN"), or(eq(schema.charge.projectId, projectId), isNotNull(schema.projectQuote.id)))));
 
 async function financeOf(org: string, projectId: string) {
   const db = getDb();
@@ -88,9 +87,9 @@ async function financeOf(org: string, projectId: string) {
       foreign: sql<number>`count(*) filter (where ${schema.quote.currency} <> 'MXN')`.mapWith(Number),
     }).from(schema.quote).where(scoped(schema.quote.organizationId, org, and(inArray(schema.quote.id, quotes), eq(schema.quote.status, "accepted")))),
     db.select({ id: payment.id, chargeId: payment.chargeId, projectId: payment.projectId, description: payment.referencia, method: payment.metodo, amountCents: payment.monto, at: payment.fecha }).from(payment)
-      .where(scoped(payment.organizationId, org, or(eq(payment.projectId, projectId), chargeIds.length ? inArray(payment.chargeId, chargeIds) : undefined))).orderBy(desc(payment.fecha)),
+      .where(scoped(payment.organizationId, org, eq(payment.currency, "MXN"), or(eq(payment.projectId, projectId), chargeIds.length ? inArray(payment.chargeId, chargeIds) : undefined))).orderBy(desc(payment.fecha)),
     db.select({ id: expense.id, description: expense.descripcion, kind: expense.categoria, amountCents: expense.monto, at: expense.fecha }).from(expense)
-      .where(scoped(expense.organizationId, org, eq(expense.projectId, projectId))).orderBy(desc(expense.fecha)),
+      .where(scoped(expense.organizationId, org, eq(expense.currency, "MXN"), eq(expense.projectId, projectId))).orderBy(desc(expense.fecha)),
     db.select({ minutes: sql<number>`coalesce(sum(${projectTimeEntry.minutes}), 0)`.mapWith(Number) }).from(projectTimeEntry).where(scoped(projectTimeEntry.organizationId, org, eq(projectTimeEntry.projectId, projectId))),
     db.select().from(projectBudget).where(scoped(projectBudget.organizationId, org, eq(projectBudget.projectId, projectId))).limit(1),
   ]);

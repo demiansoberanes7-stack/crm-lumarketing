@@ -1303,6 +1303,20 @@
       "when": 1798700000052,
       "tag": "0195_stored_files",
       "breakpoints": true
+    },
+    {
+      "idx": 187,
+      "version": "7",
+      "when": 1798700000053,
+      "tag": "0196_tenant_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 188,
+      "version": "7",
+      "when": 1798700000054,
+      "tag": "0197_money_currency",
+      "breakpoints": true
     }
   ]
 }

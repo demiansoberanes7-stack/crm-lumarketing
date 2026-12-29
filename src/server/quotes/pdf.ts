@@ -373,8 +373,8 @@ export async function quotePdf(organizationId: string, id: string) {
 
     // Qty, Unit price, Total — alineados a la derecha de su columna
     cell(String(item.quantity), QUOTE_COLS.qtyRight, QUOTE_COLS.qtyRight - (descX + descW) - 8, 10, regular, DARK);
-    cell(money(item.unitPrice), QUOTE_COLS.unitRight, QUOTE_COLS.unitRight - QUOTE_COLS.qtyRight - 8, 10, regular, DARK);
-    cell(money(amount), QUOTE_COLS.totalRight, QUOTE_COLS.totalRight - QUOTE_COLS.unitRight - 8, 10, bold, DARK);
+    cell(money(item.unitPrice, quote.currency), QUOTE_COLS.unitRight, QUOTE_COLS.unitRight - QUOTE_COLS.qtyRight - 8, 10, regular, DARK);
+    cell(money(amount, quote.currency), QUOTE_COLS.totalRight, QUOTE_COLS.totalRight - QUOTE_COLS.unitRight - 8, 10, bold, DARK);
 
     y -= firstH;
 
@@ -410,16 +410,16 @@ export async function quotePdf(organizationId: string, id: string) {
     y -= 20;
   };
 
-  totalsRow("SUBTOTAL:", money(quote.subtotal), DARK);
+  totalsRow("SUBTOTAL:", money(quote.subtotal, quote.currency), DARK);
 
   // Discount (only if > 0)
   if (quote.discountAmount > 0) {
     const discountPct = quote.discountValue ?? 0;
     const label = quote.discountType === "percentage" ? `DESCUENTO ${discountPct}%:` : "DESCUENTO:";
-    totalsRow(label, `-${money(quote.discountAmount)}`, RED);
+    totalsRow(label, `-${money(quote.discountAmount, quote.currency)}`, RED);
   }
 
-  totalsRow(`IVA (${quote.taxRate}%):`, money(quote.taxAmount), DARK);
+  totalsRow(`IVA (${quote.taxRate}%):`, money(quote.taxAmount, quote.currency), DARK);
 
   // Total (dark background box)
   y -= 4;
@@ -435,7 +435,7 @@ export async function quotePdf(organizationId: string, id: string) {
   const totalLabel = "TOTAL:";
   page.drawText(totalLabel, { x: totalsLabelX, y: y - 4, size: 11, font: bold, color: HEADER_INK });
   cell(
-    money(quote.total),
+    money(quote.total, quote.currency),
     totalsRight,
     totalsRight - totalsLabelX - textWidth(bold, totalLabel, 11) - 10,
     11,

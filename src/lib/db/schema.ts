@@ -509,6 +509,7 @@ export const lead = pgTable(
     index("lead_org_active_stage_pos_idx")
       .on(t.organizationId, t.stageId, t.position)
       .where(sql`${t.archivedAt} IS NULL`),
+    uniqueIndex("lead_contact_primary_uq").on(t.organizationId, t.contactId).where(sql`${t.isPrimary} and ${t.archivedAt} is null`),
   ]
 );
 
@@ -2126,7 +2127,7 @@ export const productImage = pgTable(
     position: integer("position").notNull().default(0),
     isPrimary: boolean("is_primary").notNull().default(false),
     /** Miembro que la subió. Para "quién cambió la foto" en el registro de actividad. */
-    uploadedBy: varchar("uploaded_by", { length: 255 }),
+    uploadedBy: varchar("uploaded_by", { length: 255 }).references((): AnyPgColumn => user.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
@@ -2385,6 +2386,7 @@ export const quoteItem = pgTable(
     id: varchar("id", { length: 255 }).primaryKey(),
     organizationId: varchar("organization_id", { length: 255 })
       .notNull()
+      .references(() => organization.id, { onDelete: "cascade" })
       .references(() => organization.id, { onDelete: "cascade" }),
     quoteId: varchar("quote_id", { length: 255 })
       .notNull()
@@ -2429,7 +2431,7 @@ export const quoteEvent = pgTable(
       .references(() => quote.id, { onDelete: "cascade" }),
     eventType: varchar("event_type", { length: 50 }).notNull(),
     channel: varchar("channel", { length: 20 }),
-    actorId: varchar("actor_id", { length: 255 }),
+    actorId: varchar("actor_id", { length: 255 }).references((): AnyPgColumn => user.id, { onDelete: "set null" }),
     metadata: jsonb("metadata"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
@@ -2505,7 +2507,7 @@ export const serviceOrder = pgTable(
     dueDate: timestamp("due_date"),
     deliveredAt: timestamp("delivered_at"),
     notes: text("notes"),
-    createdBy: varchar("created_by", { length: 255 }),
+    createdBy: varchar("created_by", { length: 255 }).references((): AnyPgColumn => user.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
@@ -2530,7 +2532,7 @@ export const serviceOrderEvent = pgTable(
       .references(() => serviceOrder.id, { onDelete: "cascade" }),
     fromStatus: varchar("from_status", { length: 20 }),
     toStatus: varchar("to_status", { length: 20 }).notNull(),
-    actorId: varchar("actor_id", { length: 255 }),
+    actorId: varchar("actor_id", { length: 255 }).references((): AnyPgColumn => user.id, { onDelete: "set null" }),
     notes: text("notes"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
@@ -2700,6 +2702,10 @@ export const charge = pgTable(
       { onDelete: "set null" }
     ),
     concept: varchar("concept", { length: 255 }).notNull(),
+    /** Moneda del monto. Los totales se dan por moneda, nunca convertidos. */
+    currency: varchar("currency", { length: 10 }).notNull().default("MXN"),
+    /** Proyecto al que pertenece un cobro que no nació de una cotización. */
+    projectId: varchar("project_id", { length: 255 }).references((): AnyPgColumn => project.id, { onDelete: "set null" }),
     totalAmount:   money("total_amount").notNull().default(0),
     paidAmount:   money("paid_amount").notNull().default(0),
     dueDate: timestamp("due_date"),
@@ -2715,6 +2721,7 @@ export const charge = pgTable(
     index("charge_contact_idx").on(t.contactId),
     index("charge_status_idx").on(t.status),
     uniqueIndex("charge_quote_uq").on(t.organizationId, t.quoteId),
+    index("charge_org_project_idx").on(t.organizationId, t.projectId).where(sql`${t.projectId} is not null`),
   ]
 );
 
@@ -2743,6 +2750,8 @@ export const payment = pgTable(
     /** Proyecto al que entró este ingreso; null si es general. */
     projectId: varchar("project_id", { length: 255 }).references((): AnyPgColumn => project.id, { onDelete: "set null" }),
     fecha: timestamp("fecha").notNull().defaultNow(),
+    /** Moneda del monto. Los totales se dan por moneda, nunca convertidos. */
+    currency: varchar("currency", { length: 10 }).notNull().default("MXN"),
     monto:   money("monto").notNull(),
     metodo: varchar("metodo", { length: 50 }).notNull(),
     referencia: varchar("referencia", { length: 255 }),
@@ -2781,6 +2790,8 @@ export const expense = pgTable(
     descripcion: varchar("descripcion", { length: 255 }).notNull(),
     categoria: varchar("categoria", { length: 100 }).notNull(),
     proveedor: varchar("proveedor", { length: 255 }),
+    /** Moneda del monto. Los totales se dan por moneda, nunca convertidos. */
+    currency: varchar("currency", { length: 10 }).notNull().default("MXN"),
     monto:   money("monto").notNull(),
     metodo: varchar("metodo", { length: 50 }).notNull(),
     referencia: varchar("referencia", { length: 255 }),
@@ -2953,7 +2964,7 @@ export const emailMessage = pgTable(
       () => contact.id,
       { onDelete: "set null" }
     ),
-    campaignId: varchar("campaign_id", { length: 255 }),
+    campaignId: varchar("campaign_id", { length: 255 }).references((): AnyPgColumn => broadcastCampaign.id, { onDelete: "set null" }),
     seen: boolean("seen").notNull().default(false),
     /** Apartado del buzón del CRM (migración 0172). No toca el servidor de correo. */
     archivedAt: timestamp("archived_at"),
@@ -2998,8 +3009,8 @@ export const caltodoTask = pgTable(
   "caltodo_task",
   {
     id: varchar("id", { length: 255 }).primaryKey(),
-    organizationId: varchar("organization_id", { length: 255 }).notNull(),
-    userId: varchar("user_id", { length: 255 }).notNull(),
+    organizationId: varchar("organization_id", { length: 255 }).notNull().references((): AnyPgColumn => organization.id, { onDelete: "cascade" }),
+    userId: varchar("user_id", { length: 255 }).notNull().references((): AnyPgColumn => user.id, { onDelete: "cascade" }),
     contactId: varchar("contact_id", { length: 255 }).references(
       () => contact.id,
       { onDelete: "set null" }
@@ -3032,8 +3043,8 @@ export const caltodoSettings = pgTable(
   "caltodo_settings",
   {
     id: varchar("id", { length: 255 }).primaryKey(),
-    organizationId: varchar("organization_id", { length: 255 }).notNull(),
-    userId: varchar("user_id", { length: 255 }).notNull(),
+    organizationId: varchar("organization_id", { length: 255 }).notNull().references((): AnyPgColumn => organization.id, { onDelete: "cascade" }),
+    userId: varchar("user_id", { length: 255 }).notNull().references((): AnyPgColumn => user.id, { onDelete: "cascade" }),
     workStartHour: integer("work_start_hour").notNull().default(9),
     workEndHour: integer("work_end_hour").notNull().default(17),
     timezone: varchar("timezone", { length: 64 }).notNull().default("America/Tijuana"),
@@ -4475,7 +4486,7 @@ export const intelJob = pgTable(
       .references(() => organization.id, { onDelete: "cascade" }),
     /** "gt_all" (todos los nichos) | "gt_term" (uno) | "geo" (mapa DENUE). */
     kind: varchar("kind", { length: 20 }).notNull(),
-    termId: varchar("term_id", { length: 255 }),
+    termId: varchar("term_id", { length: 255 }).references((): AnyPgColumn => intelTerm.id, { onDelete: "set null" }),
     geo: varchar("geo", { length: 10 }),
     /** "running" | "done" | "error". */
     status: varchar("status", { length: 20 }).notNull().default("running"),
@@ -5159,7 +5170,7 @@ export const projectDelivery = pgTable("project_delivery", {
   note: text("note"),
   link: varchar("link", { length: 1024 }),
   status: varchar("status", { length: 20 }).notNull().default("en_revision"),
-  createdBy: varchar("created_by", { length: 255 }),
+  createdBy: varchar("created_by", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   respondedAt: timestamp("responded_at"),
   responderName: varchar("responder_name", { length: 120 }),
@@ -5189,7 +5200,7 @@ export const projectShare = pgTable("project_share", {
   version: integer("version").notNull().default(1),
   /** Sin uso desde 2026-12-28: las tareas salen siempre, dentro de su etapa. */
   showTasks: boolean("show_tasks").notNull().default(false),
-  createdBy: varchar("created_by", { length: 255 }),
+  createdBy: varchar("created_by", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 

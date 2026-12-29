@@ -107,6 +107,7 @@ export type ContractLike = {
   assignedUserName?: string | null;
   monthlyRent: number;
   currency: string;
+  status?: string;
 };
 
 export type ChargeLike = {
@@ -116,6 +117,7 @@ export type ChargeLike = {
   concept: string;
   totalAmount: number;
   paidAmount: number;
+  currency?: string;
   dueDate: string | null;
   status: string;
 };
@@ -144,6 +146,7 @@ export type CreditItem = {
   /** El cobro pendiente más antiguo: es el que toca cobrar. */
   next: CreditCharge | null;
   charges: CreditCharge[];
+  cancelled?: boolean;
 };
 
 function readCharge(charge: ChargeLike, today: string): CreditCharge {
@@ -160,11 +163,12 @@ function readCharge(charge: ChargeLike, today: string): CreditCharge {
 }
 
 function creditItem(
-  base: Pick<CreditItem, "id" | "kind" | "client" | "detail" | "responsible" | "currency">,
+  base: Pick<CreditItem, "id" | "kind" | "client" | "detail" | "responsible" | "currency" | "cancelled">,
   rows: ChargeLike[],
   today: string
 ): CreditItem {
-  const active = rows.filter((row) => row.status !== "cancelado");
+  // De un cobro cancelado solo cuenta lo que se alcanzó a cobrar: ya no se debe nada más.
+  const active = rows.flatMap((row) => row.status !== "cancelado" ? [row] : row.paidAmount > 0 ? [{ ...row, status: "pagado", totalAmount: row.paidAmount }] : []);
   const charges = active
     .map((row) => readCharge(row, today))
     .sort((a, b) => (a.date ?? "9999").localeCompare(b.date ?? "9999"));
@@ -197,7 +201,8 @@ export function buildCredits(contracts: ContractLike[], charges: ChargeLike[], t
       id: contract.id,
       kind: "credito",
       client: contract.contactName ?? contract.tenantName,
-      detail: contract.propertyName ?? "Pagos mensuales",
+      detail: `${contract.propertyName ?? "Pagos mensuales"}${contract.status === "cancelado" ? " · Cancelado" : ""}`,
+      cancelled: contract.status === "cancelado",
       responsible: contract.assignedUserName ?? null,
       currency: contract.currency,
     }, byContract.get(contract.id) ?? [], today)),
@@ -207,7 +212,7 @@ export function buildCredits(contracts: ContractLike[], charges: ChargeLike[], t
       client: charge.contactName ?? "Sin cliente",
       detail: charge.concept,
       responsible: null,
-      currency: "MXN",
+      currency: charge.currency ?? "MXN",
     }, [charge], today)),
   ], (item) => ({ state: item.state, date: item.next?.date ?? null }));
 }

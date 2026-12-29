@@ -1,6 +1,7 @@
 import { publicMessage } from "@/lib/public-error";
 import { canAccess, contactExists } from "@/server/auth/advisor-scope";
 import { z } from "zod";
+import { CURRENCIES } from "@/lib/money";
 import { apiError, parseBody, withPermission } from "@/lib/api";
 import { getQuote, updateQuote, archiveQuote, unarchiveQuote, deleteQuote } from "@/server/quotes/service";
 import { ProjectError } from "@/server/projects/errors";
@@ -33,6 +34,7 @@ const patchSchema = z.object({
   discountValue: z.number().int().min(0).nullable().optional(),
   taxRate: z.number().int().min(0).max(100).optional(),
   validDays: z.number().int().min(1).max(365).optional(),
+  currency: z.enum(CURRENCIES).optional(),
   paymentConditions: z.string().max(2000).optional(),
   paymentMethod: z.record(z.string(), z.unknown()).nullable().optional(),
   notes: z.string().max(10000).optional(),

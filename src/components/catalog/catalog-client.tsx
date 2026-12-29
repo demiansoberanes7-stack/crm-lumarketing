@@ -2,6 +2,7 @@
 
 import { lighterImage } from "@/lib/product-images";
 import { useRemembered } from "@/lib/remembered";
+import { formatMoneyCents } from "@/lib/money";
 import { Loading } from "@/components/ui/loading";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -126,7 +127,7 @@ function ProductGallery({ product }: { product: Product }) {
         <ImageOff className="h-5 w-5" aria-hidden />
         Sin fotografía
         <span className="absolute bottom-2 left-2 font-semibold text-foreground">
-          {formatMXN(product.price)}
+          {formatPrice(product.price, product.currency)}
         </span>
         <span className="absolute bottom-2 right-2 rounded bg-background px-1.5 py-0.5 text-[10px]">
           {productCode(product)}
@@ -154,7 +155,7 @@ function ProductGallery({ product }: { product: Product }) {
         </div>
         <div className="absolute bottom-2 left-2 text-white drop-shadow">
           <p className="text-[11px] uppercase tracking-wide">{productOperation(product)}</p>
-          <p className="text-lg font-bold tabular-nums">{formatMXN(product.price)}</p>
+          <p className="text-lg font-bold tabular-nums">{formatPrice(product.price, product.currency)}</p>
         </div>
         <span className="absolute bottom-2 right-2 rounded bg-background px-1.5 py-0.5 text-[10px] font-medium">
           {productCode(product)}
@@ -181,11 +182,9 @@ function ProductGallery({ product }: { product: Product }) {
   );
 }
 
-function formatMXN(amount: number): string {
-  return new Intl.NumberFormat("es-MX", {
-    style: "currency",
-    currency: "MXN",
-  }).format(amount / 100);
+/** El precio en la moneda de su ficha; los resúmenes son en pesos y dejan fuera lo demás. */
+function formatPrice(amount: number, currency?: string | null): string {
+  return formatMoneyCents(amount, currency ?? "MXN") ?? "";
 }
 
 function charValue(product: Product, keys: string[]): string | null {
@@ -1033,15 +1032,17 @@ export function CatalogClient({
   const enCierre = propertyProducts.filter((product) =>
     ["reservado", "vendido", "rentado"].includes(product.estado)
   ).length;
+  /** Los resúmenes son en pesos: una propiedad en dólares no se suma como si fueran pesos. */
+  const inPesos = (product: Product) => (product.currency ?? "MXN") === "MXN";
   const valorPortafolio = propertyProducts
-    .filter((product) => ["disponible", "reservado"].includes(product.estado))
+    .filter((product) => inPesos(product) && ["disponible", "reservado"].includes(product.estado))
     .reduce((total, product) => total + product.price, 0);
-  const ventas = propertyProducts.filter((product) => productOperation(product).toLowerCase() === "venta");
+  const ventas = propertyProducts.filter((product) => inPesos(product) && productOperation(product).toLowerCase() === "venta");
   const ticketPromedio = ventas.length
     ? Math.round(ventas.reduce((total, product) => total + product.price, 0) / ventas.length)
     : 0;
   const comisiones = propertyProducts
-    .filter((product) => ["disponible", "reservado"].includes(product.estado))
+    .filter((product) => inPesos(product) && ["disponible", "reservado"].includes(product.estado))
     .reduce((total, product) => total + commissionCentsOf(product), 0);
   const productsAvailable = productProducts.filter((product) => product.estado === "disponible").length;
   const productMargins = productProducts
@@ -1158,10 +1159,10 @@ export function CatalogClient({
             ) : (
               <CollapsibleSection title="Resumen del inventario de propiedades" storageKey="lumark.catalog.summary.properties" className="mb-4">
                 <div data-inventario-kpis className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Valor portafolio</CardTitle></CardHeader><CardContent><p className="text-xl font-bold tabular-nums">{formatMXN(valorPortafolio)}</p><p className="text-[11px] text-muted-foreground">Propiedades disponibles y en cierre</p></CardContent></Card>
-                  <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Ticket promedio venta</CardTitle></CardHeader><CardContent><p className="text-xl font-bold tabular-nums">{formatMXN(ticketPromedio)}</p><p className="text-[11px] text-muted-foreground">{ventas.length} operaciones de venta</p></CardContent></Card>
+                  <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Valor portafolio</CardTitle></CardHeader><CardContent><p className="text-xl font-bold tabular-nums">{formatPrice(valorPortafolio)}</p><p className="text-[11px] text-muted-foreground">Propiedades disponibles y en cierre</p></CardContent></Card>
+                  <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Ticket promedio venta</CardTitle></CardHeader><CardContent><p className="text-xl font-bold tabular-nums">{formatPrice(ticketPromedio)}</p><p className="text-[11px] text-muted-foreground">{ventas.length} operaciones de venta</p></CardContent></Card>
                   <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Prospectos activos</CardTitle></CardHeader><CardContent><p className="text-xl font-bold tabular-nums">{prospectos}</p><p className="text-[11px] text-muted-foreground">En el pipeline comercial</p></CardContent></Card>
-                  {isAdmin && <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Comisiones proyectadas</CardTitle></CardHeader><CardContent><p className="text-xl font-bold tabular-nums">{formatMXN(comisiones)}</p><p className="text-[11px] text-muted-foreground">Suma de la comisión configurada por propiedad</p></CardContent></Card>}
+                  {isAdmin && <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Comisiones proyectadas</CardTitle></CardHeader><CardContent><p className="text-xl font-bold tabular-nums">{formatPrice(comisiones)}</p><p className="text-[11px] text-muted-foreground">Suma de la comisión configurada por propiedad</p></CardContent></Card>}
                 </div>
               </CollapsibleSection>
             )}
@@ -1250,9 +1251,9 @@ export function CatalogClient({
                     <td className="px-3 py-2"><InventoryStatusSelect product={p} onChange={(estado) => void cambiarEstado(p, estado)} /></td>
                     {showProperties && <td className="px-3 py-2">{p.tipo === "inmueble" ? productOperation(p) : "—"}</td>}
                     {showProperties && <td className="px-3 py-2">{p.tipo === "inmueble" ? productLocation(p) : "—"}</td>}
-                    <td className="px-3 py-2 tabular-nums">{formatMXN(p.price)}</td>
+                    <td className="px-3 py-2 tabular-nums">{formatPrice(p.price, p.currency)}</td>
                       {showProperties && <td className="px-3 py-2">{p.tipo === "inmueble" ? productAdvisor(p, members) : "—"}</td>}
-                      {showProperties && isAdmin && <td className="px-3 py-2 text-right font-semibold tabular-nums text-success-text">{p.tipo === "inmueble" ? formatMXN(commissionCentsOf(p)) : "—"}</td>}
+                      {showProperties && isAdmin && <td className="px-3 py-2 text-right font-semibold tabular-nums text-success-text">{p.tipo === "inmueble" ? formatPrice(commissionCentsOf(p), p.currency) : "—"}</td>}
                     {mode === "productos" && <td className="px-3 py-2 tabular-nums">{p.stock ?? "Consultar"}</td>}
                     <td className="px-3 py-2">
                       <DownloadMenu onFicha={() => void descargarFicha(p)} onFlyer={() => setFlyerProduct(p)} disabled={downloadingId === p.id} />
@@ -1266,7 +1267,7 @@ export function CatalogClient({
           <div data-inventario-resumen className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {INVENTARIO_ESTADOS.map((estado) => {
               const rows = filtered.filter((p) => p.estado === estado);
-              const total = rows.reduce((sum, p) => sum + p.price, 0);
+              const total = rows.reduce((sum, p) => sum + ((p.currency ?? "MXN") === "MXN" ? p.price : 0), 0);
               return (
                 <Card key={estado}>
                   <CardHeader className="pb-2">
@@ -1274,7 +1275,7 @@ export function CatalogClient({
                   </CardHeader>
                   <CardContent>
                     <p className="text-xl font-bold tabular-nums">{rows.length}</p>
-                    <p className="text-[11px] text-muted-foreground">{formatMXN(total)}</p>
+                    <p className="text-[11px] text-muted-foreground">{formatPrice(total)}</p>
                   </CardContent>
                 </Card>
               );
@@ -1379,9 +1380,9 @@ export function CatalogClient({
                     <div className="rounded-lg border border-success-soft bg-success-tint px-3 py-2 text-xs">
                       {p.costSummary ? (
                         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                          <span>Costo: <strong>{formatMXN(p.costSummary.totalCostCents)}</strong></span>
+                          <span>Costo: <strong>{formatPrice(p.costSummary.totalCostCents, p.currency)}</strong></span>
                           <span className="font-semibold text-success-text">
-                            Retorno: {formatMXN(marginOf(p.price, p.costSummary.totalCostCents).marginCents)} ({marginOf(p.price, p.costSummary.totalCostCents).marginPct ?? "—"}%)
+                            Retorno: {formatPrice(marginOf(p.price, p.costSummary.totalCostCents).marginCents, p.currency)} ({marginOf(p.price, p.costSummary.totalCostCents).marginPct ?? "—"}%)
                           </span>
                         </div>
                       ) : (
@@ -1399,7 +1400,7 @@ export function CatalogClient({
                         </div>
                       </div>}
                      <div className="shrink-0 text-right">
-                       <p className="text-sm font-bold tabular-nums text-success-text">{formatMXN(commissionCentsOf(p))}</p>
+                       <p className="text-sm font-bold tabular-nums text-success-text">{formatPrice(commissionCentsOf(p), p.currency)}</p>
                          {isAdmin && <p className="text-[10px] text-muted-foreground">Comisión estimada</p>}
                      </div>
                    </div> : <div className="mt-auto flex items-center justify-between gap-2 border-t pt-2 text-xs text-muted-foreground">
@@ -1748,8 +1749,8 @@ export function CatalogClient({
                   <p className="text-muted-foreground">{form.tipo === "producto" ? "Producto" : `${form.subtipo || "Propiedad"} · ${form.operacion}`}</p>
                   <InventoryStatusPill estado={form.estado} />
                   {form.tipo === "inmueble" && form.financiamiento && <p className="text-muted-foreground">{form.financiamiento}</p>}
-                    <p className="text-lg font-bold tabular-nums">{form.precio ? formatMXN(Math.round(parseAmountInput(form.precio) * 100)) : "—"} {form.moneda}</p>
-                     {form.tipo === "inmueble" && isAdmin && <p className="font-semibold text-success-text">Comisión estimada: {form.precio ? formatMXN(Math.round(parseAmountInput(form.precio) * commissionRateBpsOf(form.comision) / 10_000 * 100)) : "—"}</p>}
+                    <p className="text-lg font-bold tabular-nums">{form.precio ? formatPrice(Math.round(parseAmountInput(form.precio) * 100)) : "—"} {form.moneda}</p>
+                     {form.tipo === "inmueble" && isAdmin && <p className="font-semibold text-success-text">Comisión estimada: {form.precio ? formatPrice(Math.round(parseAmountInput(form.precio) * commissionRateBpsOf(form.comision) / 10_000 * 100)) : "—"}</p>}
                   {form.tipo === "inmueble" && <p className="text-muted-foreground">{form.ubicacion || "Sin ubicación"}</p>}
                 </div>
                 {form.tipo === "inmueble" && <div className="grid grid-cols-4 gap-1 border-t pt-3 text-center text-[11px]">

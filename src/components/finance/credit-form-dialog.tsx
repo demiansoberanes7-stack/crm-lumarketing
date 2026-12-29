@@ -8,7 +8,7 @@ import { shortDate } from "@/lib/cartera";
 import { addMonthsIso } from "@/lib/debt-dates";
 import { partyFields, partyId } from "@/lib/party";
 import { parseMoneyToCents } from "@/lib/money";
-import { Choice, Field, FIELD_CLASS, FormDialog, MoneyInput, MoreOptions, SELECT_CLASS, sendJson } from "./form-dialog";
+import { Choice, CurrencyField, Field, FIELD_CLASS, FormDialog, MoneyInput, MoreOptions, SELECT_CLASS, sendJson } from "./form-dialog";
 import { pesos } from "./cartera-ui";
 
 type PropertyOption = { id: string; name: string; tipo?: "producto" | "inmueble"; caracteristicas: Record<string, string> | null };
@@ -25,6 +25,7 @@ export function CreditFormDialog({ contracts, onClose, onSaved }: { contracts: C
   const [contact, setContact] = useState<ContactPickerOption | null>(null);
   const [mode, setMode] = useState<"once" | "monthly">("monthly");
   const [amount, setAmount] = useState("");
+  const [currency, setCurrency] = useState("MXN");
   const [months, setMonths] = useState("12");
   const [date, setDate] = useState("");
   const [concept, setConcept] = useState("");
@@ -57,12 +58,13 @@ export function CreditFormDialog({ contracts, onClose, onSaved }: { contracts: C
     setBusy(true);
     setError("");
     const failure = mode === "once"
-      ? await sendJson("/api/rentas/cargos", "POST", { concept: concept.trim(), amount: cents, dueDate: date, ...partyFields(contact.id), contractId: contractId || null })
+      ? await sendJson("/api/rentas/cargos", "POST", { concept: concept.trim(), amount: cents, currency, dueDate: date, ...partyFields(contact.id), contractId: contractId || null })
       : await sendJson("/api/rentas/contratos", "POST", {
           ...partyFields(contact.id),
           inventoryId: propertyId || null,
           tenantName: contact.name?.trim() || "Cliente",
           monthlyRent: cents,
+          currency,
           startDate: date,
           endDate: lastDate,
           paymentDay: Number(date.slice(8, 10)),
@@ -92,12 +94,13 @@ export function CreditFormDialog({ contracts, onClose, onSaved }: { contracts: C
           <Field label="¿Cuántos meses?"><Input className={FIELD_CLASS} inputMode="numeric" value={months} onChange={(e) => setMonths(e.target.value)} /></Field>
         </div>
       )}
+      <CurrencyField value={currency} onChange={setCurrency} />
       <Field label={mode === "once" ? "¿Cuándo te tiene que pagar?" : "¿Cuándo es el primer pago?"}>
         <Input className={FIELD_CLASS} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
       </Field>
       {mode === "monthly" && cents > 0 && validCount && (
         <p data-credito-plan className="rounded-lg bg-secondary p-3 text-sm">
-          {count} {count === 1 ? "pago" : "pagos"} de {pesos(cents)}, <strong>{pesos(cents * count)}</strong> en total.{lastDate ? ` El último es el ${shortDate(lastDate)}.` : ""}
+          {count} {count === 1 ? "pago" : "pagos"} de {pesos(cents, currency)}, <strong>{pesos(cents * count, currency)}</strong> en total.{lastDate ? ` El último es el ${shortDate(lastDate)}.` : ""}
         </p>
       )}
       {mode === "monthly" ? (
@@ -112,7 +115,7 @@ export function CreditFormDialog({ contracts, onClose, onSaved }: { contracts: C
         </MoreOptions>
       ) : own.length > 0 && (
         <Field label="¿Es parte de un crédito?">
-          <select className={SELECT_CLASS} value={contractId} onChange={(e) => setContractId(e.target.value)}>
+          <select className={SELECT_CLASS} value={contractId} onChange={(e) => { setContractId(e.target.value); const part = own.find((contract) => contract.id === e.target.value); if (part) setCurrency(part.currency); }}>
             <option value="">No, es un cobro aparte</option>
             {own.map((contract) => <option key={contract.id} value={contract.id}>{contract.propertyName ?? "Crédito"} · {pesos(contract.monthlyRent, contract.currency)} al mes</option>)}
           </select>

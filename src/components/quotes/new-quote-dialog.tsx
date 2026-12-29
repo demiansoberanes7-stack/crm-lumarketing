@@ -11,12 +11,14 @@ import { Label } from "@/components/ui/label";
 import { ContactPicker, PEOPLE_KINDS } from "@/components/contact-picker";
 import type { ProductImageDto } from "@/lib/catalog/dto";
 import { ItemPhoto } from "./item-photo";
-import { QuoteItem, formatMXNDisplay } from "./shared";
+import { CurrencyField } from "@/components/finance/form-dialog";
+import { QuoteItem, formatQuoteAmount } from "./shared";
 
 interface CatalogProduct {
   id: string;
   name: string;
   price: number;
+  currency: string;
   available: boolean;
   stock: number | null;
   shortDescription?: string | null;
@@ -37,8 +39,9 @@ export function NewQuoteDialog({
 }: {
   onClose: () => void;
   onCreated: () => void;
-  initial?: { id: string; items: QuoteItem[]; contactId: string | null; clientPhone?: string | null; contactPhone?: string | null; discountType: string | null; discountValue: number | null; taxRate: number; validUntil: string | null; message: string | null; paymentMethod: Record<string, unknown> | null };
+  initial?: { id: string; currency: string; items: QuoteItem[]; contactId: string | null; clientPhone?: string | null; contactPhone?: string | null; discountType: string | null; discountValue: number | null; taxRate: number; validUntil: string | null; message: string | null; paymentMethod: Record<string, unknown> | null };
 }) {
+  const [currency, setCurrency] = useState(initial?.currency ?? "MXN");
   const [items, setItems] = useState<QuoteItem[]>(initial ? initial.items.map((item) => ({ ...item, unitPrice: item.unitPrice / 100 })) : [{ ...EMPTY_ITEM }]);
   const [discountType, setDiscountType] = useState(initial?.discountType ?? "none");
   const [discountValue, setDiscountValue] = useState(initial?.discountValue != null ? String(initial.discountValue / (initial.discountType === "fixed" ? 100 : 1)) : "");
@@ -84,6 +87,8 @@ export function NewQuoteDialog({
   const selectCatalogProduct = useCallback((index: number, productId: string) => {
     const product = catalog.find((p) => p.id === productId);
     if (!product) return;
+    // La moneda la pone el primer producto; mezclar dos la rechaza el servidor con un aviso claro.
+    setCurrency(product.currency);
     setItems((prev) =>
       prev.map((it, i) => {
         if (i !== index) return it;
@@ -150,6 +155,7 @@ export function NewQuoteDialog({
         // «sin IVA» sin querer y un 16.5 rebotaba contra el `z.int()` de la API.
         taxRate: Math.max(0, Math.min(100, Math.round(Number(taxRate) || 0))),
         validDays: Number(validDays) || 30,
+        currency,
         // Van tal cual, no `|| undefined`: vaciar Notas tiene que borrarlas, y un
         // `undefined` aquí hace que el backend conserve el texto viejo.
         notes,
@@ -233,7 +239,7 @@ export function NewQuoteDialog({
                           <option value="">Inventario…</option>
                           {catalog.map((p) => (
                             <option key={p.id} value={p.id}>
-                              {p.name} — {formatMXNDisplay(p.price / 100)}
+                              {p.name} — {formatQuoteAmount(p.price / 100, p.currency)}
                             </option>
                           ))}
                         </select>
@@ -311,7 +317,8 @@ export function NewQuoteDialog({
             )}
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <CurrencyField value={currency} onChange={setCurrency} />
             <div className="space-y-1.5">
               <Label>IVA (%)</Label>
               <Input
@@ -362,21 +369,21 @@ export function NewQuoteDialog({
           <div className="rounded-md bg-secondary p-3 text-sm">
             <div className="flex justify-between">
               <span className="text-muted-foreground">Subtotal</span>
-              <span>{formatMXNDisplay(subtotal)}</span>
+              <span>{formatQuoteAmount(subtotal, currency)}</span>
             </div>
             {discount > 0 && (
               <div className="flex justify-between text-destructive">
                 <span>Descuento</span>
-                <span>-{formatMXNDisplay(discount)}</span>
+                <span>-{formatQuoteAmount(discount, currency)}</span>
               </div>
             )}
             <div className="flex justify-between">
               <span className="text-muted-foreground">IVA ({Number(taxRate) || 0}%)</span>
-              <span>{formatMXNDisplay(tax)}</span>
+              <span>{formatQuoteAmount(tax, currency)}</span>
             </div>
             <div className="mt-1 flex justify-between border-t border-border-strong pt-1 font-semibold">
               <span>Total</span>
-              <span>{formatMXNDisplay(total)}</span>
+              <span>{formatQuoteAmount(total, currency)}</span>
             </div>
           </div>
 

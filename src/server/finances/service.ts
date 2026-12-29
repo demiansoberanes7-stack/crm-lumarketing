@@ -2,8 +2,10 @@
  * Finance Service — balance general, KPIs, ingresos y egresos.
  *
  * Calcula totales de pagos (ingresos), gastos, saldos por cliente y cotización.
- * Moneda única de branding.currency (MXN por defecto).
+ * Cada monto lleva su moneda y los totales se dan por moneda, sin convertir.
  */
+import type { Currency } from "@/lib/money";
+import { totalsByCurrency } from "@/lib/money-totals";
 import { eq, and, gte, lte, sql, desc } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
@@ -33,73 +35,19 @@ export function currentMonthRange(): BalancePeriod {
   };
 }
 
-/** KPIs del mes actual: ingresos, egresos, balance */
-export async function getMonthlyBalance(organizationId: string) {
+/** Lo que entró y salió en el mes en curso. `ingresos` y `egresos` son los de la moneda pedida; `porMoneda` trae todas. */
+export async function getMonthlyBalance(organizationId: string, currency = "MXN") {
   const db = getDb();
   const { from, to } = currentMonthRange();
-
-  const [ingresos] = await db
-    .select({ total: sql<number>`COALESCE(SUM(${schema.payment.monto}), 0)` })
-    .from(schema.payment)
-    .where(
-      and(
-        scoped(schema.payment.organizationId, organizationId),
-        gte(schema.payment.fecha, from),
-        lte(schema.payment.fecha, to)
-      )
-    );
-
-  const [egresos] = await db
-    .select({ total: sql<number>`COALESCE(SUM(${schema.expense.monto}), 0)` })
-    .from(schema.expense)
-    .where(
-      and(
-        scoped(schema.expense.organizationId, organizationId),
-        gte(schema.expense.fecha, from),
-        lte(schema.expense.fecha, to)
-      )
-    );
-
-  return {
-    ingresos: Number(ingresos?.total ?? 0),
-    egresos: Number(egresos?.total ?? 0),
-    balance: Number(ingresos?.total ?? 0) - Number(egresos?.total ?? 0),
-    periodo: { from, to },
-  };
-}
-
-/** Balance por rango de fechas personalizado */
-export async function getBalanceByPeriod(organizationId: string, from: Date, to: Date) {
-  const db = getDb();
-
-  const [ingresos] = await db
-    .select({ total: sql<number>`COALESCE(SUM(${schema.payment.monto}), 0)` })
-    .from(schema.payment)
-    .where(
-      and(
-        scoped(schema.payment.organizationId, organizationId),
-        gte(schema.payment.fecha, from),
-        lte(schema.payment.fecha, to)
-      )
-    );
-
-  const [egresos] = await db
-    .select({ total: sql<number>`COALESCE(SUM(${schema.expense.monto}), 0)` })
-    .from(schema.expense)
-    .where(
-      and(
-        scoped(schema.expense.organizationId, organizationId),
-        gte(schema.expense.fecha, from),
-        lte(schema.expense.fecha, to)
-      )
-    );
-
-  return {
-    ingresos: Number(ingresos?.total ?? 0),
-    egresos: Number(egresos?.total ?? 0),
-    balance: Number(ingresos?.total ?? 0) - Number(egresos?.total ?? 0),
-    periodo: { from, to },
-  };
+  const { payment, expense } = schema;
+  const [ingresos, egresos] = await Promise.all([
+    db.select({ currency: payment.currency, monto: sql<number>`sum(${payment.monto})`.mapWith(Number) }).from(payment)
+      .where(scoped(payment.organizationId, organizationId, gte(payment.fecha, from), lte(payment.fecha, to))).groupBy(payment.currency),
+    db.select({ currency: expense.currency, monto: sql<number>`sum(${expense.monto})`.mapWith(Number) }).from(expense)
+      .where(scoped(expense.organizationId, organizationId, gte(expense.fecha, from), lte(expense.fecha, to))).groupBy(expense.currency),
+  ]);
+  const porMoneda = totalsByCurrency(currency, ingresos, egresos);
+  return { ...porMoneda[0]!, porMoneda, periodo: { from, to } };
 }
 
 /** Cuentas por cobrar pendientes */
@@ -162,6 +110,7 @@ export async function createPayment(
     requestId?: string;
     /** Ya validado por quien llama. */
     projectId?: string;
+    currency?: Currency;
   },
   createdBy?: string
 ): Promise<string> {
@@ -180,6 +129,7 @@ export async function createPayment(
     projectId: input.projectId ?? null,
     fecha: input.fecha ?? new Date(),
     monto: input.monto,
+    currency: input.currency ?? "MXN",
     metodo: input.metodo,
     referencia: input.referencia ?? null,
     comprobanteUrl: input.comprobanteUrl ?? null,
@@ -197,6 +147,8 @@ export async function createPayment(
       .limit(1).for("update");
 
     if (!charge) throw new Error("Cuenta por cobrar no válida");
+    // Un abono siempre va en la moneda de su cuenta: así el saldo y los totales cuadran.
+    if (input.currency && input.currency !== charge.currency) throw new Error(`Esta cuenta está en ${charge.currency}. Registra el pago en esa moneda.`);
     if (charge.status === "cancelado" || input.monto > charge.totalAmount - charge.paidAmount) throw new Error("El pago supera el saldo pendiente o la cuenta está cancelada");
     const newPaid = charge.paidAmount + input.monto;
     const newStatus = newPaid >= charge.totalAmount ? "pagado" : "parcial";
@@ -204,6 +156,13 @@ export async function createPayment(
       .update(schema.charge)
       .set({ paidAmount: newPaid, status: newStatus, updatedAt: new Date() })
       .where(eq(schema.charge.id, input.chargeId));
+    // El ingreso hereda de su cuenta la moneda y quién paga: sin eso no se sabe de quién fue.
+    await db.update(schema.payment).set({
+      currency: charge.currency,
+      contactId: input.contactId ?? charge.contactId,
+      supplierId: input.supplierId ?? charge.supplierId,
+      projectId: input.projectId ?? charge.projectId,
+    }).where(scoped(schema.payment.organizationId, organizationId, eq(schema.payment.id, id)));
   }
 
   return { id, inserted: true as const };
@@ -237,6 +196,7 @@ export async function createExpense(
     fecha?: Date;
     expedienteId?: string;
     projectId?: string;
+    currency?: Currency;
   },
   createdBy?: string
 ): Promise<string> {
@@ -253,6 +213,7 @@ export async function createExpense(
     categoria: input.categoria,
     proveedor: input.proveedor ?? null,
     monto: input.monto,
+    currency: input.currency ?? "MXN",
     metodo: input.metodo,
     referencia: input.referencia ?? null,
     comprobanteUrl: input.comprobanteUrl ?? null,
@@ -476,6 +437,7 @@ export async function createChargeFromQuoteTx(
       contactId: quote.contactId,
       concept: `Cotización ${quote.quoteNumber}`,
       totalAmount: quote.total,
+      currency: quote.currency,
       paidAmount: 0,
       status: "pendiente",
     })

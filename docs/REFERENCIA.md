@@ -6,11 +6,11 @@
 | Qué | Cuántas |
 | --- | --- |
 | Pantallas | 103 |
-| Direcciones de API | 403 |
-| Tablas declaradas en `schema.ts` | 188 |
-| Migraciones registradas | 185 (última: `0194_contact_closing`, `when` 1798700000051) |
-| Procesos de fondo | 25 |
-| Variables de entorno | 86 |
+| Direcciones de API | 404 |
+| Tablas declaradas en `schema.ts` | 190 |
+| Migraciones registradas | 188 (última: `0197_money_currency`, `when` 1798700000054) |
+| Procesos de fondo | 27 |
+| Variables de entorno | 92 |
 
 ## Pantallas
 
@@ -146,6 +146,7 @@
 | `/api/admin/operations` | GET, POST | Propietario |
 | `/api/admin/performance` | GET | Propietario |
 | `/api/admin/security` | GET, POST | Propietario |
+| `/api/admin/storage` | GET, POST | Propietario |
 
 ### /api/ads
 
@@ -941,6 +942,7 @@
 | `experiment` | `experiment` | Experimentos A/B. |
 | `experiment_observation` | `experimentObservation` | Observaciones diarias de un experimento por variante. |
 | `experiment_variant` | `experimentVariant` | Variantes de un experimento (A/B). |
+| `file_transfer_daily` | `fileTransferDaily` | Archivos entregados por día. |
 | `financial_goal` | `financialGoal` | Objetivos financieros manuales por organización. |
 | `flyer_template` | `flyerTemplate` | Plantillas de volante del negocio. |
 | `free_flyer` | `freeFlyer` | Hoja de volantes de diseño libre (sección Volantes). |
@@ -1052,6 +1054,7 @@
 | `social_comment` | `socialComment` | Comentarios públicos de publicaciones (Instagram / Facebook / TikTok), sincronizados por el poller de `comments`. |
 | `social_post` | `socialPost` | Publicaciones en Facebook e Instagram (migración 0190). |
 | `spreadsheet` | `spreadsheet` | Archivo del módulo Hojas de cálculo. |
+| `stored_file` | `storedFile` | Registro de archivos (migración 0195). |
 | `supplier` | `supplier` |  |
 | `supplier_service` | `supplierService` | Catálogo de servicios vendidos por proveedor; distinto del costo incurrido. |
 | `sync_state` | `syncState` | Estado de sincronización por proveedor de integración. |
@@ -1087,6 +1090,8 @@ Arrancan con la aplicación desde `src/instrumentation.ts`.
 - worker de notificaciones
 - visita propia
 - purga de respaldos de limpieza
+- medidor de memoria
+- registro de archivos
 - limpieza de contadores de límite
 - reportes por correo
 - salud de clientes
@@ -1102,6 +1107,11 @@ La guía de cada una está en `.env.example`. Los valores reales nunca se escrib
 | Variable | Obligatoria |
 | --- | --- |
 | `AGENDA` | No |
+| `ALERT_5XX_PERCENT` | No |
+| `ALERT_EVENT_LOOP_MS` | No |
+| `ALERT_HEAP_GROWTH_MB_HOUR` | No |
+| `ALERT_P95_MS` | No |
+| `ALERT_RSS_MB` | No |
 | `ALLOW_SIGNUP` | No |
 | `APP_BASE_URL` | Sí |
 | `APP_IMAGE` | No |
@@ -1166,6 +1176,7 @@ La guía de cada una está en `.env.example`. Los valores reales nunca se escrib
 | `OPENROUTER_JUDGE_MODEL` | No |
 | `OPENROUTER_MODEL` | No |
 | `OSV_BASE_URL` | No |
+| `PERF_SAMPLE_RATE` | No |
 | `POSTGRES_PASSWORD` | No |
 | `PRODUCT_IMAGE_MAX_BYTES_MB` | No |
 | `PRODUCT_IMAGE_MAX_PER_PRODUCT` | No |
