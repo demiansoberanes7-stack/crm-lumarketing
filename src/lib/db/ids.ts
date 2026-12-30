@@ -139,6 +139,7 @@ const prefixes = {
   mcpClient: "mcpcl",
   mcpAudit: "mcpa",
   auditEvent: "aud",
+  assistantAction: "asa",
   projectSubtask: "psub",
   projectTimeEntry: "ptime",
   projectDelivery: "pdel",

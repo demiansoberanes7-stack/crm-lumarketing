@@ -1352,6 +1352,13 @@
       "when": 1798700000059,
       "tag": "0202_retirar_ofertas",
       "breakpoints": true
+    },
+    {
+      "idx": 194,
+      "version": "7",
+      "when": 1798700000061,
+      "tag": "0204_asistente_funciones",
+      "breakpoints": true
     }
   ]
 }

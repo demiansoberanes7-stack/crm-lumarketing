@@ -6,9 +6,9 @@
 | Qué | Cuántas |
 | --- | --- |
 | Pantallas | 106 |
-| Direcciones de API | 413 |
-| Tablas declaradas en `schema.ts` | 192 |
-| Migraciones registradas | 192 (última: `0201_google_conversion`, `when` 1798700000058) |
+| Direcciones de API | 415 |
+| Tablas declaradas en `schema.ts` | 194 |
+| Migraciones registradas | 194 (última: `0204_asistente_funciones`, `when` 1798700000061) |
 | Procesos de fondo | 27 |
 | Variables de entorno | 93 |
 
@@ -485,6 +485,7 @@
 
 | Dirección | Métodos | Acceso |
 | --- | --- | --- |
+| `/api/inicio/acciones/[id]` | POST | Sesión |
 | `/api/inicio/command` | POST | Sesión |
 | `/api/inicio/pendientes` | GET | Sesión |
 
@@ -745,6 +746,7 @@
 | `/api/settings/ai/backup` | GET, PUT, PATCH, DELETE | Propietario |
 | `/api/settings/ai/test` | POST | Propietario |
 | `/api/settings/ai/usage` | GET | Propietario |
+| `/api/settings/assistant` | GET, PUT | Propietario |
 | `/api/settings/avatar` | PATCH | Sesión |
 | `/api/settings/branding` | GET, PUT | Administración |
 | `/api/settings/branding/favicon` | PUT, DELETE | Administración |
@@ -913,6 +915,8 @@
 | `alert_rule` | `alertRule` |  |
 | `alert_rule_state` | `alertRuleState` | Último aviso de una regla sobre un mismo registro. |
 | `app_event` | `appEvent` | Registro durable de eventos y cola del motor de reglas. |
+| `assistant_action` | `assistantAction` | Lo que la IA de apoyo propuso o hizo, a petición de quién y cómo terminó. |
+| `assistant_capability` | `assistantCapability` | Qué puede hacer la IA de apoyo en este negocio. |
 | `attribution_event` | `attributionEvent` | Eventos de atribución first/last touch por contacto. |
 | `audit_event` | `auditEvent` | Quién hizo qué, sobre qué y qué decía antes. |
 | `automation_execution` | `automationExecution` | Durable follow-up queue and source of truth for automation metrics. |
