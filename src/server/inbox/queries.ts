@@ -121,6 +121,8 @@ export type ConversationFilters = {
   stage?: string;
   advisor?: string;
   filter?: "unread" | "waiting";
+  /** Con actividad desde esta fecha. Solo la usa el servidor MCP. */
+  updatedAfter?: Date;
 };
 
 export type ConversationPage = {
@@ -255,6 +257,7 @@ export async function listConversationPage(
         page.contactId ? eq(schema.contact.id, page.contactId) : undefined,
         direct ? undefined : personFilters(filters),
         !direct && filters.channel ? eq(schema.conversation.channel, filters.channel) : undefined,
+        !direct && filters.updatedAfter ? sql`${sortAtSql()} >= ${filters.updatedAfter.toISOString()}::timestamp` : undefined,
         !direct && filters.filter === "unread" ? sql`${unreadSql()} > 0` : undefined,
         !direct && filters.filter === "waiting" ? sql`${lastDirectionSql()} = 'in'` : undefined,
         page.cursor

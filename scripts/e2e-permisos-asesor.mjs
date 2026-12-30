@@ -180,12 +180,14 @@ check("borrar un abono devuelve el saldo", res.status === 200, res.text);
 const mcpClient = "https://chatgpt.com/oauth/client.json";
 const mcpRedirect = "https://chatgpt.com/connector_platform_oauth_redirect";
 const verifier = randomBytes(32).toString("base64url");
+// Los permisos detallados, que abren las herramientas con las que se busca lo ajeno.
+const detailed = ["profile", "contacts", "pipeline", "quotes", "catalog", "metrics", "conversations", "email", "settings"].map((name) => `crm.${name}.read`);
 const authorizeUrl = `/oauth/authorize?${new URLSearchParams({
-  client_id: mcpClient, redirect_uri: mcpRedirect, response_type: "code", state: "e2e",
+  client_id: mcpClient, redirect_uri: mcpRedirect, response_type: "code", state: "e2e", scope: detailed.join(" "),
   resource: `${BASE}/mcp`, code_challenge_method: "S256",
   code_challenge: createHash("sha256").update(verifier).digest("base64url"),
 })}`;
-const decide = (session, decision, site = "same-origin") => session.form(authorizeUrl, { decision }, { "sec-fetch-site": site });
+const decide = (session, decision, site = "same-origin") => session.form(authorizeUrl, [["decision", decision], ...detailed.map((scope) => ["scope", scope])], { "sec-fetch-site": site });
 const connect = async (session) => {
   const location = new URL((await decide(session, "allow")).location);
   const token = await fetch(`${BASE}/oauth/token`, {
@@ -199,7 +201,10 @@ const connect = async (session) => {
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }),
     });
     const text = await r.text();
-    return { status: r.status, text, result: r.ok ? JSON.parse(text).result : null };
+    // La respuesta llega como JSON o como un único evento.
+    const data = /^data: (.*)$/m.exec(text)?.[1] ?? text;
+    const answer = r.ok ? JSON.parse(data) : {};
+    return { status: r.status, text, result: answer.result ?? null, error: answer.error ?? null };
   };
   return { call, scope: token.scope, run: (name, args) => call("actions_run", { name, args }) };
 };
@@ -234,7 +239,7 @@ for (const [label, action] of [
   ["cuentas de correo", () => iaMaria.run("email.accounts", {})],
 ]) {
   const out = await action();
-  check(`la IA de la asesora no abre ${label}`, out.result?.isError === true && !out.text.includes("Rogelio"), out.text);
+  check(`la IA de la asesora no abre ${label}`, (out.result?.isError === true || /not found/.test(out.error?.message ?? "")) && !out.text.includes("Rogelio"), out.text);
 }
 check("la IA de la dueña abre la cotización", (await iaDuena.run("quotes.get", { quoteId: ajenaCotId })).text.includes("AJENO"), ajenaCot);
 

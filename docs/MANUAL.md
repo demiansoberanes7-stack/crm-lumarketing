@@ -282,7 +282,7 @@ direcciones, sus métodos y quién entra están en la [referencia](REFERENCIA.md
 | `/api/connect/v1/...` | WordPress y otros sistemas | Llave de API del negocio |
 | `/api/lumark-connect/v1/...` | La web de propiedades | Dirección registrada, y clave para el panel |
 | `/api/bot/...` | Un robot externo | `BOT_API_KEY` |
-| `/mcp` | Asistentes de IA | OAuth, con permiso en pantalla. Ver [mcp.md](mcp.md) |
+| `/mcp` | Asistentes de IA | OAuth con permiso en pantalla, o token personal de «Mi cuenta». Ver [README-MCP](../README-MCP.md) |
 
 | Código | Significa | Qué hacer |
 | --- | --- | --- |
@@ -467,7 +467,7 @@ revisiones y únela. Si traía una migración, lee antes
 | [capacidad-maxima](capacidad-maxima.md) | Cuántos negocios y personas aguanta, y cuándo crecer | Medición del 25 de diciembre |
 | [diagnostico-evolucion](diagnostico-evolucion.md) | Revisión previa a las funciones nuevas | Diagnóstico |
 | [notas-de-voz](notas-de-voz.md) | Audios y transcripción | Vigente |
-| [mcp](mcp.md) y [mcp-setup](mcp-setup.md) | Asistentes de IA | Vigentes |
+| [README-MCP](../README-MCP.md), [mcp](mcp.md) y [mcp-setup](mcp-setup.md) | Asistentes de IA | Vigentes |
 | [agenda-conectores](agenda-conectores.md), [atribucion-capi](atribucion-capi.md), [mercado-libre](mercado-libre.md), [copiloto-agente](copiloto-agente.md) | Módulos opcionales | Guías por módulo |
 | [ADR 001](adr-001-canales-opcionales.md), [002](adr-002-conectores-de-agenda.md), [003](adr-003-canal-web-multi-instancia.md) | Decisiones de arquitectura | Vigentes |
 | [capacitacion-arveo-crm](capacitacion-arveo-crm/README.md) | Curso y manual de usuario con capturas | Vigente |

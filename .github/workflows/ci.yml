@@ -142,6 +142,10 @@ jobs:
       FUNCIONES_NUEVAS: "todas"
       NOTIFICATIONS: "on"
       ATRIBUCION: "on"
+      # Apagadas por defecto; aquí se encienden para scripts/e2e-mcp.mjs.
+      MCP_WRITE_ENABLED: "true"
+      MCP_SEND_ENABLED: "true"
+      MCP_DCR_ENABLED: "true"
       MEDIA_DIR: /tmp/crm-media
       OSV_BASE_URL: http://127.0.0.1:4012
       # El servicio de avisos del celular, simulado por scripts/e2e-avisos-rapidos.mjs.
@@ -235,6 +239,9 @@ jobs:
       - name: entrar y contestar en la Bandeja
         if: ${{ !cancelled() }}
         run: $RECORRIDO scripts/e2e-bandeja.mjs
+
+      - name: Asistentes de IA (MCP)
+        run: $RECORRIDO scripts/e2e-mcp.mjs
       - name: formularios de Meta en Prospectos
         if: ${{ !cancelled() }}
         run: $RECORRIDO scripts/e2e-formularios-meta.mjs

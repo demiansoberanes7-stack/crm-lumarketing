@@ -1,4 +1,7 @@
 const LABELS: Record<string, string> = {
+  "crm:read": "Ver contactos, conversaciones, oportunidades, tareas, cotizaciones, inventario y cifras",
+  "crm:write": "Crear y cambiar contactos, notas, tareas y conversaciones",
+  "crm:send": "Enviar mensajes reales a tus clientes",
   "crm.profile.read": "Tu nombre y correo",
   "crm.contacts.read": "Contactos",
   "crm.pipeline.read": "Embudo de ventas",
@@ -19,6 +22,9 @@ const LABELS: Record<string, string> = {
   "crm.email.send": "Enviar correos",
   "crm.audit.read": "Bitácora de acciones",
 };
+
+/** Enviar nunca se da por accidente: la persona tiene que marcarlo. */
+export const needsOptIn = (scope: string): boolean => scope === "crm:send" || scope.endsWith(".send") || scope.endsWith(".delete");
 
 /** Permiso en palabras de la persona; uno sin traducir se muestra tal cual, nunca se oculta. */
 export function scopeLabel(scope: string): string {

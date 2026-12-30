@@ -1,4 +1,4 @@
-import { z } from "zod/v3";
+import { z } from "zod";
 import {
   actionKindEnabled,
   type McpActionKind,
@@ -94,57 +94,10 @@ export function isActionAvailable(
   return actionKindEnabled(action.kind) && principal.scopes.has(action.scope);
 }
 
-/* ---------------------------------------------------------------------------
- * Zod → JSON Schema (subconjunto que usan las acciones).
- * `actions_describe` lo sirve al LLM para saber qué argumentos pedir.
- * ------------------------------------------------------------------------ */
-
 type JsonSchema = Record<string, unknown>;
 
+/** Esquema que `actions_describe` le da al asistente para saber qué pedir. */
 export function zodToInputSchema(schema: z.ZodTypeAny): JsonSchema {
-  return convert(schema) ?? {};
-
-  function convert(value: z.ZodTypeAny): JsonSchema | null {
-    if (value instanceof z.ZodEffects) return convert(value._def.schema);
-    if (value instanceof z.ZodOptional) return convert(value._def.innerType);
-    if (value instanceof z.ZodNullable) return convert(value._def.innerType);
-    if (value instanceof z.ZodDefault) return convert(value._def.innerType);
-    if (value instanceof z.ZodObject) {
-      const shape = value.shape as Record<string, z.ZodTypeAny>;
-      const properties: Record<string, JsonSchema> = {};
-      const required: string[] = [];
-      for (const [key, field] of Object.entries(shape)) {
-        properties[key] = convert(field) ?? {};
-        const optional =
-          field instanceof z.ZodOptional ||
-          field instanceof z.ZodNullable ||
-          field instanceof z.ZodDefault;
-        if (!optional) required.push(key);
-      }
-      return {
-        type: "object",
-        properties,
-        ...(required.length > 0 ? { required } : {}),
-      };
-    }
-    if (value instanceof z.ZodString) return { type: "string" };
-    if (value instanceof z.ZodNumber) return { type: "number" };
-    if (value instanceof z.ZodBoolean) return { type: "boolean" };
-    if (value instanceof z.ZodEnum) return { type: "string", enum: [...value._def.values] };
-    if (value instanceof z.ZodArray) {
-      return { type: "array", items: convert(value._def.type) ?? {} };
-    }
-    if (value instanceof z.ZodLiteral) return { const: value._def.value };
-    if (value instanceof z.ZodRecord) return { type: "object" };
-    if (value instanceof z.ZodUnion) {
-      const options = value._def.options as z.ZodTypeAny[];
-      const enums = options
-        .filter((option) => option instanceof z.ZodEnum)
-        .flatMap((option) => (option as z.ZodEnum<[string]>)._def.values);
-      if (enums.length === options.length) return { type: "string", enum: [...new Set(enums)] };
-      return { anyOf: options.map((option) => convert(option) ?? {}) };
-    }
-    if (value instanceof z.ZodUnknown || value instanceof z.ZodAny) return {};
-    return null;
-  }
+  const { $schema: _, ...rest } = z.toJSONSchema(schema, { io: "input", unrepresentable: "any" }) as JsonSchema;
+  return rest;
 }

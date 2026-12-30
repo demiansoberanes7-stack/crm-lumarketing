@@ -1,4 +1,6 @@
-# MCP del CRM
+# MCP del CRM: permisos detallados y acciones
+
+> Para conectar un asistente empieza en [README-MCP.md](../README-MCP.md).
 
 ## Estado actual
 
@@ -64,8 +66,8 @@ respuesta de cada canal.
 | admin | `MCP_ADMIN_ENABLED=true` | `crm.audit.read` | `list_audit`, `admin.audit_list` (bitácora de acciones MCP) |
 
 Toda acción no-lectura exige además rol `owner` en la organización y queda
-auditada en la tabla `mcp_action_audit` (organización, usuario, cliente OAuth,
-acción, entrada y resultado, truncados). La retención se controla con
+auditada en la tabla `mcp_action_audit` (organización, usuario, cliente, acción y
+resultado; de la entrada solo IDs y tamaños, nunca textos). Las consultas también quedan. La retención se controla con
 `MCP_AUDIT_RETENTION_DAYS` (180 por defecto). El mantenimiento in-process
 (`src/server/mcp/maintenance.ts`) poda cada hora códigos, tokens caducados,
 auditoría vieja y clientes DCR muertos; se desactiva con
@@ -75,12 +77,11 @@ auditoría vieja y clientes DCR muertos; se desactiva con
 acción ni herramienta para leer o escribir secretos; siguen viviendo solo en
 la UI del CRM.
 
-El endpoint MCP exige OAuth para toda petición: sin token responde `401` con
-`WWW-Authenticate: Bearer resource_metadata="..."`, que es lo que ChatGPT usa
-para iniciar el flujo de autorización. La autorización soporta **CIMD** (Client
-ID Metadata Document, `client_id_metadata_document_supported: true`) y, como
-respaldo, **DCR** (Dynamic Client Registration, apagado por defecto tras
-`MCP_DCR_ENABLED=true`). No se implementa OIDC (`id_token`/`userinfo`).
+Todo asistente entra con OAuth 2.1 o con un token personal, y recibe tres permisos: `crm:read`,
+`crm:write` y `crm:send`. Conexión, permisos, herramientas `crm_*`, variables y límites están en
+[README-MCP.md](../README-MCP.md). Lo de esta página son los permisos **detallados**
+(`crm.contacts.read`…), que se conservan para quien ya los pide: con ellos se ven las
+herramientas y meta-herramientas de arriba. No se implementa OIDC (`id_token`/`userinfo`).
 
 ## Prueba local
 
@@ -111,24 +112,6 @@ comprobar que:
 2. Tras autorizar, la inicialización termina correctamente.
 3. Aparecen las herramientas CRM (`health_check`, `list_contacts`, etc.).
 4. `health_check` devuelve `status: "ok"` y `readOnly: true`.
-
-## Conexión con ChatGPT (registro manual)
-
-ChatGPT descubre el servidor en `https://crm.lumarketing.digital/mcp` y su OAuth
-en `/.well-known/oauth-protected-resource`. Para el alta manual de OAuth usa
-estos valores:
-
-| Campo | Valor |
-|---|---|
-| Método de registro | CIMD (o DCR si el formulario lo exige y `MCP_DCR_ENABLED=true`) |
-| Client ID | `https://chatgpt.com/oauth/client.json` |
-| Client Secret | *(vacío — cliente público)* |
-| Callback / Redirect URL | `https://chatgpt.com/connector_platform_oauth_redirect` |
-| Authorization URL | `https://crm.lumarketing.digital/oauth/authorize` |
-| Token URL | `https://crm.lumarketing.digital/oauth/token` |
-| Registration URL | `https://crm.lumarketing.digital/oauth/register` (solo con DCR) |
-| Scopes | `crm.profile.read crm.contacts.read crm.metrics.read` |
-| OIDC | No |
 
 ## Conexión temporal con ChatGPT (túnel)
 
@@ -170,7 +153,6 @@ MCP_AUDIT_RETENTION_DAYS=180
 MCP_MAINTENANCE_ENABLED=true
 # Respaldo opcional si el cliente no usa CIMD:
 MCP_DCR_ENABLED=false
-MCP_DCR_ALLOWED_HOSTS=chatgpt.com
 ```
 
 En una instalación detrás de túnel, `MCP_RESOURCE_URL` debe ser el recurso MCP

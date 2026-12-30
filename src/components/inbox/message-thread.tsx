@@ -306,6 +306,11 @@ export function MessageThread({ messages }: { messages: MessageDto[] }) {
                       <CalendarClock className="h-3 w-3" strokeWidth={1.7} aria-hidden />
                     </span>
                   )}
+                  {m.origin === "mcp" && (
+                    <span className="inline-flex text-[10px] font-medium text-text-3" title="Lo envió un asistente de IA conectado, con permiso de una persona del equipo">
+                      Asistente
+                    </span>
+                  )}
                   {m.origin === "manual" && (
                     <span
                       className="inline-flex items-center gap-0.5 text-[10px] font-medium text-text-3"

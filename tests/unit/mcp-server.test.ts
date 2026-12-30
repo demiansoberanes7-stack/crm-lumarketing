@@ -1,7 +1,10 @@
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { Client } from "@modelcontextprotocol/client";
+import { InMemoryTransport } from "@modelcontextprotocol/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createMcpServer } from "@/server/mcp/server";
+import { withMcpPrincipal } from "@/server/mcp/context";
+import { CRM_TOOLS } from "@/server/mcp/crm-tools";
+import type { McpPrincipal } from "@/server/mcp/oauth";
+import { createMcpServer, requiredScope } from "@/server/mcp/server";
 
 /**
  * Verifica qué herramientas anuncia el servidor MCP por tier, sin tocar la
@@ -127,5 +130,68 @@ describe("meta-herramientas sin token", () => {
       const content = result.content as Array<{ type: string; text: string }>;
       expect(content[0]?.text).toMatch(/Authentication required/);
     });
+  });
+});
+
+describe("herramientas crm_* para cualquier asistente", () => {
+  const principal = (...scopes: string[]): McpPrincipal => ({
+    userId: "u", organizationId: "o", role: "owner", clientId: "c", tokenId: "t", scopes: new Set(scopes),
+  });
+  const listFor = (who: McpPrincipal) => withMcpPrincipal(who, async () => {
+    let tools: Awaited<ReturnType<Client["listTools"]>>["tools"] = [];
+    await withServer(async (client) => { tools = (await client.listTools()).tools; });
+    return tools;
+  });
+  const reader = ["crm:read", "crm.quotes.read", "crm.catalog.read", "crm.metrics.read"];
+
+  it("con solo lectura no se anuncia nada que cambie o envíe", async () => {
+    process.env.MCP_WRITE_ENABLED = "true";
+    process.env.MCP_SEND_ENABLED = "true";
+    const tools = await listFor(principal(...reader));
+    expect(tools.map((tool) => tool.name).sort()).toEqual([
+      "crm_get_contact", "crm_get_conversation", "crm_get_current_user", "crm_list_conversations", "crm_list_deals", "crm_list_members",
+      "crm_list_messages", "crm_list_tasks", "crm_search_contacts", "get_commercial_metrics", "health_check", "list_catalog", "list_quotes",
+    ]);
+    expect(tools.every((tool) => tool.annotations?.readOnlyHint)).toBe(true);
+  });
+
+  it("escribir y enviar necesitan su permiso y su bandera", async () => {
+    const all = principal(...reader, "crm:write", "crm:send");
+    expect((await listFor(all)).some((tool) => ["crm_create_contact", "crm_send_message"].includes(tool.name))).toBe(false);
+    process.env.MCP_WRITE_ENABLED = "true";
+    process.env.MCP_SEND_ENABLED = "true";
+    const names = (await listFor(all)).map((tool) => tool.name);
+    for (const tool of CRM_TOOLS) expect(names).toContain(tool.name);
+    expect((await listFor(principal(...reader, "crm:write"))).some((tool) => tool.name === "crm_send_message")).toBe(false);
+  });
+
+  it("ninguna borra ni manda a varios, y enviar avisa que es real", () => {
+    expect(CRM_TOOLS.some((tool) => /delete|remove|broadcast|sql|query|http/.test(tool.name))).toBe(false);
+    for (const tool of CRM_TOOLS.filter((item) => item.name.startsWith("crm_send_"))) {
+      expect(tool.description).toMatch(/MENSAJE REAL/);
+      expect(tool.destructive).toBe(true);
+      expect(tool.input.safeParse({ conversation_id: "cv_1", text: "hola", template_name: "x", language: "es" }).success).toBe(false);
+      expect(Object.keys(tool.input.shape)).toContain("idempotency_key");
+      expect(Object.keys(tool.input.shape).some((key) => /ids$|recipients|contacts/.test(key))).toBe(false);
+    }
+  });
+
+  it("los argumentos se validan: tipos, topes y campos que no existen", () => {
+    const input = (name: string) => CRM_TOOLS.find((tool) => tool.name === name)!.input;
+    expect(input("crm_list_conversations").parse({})).toEqual({ limit: 20 });
+    expect(input("crm_list_conversations").safeParse({ limit: 51 }).success).toBe(false);
+    expect(input("crm_list_conversations").safeParse({ channel: "fax" }).success).toBe(false);
+    expect(input("crm_list_conversations").safeParse({ updated_after: "ayer" }).success).toBe(false);
+    expect(input("crm_list_messages").safeParse({ conversation_id: "cv_1", limit: 101 }).success).toBe(false);
+    expect(input("crm_update_contact").safeParse({ contact_id: "ct_1", organization_id: "otro" }).success).toBe(false);
+    expect(input("crm_create_contact").safeParse({ name: "Ana", email: "no-es-correo" }).success).toBe(false);
+  });
+
+  it("dice qué permiso falta, solo de lo que está encendido", () => {
+    expect(requiredScope("crm_list_messages")).toBe("crm:read");
+    expect(requiredScope("crm_send_message")).toBeNull();
+    process.env.MCP_SEND_ENABLED = "true";
+    expect(requiredScope("crm_send_message")).toBe("crm:send");
+    expect(requiredScope("inventada")).toBeNull();
   });
 });

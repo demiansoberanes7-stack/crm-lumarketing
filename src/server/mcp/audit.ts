@@ -5,9 +5,9 @@ import { mcpActionAudit } from "@/lib/db/schema";
 import type { McpActionKind, McpPrincipal } from "@/server/mcp/oauth";
 
 /**
- * Persistencia de trazabilidad: cada acción MCP de escritura/borrado/envío
- * queda en `mcp_action_audit` (borrada en cascada con la organización). Nunca
- * lanza: una tabla caída no debe tumbar una operación ya ejecutada.
+ * Persistencia de trazabilidad: cada llamada MCP queda en `mcp_action_audit`
+ * (borrada en cascada con la organización), también las consultas. Nunca lanza:
+ * una tabla caída no debe tumbar una operación ya ejecutada.
  */
 
 const MAX_INPUT_CHARS = 2000;
@@ -24,6 +24,21 @@ export type McpAuditEntry = {
   resultSummary?: string;
 };
 
+const SAFE_KEY = /(^|_)ids?$|Ids?$|^(status|channel|stage|limit|cursor|currency|priority|domain|kind|period|language|template_name|handled_by|assigned_to|updated_after|due_at)$/;
+
+/**
+ * Qué se pidió, sin guardar qué decía: de un mensaje, una nota, un nombre o un
+ * teléfono queda solo cuántos caracteres traía.
+ */
+export function redactInput(value: unknown, key = ""): unknown {
+  if (typeof value === "string") return SAFE_KEY.test(key) ? value : `[${value.length} caracteres]`;
+  if (Array.isArray(value)) return value.map((item) => redactInput(item, key));
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).map(([name, item]) => [name, redactInput(item, name)]));
+  }
+  return value;
+}
+
 function safeJson(value: unknown, max: number): string | null {
   if (value === undefined || value === null) return null;
   try {
@@ -36,8 +51,7 @@ function safeJson(value: unknown, max: number): string | null {
 }
 
 export async function recordMcpAction(entry: McpAuditEntry): Promise<void> {
-  if (entry.kind === "read") return;
-  if (entry.status === "ok") {
+  if (entry.status === "ok" && entry.kind !== "read") {
     await recordAudit({
       organizationId: entry.principal.organizationId, actorUserId: entry.principal.userId, actorRole: "asistente",
       module: "Copiloto", action: entry.kind === "delete" ? "eliminar" : entry.kind === "send" ? "enviar" : "cambiar",
@@ -57,7 +71,7 @@ export async function recordMcpAction(entry: McpAuditEntry): Promise<void> {
         kind: entry.kind,
         scope: entry.scope,
         status: entry.status,
-        input: safeJson(entry.input, MAX_INPUT_CHARS),
+        input: safeJson(redactInput(entry.input), MAX_INPUT_CHARS),
         resultSummary: entry.resultSummary?.slice(0, MAX_SUMMARY_CHARS) ?? null,
       });
   } catch (error) {
