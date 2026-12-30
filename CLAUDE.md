@@ -31,10 +31,11 @@ externas: el trabajo en segundo plano (agente, Laboratorio) es in-process.
 
 | Quieres cambiar… | Toca… |
 |---|---|
+| Cualquier función con IA | Empieza por [docs/ia-y-sistema.md](docs/ia-y-sistema.md): qué ve y hace cada IA, reglas del negocio y diseño del asistente completo |
 | El cerebro/proveedor LLM | `src/lib/ai/` (adaptador OpenRouter-compatible, `chatJson<T>`) · IA de respaldo: `src/server/ai/backup.ts` |
 | Cualquier llamada a un servicio externo | `src/server/providers/fetch.ts` (única puerta) · registro en `src/lib/providers/catalog.ts` · panel `src/server/providers/monitor.ts` · guía: [docs/integraciones.md](docs/integraciones.md) |
 | El comportamiento/prompt del agente | `src/server/ai/prompts.ts` |
-| El Copiloto (IA de consulta, solo lectura) | `src/lib/copilot-config.ts` · `src/server/copilot-context.ts` · guía: [docs/copiloto-agente.md](docs/copiloto-agente.md) |
+| El Copiloto (IA de consulta, solo lectura) y las órdenes de Inicio | `src/server/inicio/commands.ts` · `src/lib/copilot-config.ts` · `src/server/copilot-context.ts` · guía: [docs/copiloto-agente.md](docs/copiloto-agente.md) |
 | Las acciones que puede tomar el agente | `src/server/ai/actions.ts` + ejecución en `src/server/ai/pipeline.ts` |
 | Las personas o el juez del Laboratorio | `src/server/lab/personas.ts` · `src/server/lab/judge.ts` |
 | El canal WhatsApp (Graph API) | `src/lib/meta/` (cliente único) + `src/server/whatsapp/` |
