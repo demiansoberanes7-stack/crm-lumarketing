@@ -2,7 +2,7 @@ import { desc, eq, isNull, sql } from "drizzle-orm";
 import { apiError } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
-import { siteOrigin, type SiteSettings } from "@/lib/global-channel/settings";
+import { sameSite, type SiteSettings } from "@/lib/global-channel/settings";
 import { requestClientKey } from "@/lib/http/body";
 import { checkDistributedRateLimit } from "@/lib/rate-limit";
 import { logChannelEvent, type ChannelContext, type GlobalChannelRow } from "./authorize";
@@ -23,7 +23,7 @@ async function channelByOrigin(origin: string | null): Promise<GlobalChannelRow 
   const rows = await getDb().select().from(schema.globalChannel)
     .where(isNull(schema.globalChannel.revokedAt))
     .orderBy(desc(schema.globalChannel.createdAt));
-  return rows.find((row) => siteOrigin(row.siteUrl) === origin) ?? null;
+  return rows.find((row) => sameSite(row.siteUrl, origin)) ?? null;
 }
 
 function withCors(response: Response, origin: string): Response {

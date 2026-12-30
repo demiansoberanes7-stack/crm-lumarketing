@@ -15,11 +15,26 @@ export function siteOrigin(value: string): string | null {
   }
 }
 
+/**
+ * Mismo sitio con y sin «www.»: el navegador manda uno u otro según cómo esté
+ * puesto el dominio, y quien lo escribe en Ajustes no tiene por qué saberlo.
+ */
+export function sameSite(a: string, b: string): boolean {
+  const key = (value: string) => siteOrigin(value)?.replace(/^(https?:\/\/)www\./, "$1") ?? null;
+  return key(a) !== null && key(a) === key(b);
+}
+
+/** Lo que se escribe en Ajustes. «mi-sitio.com» se entiende como https. */
+export const siteUrlSchema = z.preprocess(
+  (value) => withHttps(value),
+  z.url({ protocol: /^https?$/, error: "Escribe la dirección completa, con https://" }).max(1024)
+).transform(siteAddress);
+
 /** «instagram.com/negocio» se entiende como https; un esquema escrito se respeta y se valida. */
-const withHttps = (value: unknown) => {
+function withHttps(value: unknown): unknown {
   const text = typeof value === "string" ? value.trim() : value;
   return typeof text === "string" && /^[\w-]+(\.[\w-]+)+(\/|\?|$)/.test(text) ? `https://${text}` : text;
-};
+}
 const httpsUrl = (message: string) => z.preprocess(withHttps, z.url({ protocol: /^https$/, error: message }).max(1024));
 const optionalUrl = (message: string) => z.union([z.literal(""), httpsUrl(message)]).default("");
 

@@ -49,5 +49,6 @@ negocios a propósito, y una excepción sin límites escritos acaba copiándose.
 - La pausa y los cambios de selección se ven en la siguiente visita a la web.
   Un cambio en el catálogo tarda hasta 30 segundos.
 - Si el CRM no responde, la web no muestra propiedades y ofrece WhatsApp.
-- Cada origen admite una sola conexión vigente.
+- Cada origen admite una sola conexión vigente. Con y sin «www.» es el mismo sitio.
+- Si el sitio cambia de dominio, «Cambiar dirección» en Monitoreo web mueve la conexión sin crear otra.
 - Otra lectura entre negocios necesita su propia decisión: esta no la autoriza.
