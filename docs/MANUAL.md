@@ -454,6 +454,7 @@ revisiones y únela. Si traía una migración, lee antes
 | [AGENTS.md](../AGENTS.md) | Reglas oficiales para agentes y personas que modifican el código | Vigente |
 | [CLAUDE.md](../CLAUDE.md) | Mapa detallado del código | Vigente |
 | [integraciones](integraciones.md) | Cada proveedor externo, sus contratos y cómo sustituirlo | Vigente |
+| [ia-y-sistema](ia-y-sistema.md) | Cómo se comunica cada IA con el CRM y diseño del asistente completo | Vigente; las secciones 7 a 10 son propuesta |
 | [infraestructura](infraestructura.md) | Tareas de fondo, flujos, vigilancia y recuperación | Vigente |
 | [permisos](permisos.md) | Roles | Vigente |
 | [publicar-y-regresar](publicar-y-regresar.md) | Publicar y volver atrás | Vigente |
