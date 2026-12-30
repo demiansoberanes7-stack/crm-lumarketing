@@ -1,4 +1,4 @@
-import { notifySoon } from "@/server/notifications/events";
+import { notifySoon, recordEvent } from "@/server/notifications/events";
 import { and, eq, gte, ne, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
@@ -432,7 +432,7 @@ async function ingestManualEcho(
     .where(eq(schema.conversation.id, conversation.id));
 
   // Pausa automática de la IA, idempotente y atómica (solo si no hay handoff).
-  await db
+  const paused = await db
     .update(schema.conversation)
     .set({
       aiEnabled: false,
@@ -445,7 +445,12 @@ async function ingestManualEcho(
         eq(schema.conversation.id, conversation.id),
         sql`${schema.conversation.handoffAt} is null`
       )
-    );
+    )
+    .returning({ id: schema.conversation.id });
+  // Si la IA ya estaba apagada a mano, ese aviso ya salió.
+  if (paused.length > 0 && conversation.aiEnabled) {
+    void recordEvent({ organizationId, type: "conversation.handoff", subject: { type: "conversation", id: conversation.id }, data: { reason: "manual_reply" }, actorUserId: null });
+  }
   console.log(
     `[webhook] respuesta manual del dueño en ${conversation.id} — IA pausada (manual_reply)`
   );

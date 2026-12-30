@@ -1373,6 +1373,13 @@
       "when": 1798700000062,
       "tag": "0205_asistente_funciones",
       "breakpoints": true
+    },
+    {
+      "idx": 197,
+      "version": "7",
+      "when": 1798700000063,
+      "tag": "0206_seguimiento_humano",
+      "breakpoints": true
     }
   ]
 }

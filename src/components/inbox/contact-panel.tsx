@@ -305,9 +305,9 @@ export function ContactPanel({
                 aria-checked={aiActive}
                 aria-label="IA en esta conversación"
                 onClick={() => {
-                  void onPatchConversation({
-                    aiEnabled: !conversation.aiEnabled,
-                  });
+                  // Encender quita también la pausa por atención humana: sin eso
+                  // el interruptor se movía y la IA seguía callada.
+                  void onPatchConversation(aiActive ? { aiEnabled: false } : { reactivate: true });
                 }}
                 className={cn(
                   "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full px-0.5 transition-colors after:absolute after:-inset-x-2 after:-inset-y-3 after:content-['']",

@@ -303,7 +303,7 @@ const TITLES: Record<EventType, string> = {
   "post.failed": "No salió la publicación",
   "team.joined": "Se unió al equipo",
   "conversation.unanswered": "Espera respuesta",
-  "conversation.handoff": "Markitos pide una persona",
+  "conversation.handoff": "Seguimiento humano a",
   "message.failed": "No se pudo enviar un mensaje",
   "quote.accepted": "Cotización aceptada",
   "quote.rejected": "Cotización rechazada",
@@ -331,5 +331,7 @@ const TITLES: Record<EventType, string> = {
 };
 
 export function composeTitle(type: EventType, subject: Subject): string {
-  return (subject.label ? `${TITLES[type]}: ${subject.label}` : TITLES[type]).slice(0, 200);
+  // «Seguimiento humano a Ana»: se lee de corrido, sin dos puntos.
+  const joint = type === "conversation.handoff" ? " " : ": ";
+  return (subject.label ? `${TITLES[type]}${joint}${subject.label}` : TITLES[type]).slice(0, 200);
 }

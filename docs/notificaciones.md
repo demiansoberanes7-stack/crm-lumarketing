@@ -29,7 +29,7 @@ La lista completa es `EVENTS` en `src/lib/notifications/catalog.ts`; las pantall
 | Módulo | Eventos |
 | --- | --- |
 | Prospectos y clientes | contacto asignado, prospecto nuevo, cliente nuevo, cumpleaños, cambios de prioridad, monto y etapa, ganado, perdido, sin seguimiento, cliente en riesgo |
-| Bandeja | mensaje nuevo, sin respuesta, la IA pide una persona, mensaje sin enviar, correo nuevo, comentario nuevo, reseña de Google |
+| Bandeja | mensaje nuevo, sin respuesta, la IA se apagó (seguimiento humano), mensaje sin enviar, correo nuevo, comentario nuevo, reseña de Google |
 | Inventario | propiedad por aprobar, producto agotado en una sucursal |
 | Insumos | por terminarse (llegó a su mínimo), agotado, elaboración registrada |
 | Cotizaciones y contratos | contrato guardado; cotización enviada, aceptada, rechazada, por vencer, vencida |
@@ -45,6 +45,13 @@ La lista completa es `EVENTS` en `src/lib/notifications/catalog.ts`; las pantall
 
 Nacen apagados, porque pueden sonar mucho: elaboración, correo nuevo, comentario nuevo, contrato guardado, tarea terminada,
 alguien entró al CRM, prospecto perdido y cotización enviada. Se encienden en Ajustes → Notificaciones → Reglas.
+
+## Seguimiento humano
+
+«Seguimiento humano a {nombre}» sale cada vez que la IA deja de contestar una conversación: el cliente pidió una persona,
+la IA no pudo, alguien movió el interruptor (en la bandeja o por MCP) o el dueño respondió desde su teléfono. Va al
+responsable de la conversación, o a los administradores si no tiene, e incluye a quien la apagó. No espera entre avisos.
+Si ya estaba apagada no se repite, y no sale en chats de prueba, comentarios ni reseñas de Google.
 
 ## Recordatorios
 
