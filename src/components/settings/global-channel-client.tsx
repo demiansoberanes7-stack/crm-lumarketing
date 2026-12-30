@@ -54,6 +54,7 @@ export function GlobalChannelClient() {
   const [name, setName] = useState("");
   const [siteUrl, setSiteUrl] = useState("");
   const [password, setPassword] = useState("");
+  const [moving, setMoving] = useState<{ id: string; siteUrl: string } | null>(null);
   const [selected, setSelected] = useState<{ id: string; view: "contacto" | "inventario" } | null>(null);
 
   const refetch = useCallback(async () => {
@@ -102,6 +103,21 @@ export function GlobalChannelClient() {
     if (result.data.password) {
       setSecrets({ title: `Contraseña nueva de ${channel.name}`, password: result.data.password });
     }
+    void refetch();
+  }
+
+  async function changeSite(event: React.FormEvent) {
+    event.preventDefault();
+    if (!moving) return;
+    setBusy(true);
+    setError("");
+    const result = await request(`${API}/${moving.id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ action: "cambiar_direccion", siteUrl: moving.siteUrl }),
+    });
+    setBusy(false);
+    if ("error" in result) return setError(result.error);
+    setMoving(null);
     void refetch();
   }
 
@@ -178,8 +194,20 @@ export function GlobalChannelClient() {
                   <tr key={channel.id} className="border-b last:border-0" data-channel-status={channel.status}>
                     <td className="p-3">
                       <p className="font-medium">{channel.name}</p>
-                      <p className="break-all text-xs text-muted-foreground">{channel.lastOrigin ?? channel.siteUrl}</p>
+                      <p className="break-all text-xs text-muted-foreground">{channel.siteUrl}</p>
                       <p className="font-mono text-xs text-muted-foreground">{channel.keyPrefix}…</p>
+                      {moving?.id === channel.id && (
+                        <form onSubmit={(event) => void changeSite(event)} className="mt-2 min-w-56 space-y-2" data-change-site>
+                          <Label htmlFor="channel-new-url">Dirección nueva del sitio</Label>
+                          <Input id="channel-new-url" required inputMode="url" autoCapitalize="none" autoComplete="off" value={moving.siteUrl}
+                            onChange={(event) => setMoving({ id: channel.id, siteUrl: event.target.value })} placeholder="https://tu-dominio.com" />
+                          <p className="text-xs text-muted-foreground">Cámbiala cuando tu dominio ya abra la página. Se conservan las claves, el contacto y el inventario elegido.</p>
+                          <div className="flex gap-2">
+                            <Button type="submit" size="sm" disabled={busy}>Guardar</Button>
+                            <Button type="button" size="sm" variant="outline" onClick={() => setMoving(null)}>Cancelar</Button>
+                          </div>
+                        </form>
+                      )}
                     </td>
                     <td className="p-3">
                       <Badge variant={STATUS[channel.status].variant}>{STATUS[channel.status].label}</Badge>
@@ -198,6 +226,8 @@ export function GlobalChannelClient() {
                           <Button size="sm" variant="outline" disabled={busy} onClick={() => toggleView(channel.id, "inventario")}>
                             {isOpen(channel.id, "inventario") ? "Cerrar selección" : "Elegir inventario"}
                           </Button>
+                          <Button size="sm" variant="outline" disabled={busy}
+                            onClick={() => setMoving({ id: channel.id, siteUrl: channel.siteUrl })}>Cambiar dirección</Button>
                           <Button size="sm" variant="outline" disabled={busy}
                             onClick={() => void run(channel, channel.status === "activo" ? "pausar" : "reactivar")}>
                             {channel.status === "activo" ? "Pausar" : "Reactivar"}
