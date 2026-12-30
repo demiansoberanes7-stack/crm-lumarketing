@@ -34,7 +34,7 @@ Antes de crear algo, úsalo de aquí. Una segunda versión es un choque entre ag
 | --- | --- |
 | Llamar a un servicio externo | `providerFetch` en `src/server/providers/fetch.ts`; el servicio se declara en `src/lib/providers/catalog.ts` |
 | Llamar a una dirección que escribió un usuario | `outboundRequest` en `src/server/net/outbound-request.ts` |
-| Pedirle algo a la IA | `chatJson` y `chatTextStream` en `src/lib/ai` |
+| Pedirle algo a la IA | `chatJson` y `chatTextStream` en `src/lib/ai`. Antes de tocar una función con IA, lee [docs/ia-y-sistema.md](docs/ia-y-sistema.md) |
 | Meta Graph | `graphRequest` en `src/lib/meta/client.ts` |
 | Zernio | `zernioFetch` en `src/server/zernio/index.ts` |
 | WAHA | `wahaRequest` en `src/server/waha/client.ts` |
@@ -194,5 +194,6 @@ Se actualiza en la misma propuesta que el código:
 - `docs/MANUAL.md` si cambia lo que ve o hace el usuario, o cómo se opera.
 - `docs/REFERENCIA.md` con `pnpm docs:referencia`. No se edita a mano.
 - `docs/integraciones.md` y `docs/infraestructura.md` si tocas un proveedor o una tarea de fondo.
+- `docs/ia-y-sistema.md` si cambias lo que una IA ve, hace o tiene permitido.
 - `docs/BUGS.md` cuando corriges o encuentras algo que se puede publicar.
 - `.env.example` con cada variable nueva, su explicación y `REEMPLAZA_...`, nunca un valor real.

@@ -1,5 +1,9 @@
 # Copiloto y Agente: las dos superficies de IA
 
+> Panorama completo y vigente: [ia-y-sistema](ia-y-sistema.md). El Copiloto ya vive en `/inicio`, usa
+> siempre todas las fuentes que permite el rol y no tiene pantalla de ajustes propia. Las órdenes de
+> Inicio («mueve a Juan a Calificado») sí cambian datos y van por `src/server/inicio/commands.ts`.
+
 El CRM tiene **dos IAs distintas** con contratos distintos. No se confunden, no
 comparten configuración y no comparten permisos:
 
