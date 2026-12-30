@@ -243,6 +243,9 @@ jobs:
         if: ${{ !cancelled() }}
         run: $RECORRIDO scripts/e2e-bandeja.mjs
 
+      - name: lo que la IA manda del inventario
+        run: $RECORRIDO scripts/e2e-ia-inventario.mjs
+
       - name: Asistentes de IA (MCP)
         run: $RECORRIDO scripts/e2e-mcp.mjs
       - name: formularios de Meta en Prospectos

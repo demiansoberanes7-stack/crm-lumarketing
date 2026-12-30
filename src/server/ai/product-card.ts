@@ -1,3 +1,4 @@
+import { propertyAmenities } from "@/lib/property-profiling";
 import { isCoordinateKey } from "@/lib/catalog/property-specs";
 
 /**
@@ -5,6 +6,7 @@ import { isCoordinateKey } from "@/lib/catalog/property-specs";
  * nombre, precio, disponibilidad, descripción, ficha técnica y sitio.
  */
 type ProductCardInput = {
+  tipo?: string;
   name: string;
   price: number;
   currency: string;
@@ -23,6 +25,7 @@ export function stockLabel(stock: number | null): string {
 }
 
 export function renderProductCard(product: ProductCardInput): string {
+  if (product.tipo === "inmueble") return renderPropertyCard(product);
   const lines = [
     `*${product.name}*`,
     `Precio: ${formatPrice(product)}`,
@@ -30,6 +33,21 @@ export function renderProductCard(product: ProductCardInput): string {
   ];
   detailLines(lines, product);
   if (product.websiteUrl) lines.push("", `Sitio: ${product.websiteUrl}`);
+  return lines.join("\n");
+}
+
+/**
+ * Lo que la IA manda de una propiedad: la «Descripción para envío automático» que
+ * escribió el negocio y las amenidades. La descripción larga solo sale si la otra
+ * está vacía. Sin disponibilidad: si no estuviera disponible, no se manda.
+ */
+function renderPropertyCard(property: ProductCardInput): string {
+  const lines = [`*${property.name}*`, `Precio: ${formatPrice(property)}`];
+  const text = [property.shortDescription, property.description, property.longDescription].map((value) => value?.trim()).find(Boolean);
+  if (text) lines.push("", text);
+  const amenities = propertyAmenities(property);
+  if (amenities.length) lines.push("", "Amenidades:", ...amenities.map((item) => `• ${item}`));
+  if (property.websiteUrl) lines.push("", `Sitio: ${property.websiteUrl}`);
   return lines.join("\n");
 }
 

@@ -37,6 +37,7 @@ externas: el trabajo en segundo plano (agente, Laboratorio) es in-process.
 | El comportamiento/prompt del agente | `src/server/ai/prompts.ts` |
 | Qué puede hacer la IA de Inicio, sus niveles y el permiso antes de actuar | `src/lib/assistant/capabilities.ts` (catálogo y topes) · `src/server/assistant/` (`execute.ts` es la única puerta) — detrás de `asistente` en `FUNCIONES_NUEVAS` · spec: [030](specs/030-asistente/spec.md) |
 | El Copiloto (IA de consulta, solo lectura) y las órdenes de Inicio | `src/server/inicio/commands.ts` · `src/lib/copilot-config.ts` · `src/server/copilot-context.ts` · guía: [docs/copiloto-agente.md](docs/copiloto-agente.md) |
+| Lo que la IA manda y pregunta de una propiedad | `src/server/ai/product-card.ts` (ficha) · `src/lib/property-profiling.ts` (preguntas y claves) |
 | Las acciones que puede tomar el agente | `src/server/ai/actions.ts` + ejecución en `src/server/ai/pipeline.ts` |
 | Las personas o el juez del Laboratorio | `src/server/lab/personas.ts` · `src/server/lab/judge.ts` |
 | El canal WhatsApp (Graph API) | `src/lib/meta/` (cliente único) + `src/server/whatsapp/` |

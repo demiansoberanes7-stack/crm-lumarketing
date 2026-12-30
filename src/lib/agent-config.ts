@@ -99,8 +99,10 @@ export function normalizeAgentFichaFields(value: unknown): AgentFichaField[] {
 
 export function filterAgentFichaToConfiguredFields(
   ficha: Record<string, unknown>,
-  configuredFields: unknown
+  configuredFields: unknown,
+  /** Campos que se agregan solos por lo que vende el negocio. */
+  extraFields: AgentFichaField[] = []
 ): Record<string, unknown> {
-  const allowedKeys = new Set(normalizeAgentFichaFields(configuredFields).map((field) => field.key));
+  const allowedKeys = new Set([...normalizeAgentFichaFields(configuredFields), ...extraFields].map((field) => field.key));
   return Object.fromEntries(Object.entries(ficha).filter(([key]) => allowedKeys.has(key)));
 }

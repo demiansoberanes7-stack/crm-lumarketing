@@ -37,6 +37,10 @@ const baseActions = [
     item_id: z.string().min(1).optional(),
     item_ids: z.array(z.string().min(1)).min(1).max(5).optional(),
     reply: z.string().optional(),
+    /** Lo que el cliente contó en el mismo mensaje en que pidió ver opciones. */
+    ficha: z.record(z.string(), z.unknown()).optional().catch(undefined),
+    /** Cierre que pregunta lo que falta saber, en el idioma del cliente. */
+    question: z.string().max(500).optional().catch(undefined),
   }),
   z.object({
     action: z.literal("search_inventory"),

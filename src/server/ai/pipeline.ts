@@ -7,6 +7,7 @@ import { newId } from "@/lib/db/ids";
 import { descNullsLast } from "@/lib/db/order";
 import { scoped } from "@/lib/db/tenant";
 import { filterAgentFichaToConfiguredFields, normalizeAgentRules } from "@/lib/agent-config";
+import { PROPERTY_FICHA_FIELDS, profilingMessage } from "@/lib/property-profiling";
 import { ensurePipelineSchema } from "@/server/leads/pipeline-schema";
 import { ensureCatalogFichaSchema } from "@/server/catalog/ficha-schema";
 import { moveLeadToStage as moveLeadThroughHistory } from "@/server/leads/stage-history";
@@ -226,6 +227,14 @@ export async function runAgentTurn(conversationId: string): Promise<void> {
     .from(schema.catalogProduct)
     .where(eq(schema.catalogProduct.organizationId, organizationId))
     .orderBy(asc(schema.catalogProduct.name));
+  // Solo un negocio con propiedades necesita saber qué falta preguntar.
+  const sellsProperties = catalog.some((product) => product.tipo === "inmueble" && product.available);
+  const [contactRow] = sellsProperties
+    ? await db.select({ ficha: schema.contact.ficha }).from(schema.contact)
+        .where(scoped(schema.contact.organizationId, organizationId, eq(schema.contact.id, conversation.contactId))).limit(1)
+    : [];
+  const knownFicha = (contactRow?.ficha ?? {}) as Record<string, unknown>;
+  const extraFields = sellsProperties ? PROPERTY_FICHA_FIELDS : [];
   await ensureCatalogFichaSchema();
   await ensurePipelineSchema();
   const allStages = await db
@@ -305,6 +314,10 @@ export async function runAgentTurn(conversationId: string): Promise<void> {
   const nowContext = [
     `AHORA es ${dayLabelInTz(now.toISOString(), timezone, now)} (${dayIsoInTz(now, timezone)}), ${timeInTz(now.toISOString(), timezone)}, hora de ${timezone}.`,
   ];
+  const knownFacts = extraFields
+    .filter((field) => String(knownFicha[field.key] ?? "").trim())
+    .map((field) => `${field.key}: ${String(knownFicha[field.key]).slice(0, 120)}`);
+  if (knownFacts.length) nowContext.push(`DATOS QUE YA TIENES DE ESTE CLIENTE (no los vuelvas a preguntar): ${knownFacts.join(" · ")}`);
   if (agenda) {
     try {
       nowContext.push(await agendaContext(organizationId, conversationId, timezone, now));
@@ -549,7 +562,7 @@ export async function runAgentTurn(conversationId: string): Promise<void> {
     case "update_lead": {
       await appendLeadNote(organizationId, conversation.contactId, action.note);
       const ficha = action.ficha && agentRules.captureLeadData
-        ? filterAgentFichaToConfiguredFields(action.ficha, profile.fichaFields)
+        ? filterAgentFichaToConfiguredFields(action.ficha, profile.fichaFields, extraFields)
         : {};
       if (Object.keys(ficha).length > 0) {
         await upsertFicha({
@@ -562,6 +575,12 @@ export async function runAgentTurn(conversationId: string): Promise<void> {
       return;
     }
     case "send_quote": {
+      const told = action.ficha && agentRules.captureLeadData
+        ? filterAgentFichaToConfiguredFields(action.ficha, profile.fichaFields, extraFields)
+        : {};
+      if (Object.keys(told).length > 0) {
+        await upsertFicha({ organizationId, contactId: conversation.contactId, ficha: told });
+      }
       // El cliente puede preguntar por varios productos en el mismo mensaje.
       // Cada ficha sale como MENSAJE APARTE: el tope de bytes es por mensaje
       // (`capabilities.ts`) y dos fichas juntas caben mal en Instagram.
@@ -633,6 +652,17 @@ export async function runAgentTurn(conversationId: string): Promise<void> {
         await deliverReply(conversation, entry.text);
         const photo = entry.productId ? photos[entry.productId] : undefined;
         if (photo) await deliverPhoto(conversation, photo);
+      }
+
+      // Se mandaron propiedades: el último mensaje pregunta lo que falta para
+      // atender bien a esa persona. Lo escribe el modelo en el idioma del chat; si
+      // lo olvidó, sale el del sistema.
+      const properties = products.filter((product) => product.tipo === "inmueble");
+      if (properties.length > 0) {
+        const spanish = !["en", "pt", "fr"].includes(profile.responseLanguage ?? "auto");
+        const question = action.question?.trim()
+          || (spanish ? profilingMessage({ ...knownFicha, ...told }, properties, history.filter((m) => m.direction === "out").map((m) => m.text ?? "")) : "");
+        if (question) await deliverReply(conversation, question);
       }
       return;
     }
