@@ -20,6 +20,7 @@ abiertos. Esos se siguen en el manual privado del proyecto.
 | Una propiedad oculta a mano vuelve a aparecer disponible si pasa de vendida a disponible | Solo ocurre por API, no desde la pantalla | Baja |
 | `e2e-selftest` marca que `/settings/ads` no existe, y `e2e-responsive-layout` que el menú móvil no abre | Dos recorridos fallan en `main` sin relación con cambios nuevos | Baja |
 | Quien abre la página de inventario desde un anuncio y solo pulsa WhatsApp llega sin campaña | Se sabe al llenar la solicitud, no con ese botón. Ver [trazabilidad](trazabilidad.md) | Baja |
+| Tras cargar cientos de contactos de golpe, el Dashboard puede agotar sus 15 s | Dura cerca de un minuto, hasta que la base actualiza sus estadísticas | Baja |
 
 ### Esperan una cuenta o decisión del dueño
 
