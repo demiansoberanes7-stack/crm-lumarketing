@@ -75,10 +75,36 @@ con `AI_BACKUP_BASE_URL`.
 
 ### Cambiar el proveedor de WhatsApp
 
-1. Conecta el nuevo en Ajustes → Conexiones. Se comprueba antes de guardar.
-2. Manda un mensaje de prueba a tu propio número y espera la respuesta en la Bandeja.
-3. Desconecta el anterior. Los chats y contactos se conservan: su identidad es `wa_identity`.
-4. Para regresar, repite el proceso con el anterior.
+Solo una vía está activa por negocio (`whatsapp_settings.provider`). **Guardar una conexión la
+vuelve la activa en ese momento**; la anterior deja de recibir y enviar, aunque sus claves sigan
+guardadas.
+
+1. A una hora de poco movimiento, conecta la nueva en Ajustes → Conexiones. Se comprueba antes de
+   guardar.
+2. Registra en el panel del proveedor el webhook que muestra la pantalla.
+3. Escribe al número desde otro teléfono y contesta desde la Bandeja.
+4. Conserva la conexión anterior unos días. Para regresar, vuelve a guardarla.
+
+Los chats y contactos se conservan: su identidad es `wa_identity`. Las plantillas se aprueban en
+cada cuenta de WhatsApp. WAHA no puede escribir a un contacto sin teléfono.
+
+### Cambiar Instagram o Messenger entre Zernio y Meta
+
+En la pantalla del canal, «¿De dónde llegan los mensajes?», y «Probar y guardar». Por Meta directo
+no hay notas de voz. Al pasar a Zernio, un chat que venía de Meta se contesta cuando el cliente
+vuelve a escribir, porque Zernio usa su propio identificador de conversación.
+
+### Cambiar la base de datos o el hosting
+
+El CRM usa PostgreSQL estándar, sin extensiones ni funciones exclusivas de Supabase.
+
+- **Base:** detén la app, restaura el respaldo en PostgreSQL 17 o mayor, compara conteos, cambia
+  `DATABASE_URL` y reinicia.
+- **Hosting:** Node 22 o Docker, disco permanente y HTTPS. Copia las variables con la misma
+  `ENCRYPTION_KEY` y la carpeta `MEDIA_DIR`, que no viene en el respaldo. Apaga el anterior antes de
+  encender el nuevo.
+- **Dominio nuevo:** cambia `APP_BASE_URL` y registra otra vez los webhooks y las direcciones de
+  Google.
 
 ## Webhooks que recibe el CRM
 
@@ -144,7 +170,7 @@ WAHA vive en el servidor de cada negocio: se mide, pero nunca se le aplica el co
 | `google_oauth` | Renovar permisos de todo lo de Google | `oauth2.googleapis.com/token` | El de cada servicio | `invalid_grant`: volver a conectar. Cada 7 días si la app está en modo de prueba |
 | `google_calendar` | Citas y Meet | Calendar API v3 | Eventos del calendario | 403 permiso, 404 calendario borrado |
 | `google_drive` | Respaldos y hoja de control | Drive v3 y Sheets v4 | Archivos creados por el CRM | Espacio lleno |
-| `google_ads` | Gasto y ventas reportadas | Google Ads API y Data Manager | Google Ads | Falta el token de desarrollador |
+| `google_ads` | Gasto y ventas reportadas | Google Ads API y Data Manager | Google Ads | Cuenta equivocada o permiso vencido |
 | `google_analytics` | Visitas y búsquedas | Analytics Data v1beta y Search Console | Solo lectura | Propiedad equivocada |
 | `google_business` | Reseñas y ficha | Business Profile v4 y v1 | `business.manage` | Google debe aprobar el acceso |
 | `google_maps` | Leer enlaces cortos de Maps | Redirección pública, solo dominios de Google | Ninguno | Enlace sin coordenadas |

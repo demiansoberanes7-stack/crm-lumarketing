@@ -8,9 +8,9 @@
 | Pantallas | 106 |
 | Direcciones de API | 414 |
 | Tablas declaradas en `schema.ts` | 195 |
-| Migraciones registradas | 194 (última: `0204_mcp_generico`, `when` 1798700000061) |
+| Migraciones registradas | 195 (última: `0204_mcp_generico`, `when` 1798700000061) |
 | Procesos de fondo | 27 |
-| Variables de entorno | 95 |
+| Variables de entorno | 91 |
 
 ## Pantallas
 
@@ -1142,10 +1142,6 @@ La guía de cada una está en `.env.example`. Los valores reales nunca se escrib
 | `ATRIBUCION` | No |
 | `AUDIT_LOG` | No |
 | `AUDIT_RETENTION_DAYS` | No |
-| `AUTH_IMAP_HOST` | No |
-| `AUTH_IMAP_PASSWORD` | No |
-| `AUTH_IMAP_PORT` | No |
-| `AUTH_IMAP_USER` | No |
 | `AUTH_SMTP_FROM` | No |
 | `AUTH_SMTP_HOST` | No |
 | `AUTH_SMTP_PASSWORD` | No |
