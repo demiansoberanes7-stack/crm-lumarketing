@@ -71,7 +71,13 @@ try {
   await owner.must(`/api/contacts/${contact.id}`, "PATCH", { assignedUserId: (await sql`select id from "user" where email = ${advisor.email}`)[0].id }).catch(() => null);
   check("el alta de equipo dice quién y con qué rol", Boolean(await find((e) => e.module === "Equipo" && e.changes.some((c) => c.field === "Aldo Asesor" && c.to === "member"))));
   await owner.must("/api/settings/business", "PUT", { name: "Negocio" }).catch(() => owner.call("/api/settings/business", "PATCH", { name: "Negocio" }));
-  const total = (await events()).length;
+  // El renglón se escribe después de contestar: se cuenta cuando ya no llega ninguno.
+  let total = -1;
+  for (let quiet = 0; quiet < 4; await new Promise((r) => setTimeout(r, 250))) {
+    const now = (await events()).length;
+    quiet = now === total ? quiet + 1 : 0;
+    total = now;
+  }
   await owner.must("/api/contacts");
   await owner.call(`/api/suppliers/${supplier.id}`, "PATCH", { name: "" });
   await new Promise((r) => setTimeout(r, 500));
