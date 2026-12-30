@@ -1356,6 +1356,13 @@
     {
       "idx": 194,
       "version": "7",
+      "when": 1798700000060,
+      "tag": "0203_llaves_y_auditoria",
+      "breakpoints": true
+    },
+    {
+      "idx": 195,
+      "version": "7",
       "when": 1798700000061,
       "tag": "0204_asistente_funciones",
       "breakpoints": true

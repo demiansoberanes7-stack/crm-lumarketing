@@ -47,7 +47,6 @@ describe("Canales unificados", () => {
       "IG_GRAPH_BASE_URL",
       "GOOGLE_BUSINESS",
       "AUTH_SMTP_HOST",
-      "AUTH_IMAP_HOST",
       "TRUSTED_ORIGINS",
     ]) {
       expect(ejemplo).toContain(nombre);
