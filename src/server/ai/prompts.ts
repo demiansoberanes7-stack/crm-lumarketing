@@ -4,6 +4,7 @@ import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
 import { WEEKDAYS, type WeekdayKey } from "@/lib/time/slots";
 import type { WeeklyHours } from "@/server/agenda/settings";
 import { normalizeAgentFichaFields, normalizeAgentRules } from "@/lib/agent-config";
+import { propertyAmenities, propertyValue, withPropertyFields } from "@/lib/property-profiling";
 import { supportsWhatsAppMarkdown } from "@/server/ai/reply-format";
 
 type AgentProfile = typeof schema.agentProfile.$inferSelect;
@@ -44,14 +45,24 @@ export function renderCatalog(
   const body = shown
     .map((p) => {
       const price = `$${(p.price / 100).toFixed(2)} ${p.currency}`;
-      const stock = p.stock === null ? "consultar" : `${p.stock} pieza${p.stock === 1 ? "" : "s"}`;
+      const stock = p.tipo === "inmueble" ? "disponible" : p.stock === null ? "consultar" : `${p.stock} pieza${p.stock === 1 ? "" : "s"}`;
       if (compact) {
         return `- ID: ${p.id} | ${p.name} | ${price} | Inventario: ${stock}`;
       }
       const shortDesc = p.shortDescription ? `\n  Descripción: ${p.shortDescription}` : "";
       const longDesc = p.longDescription ? `\n  Ficha técnica: ${p.longDescription}` : "";
+      const facts = p.tipo === "inmueble"
+        ? [
+            ...["Operación", "Subtipo", "Ubicación", "Recámaras", "Baños", "Autos", "Financiamiento"].map((name) => {
+              const value = propertyValue(p, name);
+              return value ? `${name}: ${value}` : "";
+            }),
+            ...(propertyAmenities(p).length ? [`Amenidades: ${propertyAmenities(p).join(", ")}`] : []),
+          ].filter(Boolean).join(" · ")
+        : "";
+      const property = facts ? `\n  Datos: ${facts}` : "";
       const website = p.websiteUrl ? `\n  Sitio: ${p.websiteUrl}` : "";
-      return `- ID: ${p.id} | ${p.name} | ${price} | Inventario: ${stock}${shortDesc}${longDesc}${website}`;
+      return `- ID: ${p.id} | ${p.name} | ${price} | Inventario: ${stock}${shortDesc}${longDesc}${property}${website}`;
     })
     .join("\n");
   return compact
@@ -134,7 +145,8 @@ export function buildAgentSystemPrompt(input: {
   const { profile } = input;
   const stageNames = input.stages.map((s) => s.name).join(" | ");
   const rules = normalizeAgentRules(profile.rules);
-  const fichaFields = normalizeAgentFichaFields(profile.fichaFields);
+  const sellsProperties = input.catalog.some((product) => product.tipo === "inmueble" && product.available);
+  const fichaFields = withPropertyFields(normalizeAgentFichaFields(profile.fichaFields), sellsProperties);
   const fichaFieldList = fichaFields.map((field) => `${field.key} (${field.label})`).join(" · ");
   const agendaLines = input.agenda
     ? [
@@ -165,6 +177,11 @@ export function buildAgentSystemPrompt(input: {
           '- {"action":"search_inventory","query":"..."} — buscar en el inventario por nombre o descripción. El sistema te devuelve productos con su ID exacto, precio y existencias; úsalo antes de cotizar algo que no aparezca en el catálogo.',
           '- {"action":"send_quote","item_id":"<ID del producto>","reply":"..."} — enviar la ficha oficial de un producto del catálogo.',
           '- {"action":"send_quote","item_ids":["<ID>","<ID>"],"reply":"..."} — enviar VARIAS fichas oficiales en un solo turno (máximo 5) cuando el cliente pregunta por varios productos a la vez; el sistema manda una ficha por mensaje.',
+          ...(sellsProperties
+            ? [
+                `- En propiedades, send_quote acepta además "question" (cierre que pregunta lo que falta saber del cliente)${rules.captureLeadData ? ' y "ficha" (datos que ya dijo). Ejemplo: {"action":"send_quote","item_ids":["<ID>","<ID>"],"ficha":{"operacion":"Comprar","zona_interes":"La Presa"},"reply":"Claro, tengo estas opciones:","question":"¿Cómo piensas pagar: de contado, Infonavit o crédito bancario? ¿Para cuándo la necesitas?"}' : "."}`,
+              ]
+            : []),
         ]
       : []),
     ...(rules.sendProductQuotes
@@ -192,6 +209,14 @@ export function buildAgentSystemPrompt(input: {
           "- Si el producto que pide el cliente no está en el catálogo mostrado o no estás seguro de su ID, usa PRIMERO search_inventory con las palabras del cliente. Usa después el ID exacto que te devuelva el sistema; nunca inventes IDs, precios ni existencias.",
           "- Si el cliente solicita explícitamente una cotización, presupuesto formal o propuesta de compra, usa create_quote con productos disponibles del catálogo y la cantidad indicada (por defecto 1). Para varios productos usa items; no inventes descuentos ni cantidades mayores al inventario reportado.",
           "- Si el cliente pide la cotización SIN IVA o sin impuestos, manda create_quote con \"iva\": false y dile en el reply que la cotización va sin impuestos. Nunca le quites el IVA por tu cuenta si no lo pidió.",
+        ]
+      : []),
+    ...(rules.sendProductQuotes && sellsProperties
+      ? [
+          "- PROPIEDADES: si el cliente pide ver opciones, casas, rentas o «qué tienes», manda send_quote con las que coincidan con lo que ya dijo (operación, zona, presupuesto, recámaras, crédito); si no dijo nada, las 3 más distintas. No le niegues la información hasta que conteste.",
+          "- La ficha de cada propiedad la arma el sistema con la descripción que escribió el negocio y sus amenidades. No repitas esos datos en reply ni los cambies: en reply pon una frase corta.",
+          "- Cierra siempre preguntando lo que falta, en este orden: cómo piensa pagar (contado, Infonavit, FOVISSSTE o crédito bancario), zona, presupuesto, para cuándo la necesita y qué día puede visitarla. Máximo 2 preguntas por mensaje; nunca preguntes algo que ya contestó o que está en DATOS QUE YA TIENES.",
+          "- Si contesta una de esas preguntas, guárdala con update_lead y en reply sigue con la siguiente o proponle la visita. Si pregunta algo concreto de una propiedad (recámaras, zona, créditos), contéstalo con los Datos del catálogo.",
         ]
       : []),
     ...(rules.handoffOnRequest

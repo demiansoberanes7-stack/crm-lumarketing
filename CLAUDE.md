@@ -36,6 +36,7 @@ externas: el trabajo en segundo plano (agente, Laboratorio) es in-process.
 | Cualquier llamada a un servicio externo | `src/server/providers/fetch.ts` (única puerta) · registro en `src/lib/providers/catalog.ts` · panel `src/server/providers/monitor.ts` · guía: [docs/integraciones.md](docs/integraciones.md) |
 | El comportamiento/prompt del agente | `src/server/ai/prompts.ts` |
 | El Copiloto (IA de consulta, solo lectura) y las órdenes de Inicio | `src/server/inicio/commands.ts` · `src/lib/copilot-config.ts` · `src/server/copilot-context.ts` · guía: [docs/copiloto-agente.md](docs/copiloto-agente.md) |
+| Lo que la IA manda y pregunta de una propiedad | `src/server/ai/product-card.ts` (ficha) · `src/lib/property-profiling.ts` (preguntas y claves) |
 | Las acciones que puede tomar el agente | `src/server/ai/actions.ts` + ejecución en `src/server/ai/pipeline.ts` |
 | Las personas o el juez del Laboratorio | `src/server/lab/personas.ts` · `src/server/lab/judge.ts` |
 | El canal WhatsApp (Graph API) | `src/lib/meta/` (cliente único) + `src/server/whatsapp/` |
