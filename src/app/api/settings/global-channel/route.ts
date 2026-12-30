@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { apiError, parseBody } from "@/lib/api";
-import { siteAddress } from "@/lib/global-channel/settings";
+import { siteUrlSchema } from "@/lib/global-channel/settings";
 import { withPrimaryInstanceAdmin } from "@/server/global-channel/access";
 import { createChannel, listChannels } from "@/server/global-channel/service";
 
@@ -12,8 +12,7 @@ export const GET = withPrimaryInstanceAdmin(async (session) =>
 
 const createSchema = z.object({
   name: z.string().trim().min(2).max(120),
-  siteUrl: z.url({ protocol: /^https?$/, error: "Escribe la dirección completa, con https://" }).max(1024)
-    .transform(siteAddress),
+  siteUrl: siteUrlSchema,
   password: z.string().min(10, "La contraseña necesita al menos 10 caracteres").max(128).optional(),
 }).strict();
 
