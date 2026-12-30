@@ -140,7 +140,7 @@ try {
     const card = page.locator("[data-assistant-access]");
     await card.getByText(`${BASE}/mcp`).waitFor();
     await card.getByText("Mi asistente me pide un token").click();
-    await card.getByLabel("Nombre").fill("Solo lectura");
+    await card.getByLabel("Nombre del token").fill("Solo lectura");
     check("enviar no viene marcado", !(await card.getByLabel("Enviar mensajes reales a clientes").isChecked()) && !(await card.getByLabel(/Crear y cambiar/).isChecked()));
     await card.getByRole("button", { name: "Crear token" }).click();
     const reader = (await card.getByRole("status").locator("code").innerText()).trim();
