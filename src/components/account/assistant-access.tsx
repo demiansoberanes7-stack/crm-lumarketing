@@ -115,7 +115,7 @@ export function AssistantAccess() {
               <summary className="min-h-11 cursor-pointer content-center text-sm font-semibold">Mi asistente me pide un token</summary>
               <form onSubmit={(event) => void create(event)} className="mt-3 space-y-4">
                 <div className="space-y-1.5">
-                  <Label htmlFor="token-name">Nombre</Label>
+                  <Label htmlFor="token-name">Nombre del token</Label>
                   <Input id="token-name" required minLength={2} maxLength={80} value={name} onChange={(event) => setName(event.target.value)} placeholder="Asistente de mi computadora" />
                 </div>
                 <fieldset className="space-y-1">
