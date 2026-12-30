@@ -24,6 +24,9 @@ export async function revokeExternalAccess(userId: string, db: Executor = getDb(
     .delete(schema.mcpAuthorizationCode)
     .where(eq(schema.mcpAuthorizationCode.userId, userId))
     .returning({ id: schema.mcpAuthorizationCode.id });
+  await db.delete(schema.mcpRefreshToken).where(eq(schema.mcpRefreshToken.userId, userId));
+  await db.update(schema.mcpPersonalToken).set({ revokedAt: new Date() })
+    .where(and(eq(schema.mcpPersonalToken.userId, userId), isNull(schema.mcpPersonalToken.revokedAt)));
   await db.delete(schema.pushDevice).where(eq(schema.pushDevice.userId, userId));
   return connect.length + tokens.length + codes.length;
 }

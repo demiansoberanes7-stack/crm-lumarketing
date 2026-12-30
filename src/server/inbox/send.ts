@@ -626,7 +626,7 @@ async function persistOutbound(input: {
   status: "pending" | "sent" | "failed";
   error?: string | null;
   aiGenerated?: boolean;
-  origin: "ai" | "operator";
+  origin: "ai" | "operator" | "mcp";
   mediaAssetId?: string | null;
   media?: typeof schema.mediaAsset.$inferSelect | null;
   /** Pre-generated ID for idempotent sends (Instagram/Zernio). */
@@ -697,6 +697,8 @@ export async function sendText(input: {
   humanAgentTagAllowed?: boolean;
   /** El chat lo marca como «Programado». */
   scheduled?: boolean;
+  /** Lo mandó un asistente de IA conectado, con permiso de una persona. */
+  viaAssistant?: boolean;
 }): Promise<SendResult> {
   const target = await prepareSend(input.conversationId, input.organizationId);
   const { credentials } = target;
@@ -757,7 +759,7 @@ export async function sendText(input: {
       ? "pending"
       : "sent",
     aiGenerated: input.aiGenerated,
-    origin: input.aiGenerated ? "ai" : "operator",
+    origin: input.viaAssistant ? "mcp" : input.aiGenerated ? "ai" : "operator",
     preGeneratedId: preGenId,
     scheduled: input.scheduled,
   });
@@ -787,6 +789,7 @@ export async function sendTemplate(input: {
   aiGenerated?: boolean;
   /** El chat lo marca como «Programado». */
   scheduled?: boolean;
+  viaAssistant?: boolean;
 }): Promise<SendResult> {
   const target = await prepareSend(input.conversationId, input.organizationId, {
     skipWhatsappWindow: true,
@@ -874,7 +877,7 @@ export async function sendTemplate(input: {
       ? "pending"
       : "sent",
     aiGenerated: input.aiGenerated,
-    origin: input.aiGenerated ? "ai" : "operator",
+    origin: input.viaAssistant ? "mcp" : input.aiGenerated ? "ai" : "operator",
     preGeneratedId: preGenId,
     scheduled: input.scheduled,
   });

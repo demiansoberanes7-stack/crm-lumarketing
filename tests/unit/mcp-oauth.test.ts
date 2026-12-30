@@ -1,16 +1,25 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { redactInput } from "@/server/mcp/audit";
+import { fetchClientMetadata, isSafeRedirectUri, redirectUriMatches } from "@/server/mcp/client-metadata";
+import { outboundRequest } from "@/server/net/outbound-request";
+import { publicErrorMessage } from "@/server/mcp/tool-error";
 import {
   MCP_DELETE_SCOPES,
   MCP_READ_SCOPES,
   actionKindEnabled,
+  advertisedScopes,
   clientIsAllowed,
   isAllowedClient,
   isAllowedRedirectUri,
   normalizeScopes,
+  redirectUriIsAllowed,
+  scopesForRole,
   supportedScopes,
   unauthorizedChallengeResponse,
   validateRegistrationRedirectUris,
 } from "@/server/mcp/oauth";
+
+vi.mock("@/server/net/outbound-request", () => ({ outboundRequest: vi.fn() }));
 
 const savedEnv = { ...process.env };
 
@@ -35,8 +44,8 @@ afterEach(() => {
 
 describe("normalizeScopes", () => {
   it("default a solo lectura cuando no se pide scope", () => {
-    expect(normalizeScopes(null)).toEqual([...MCP_READ_SCOPES]);
-    expect(normalizeScopes("")).toEqual([...MCP_READ_SCOPES]);
+    expect(normalizeScopes(null)).toEqual(["crm:read"]);
+    expect(normalizeScopes("offline_access")).toEqual(["crm:read"]);
   });
 
   it("acepta scopes de lectura y deduplica", () => {
@@ -115,7 +124,7 @@ describe("unauthorizedChallengeResponse (reto 401 MCP)", () => {
     const response = unauthorizedChallengeResponse();
     expect(response.status).toBe(401);
     expect(response.headers.get("WWW-Authenticate")).toBe(
-      'Bearer resource_metadata="https://crm.example.com/.well-known/oauth-protected-resource"'
+      'Bearer resource_metadata="https://crm.example.com/.well-known/oauth-protected-resource", scope="crm:read"'
     );
   });
 });
@@ -123,6 +132,7 @@ describe("unauthorizedChallengeResponse (reto 401 MCP)", () => {
 describe("clientIsAllowed", () => {
   it("acepta CIMD sin tocar la base de datos", async () => {
     await expect(clientIsAllowed("https://chatgpt.com/oauth/client.json")).resolves.toBe(true);
+    vi.mocked(outboundRequest).mockRejectedValueOnce(new Error("sin red"));
     await expect(clientIsAllowed("https://evil.example.com/x")).resolves.toBe(false);
   });
 });
@@ -146,7 +156,7 @@ describe("actionKindEnabled (tiers)", () => {
 
 describe("supportedScopes por tier", () => {
   it("apagado: solo lectura (credentials del CRM nunca entran)", () => {
-    expect(supportedScopes()).toEqual([...MCP_READ_SCOPES]);
+    expect(supportedScopes()).toEqual(["crm:read", ...MCP_READ_SCOPES]);
   });
 
   it("encendido: agrega los scopes de ese tier", () => {
@@ -183,5 +193,79 @@ describe("supportedScopes por tier", () => {
     expect(() => normalizeScopes("crm.contacts.delete")).toThrow(/Unsupported MCP scope/);
     process.env.MCP_DELETE_ENABLED = "true";
     expect(normalizeScopes("crm.contacts.delete")).toEqual(["crm.contacts.delete"]);
+  });
+});
+
+describe("permisos generales", () => {
+  it("se anuncian según lo que esté encendido", () => {
+    expect(advertisedScopes()).toEqual(["crm:read"]);
+    process.env.MCP_WRITE_ENABLED = "true";
+    process.env.MCP_SEND_ENABLED = "true";
+    expect(advertisedScopes()).toEqual(["crm:read", "crm:write", "crm:send"]);
+  });
+
+  it("solo el propietario puede dar cambios y envíos", () => {
+    const all = ["crm:read", "crm:write", "crm:send"];
+    expect(scopesForRole(all, "owner")).toEqual(all);
+    expect(scopesForRole(all, "admin")).toEqual(["crm:read"]);
+    expect(scopesForRole([...all, "crm.metrics.read"], "member")).toEqual(["crm:read"]);
+  });
+});
+
+describe("aplicaciones que se identifican con su propia dirección", () => {
+  const answer = (id: string, body: unknown, status = 200) =>
+    vi.mocked(outboundRequest).mockResolvedValueOnce({ status, contentType: "application/json", headers: {}, body: Buffer.from(typeof body === "string" ? body : JSON.stringify(body ?? id)) });
+
+  it("acepta el documento que dice ser quien es, y solo sus direcciones de regreso", async () => {
+    const id = "https://app.example.com/mcp/client.json";
+    answer(id, { client_id: id, client_name: "Mi app", redirect_uris: ["https://app.example.com/cb", "http://127.0.0.1/cb"] });
+    expect(await fetchClientMetadata(id)).toEqual({ name: "Mi app (app.example.com)", redirectUris: ["https://app.example.com/cb", "http://127.0.0.1/cb"] });
+    expect(await redirectUriIsAllowed(id, "https://app.example.com/cb")).toBe(true);
+    expect(await redirectUriIsAllowed(id, "http://127.0.0.1:53211/cb")).toBe(true);
+    expect(await redirectUriIsAllowed(id, "https://evil.example.com/cb")).toBe(false);
+    // Tampoco sirve la de otra aplicación permitida.
+    expect(await redirectUriIsAllowed(id, "https://chatgpt.com/connector_platform_oauth_redirect")).toBe(false);
+  });
+
+  it("rechaza un documento ajeno, roto o con direcciones peligrosas", async () => {
+    answer("a", { client_id: "https://otra.example.com/c.json", redirect_uris: ["https://a.mx/cb"] });
+    expect(await fetchClientMetadata("https://a1.example.com/c.json")).toBeNull();
+    answer("b", "<html>");
+    expect(await fetchClientMetadata("https://a2.example.com/c.json")).toBeNull();
+    answer("c", { client_id: "https://a3.example.com/c.json", redirect_uris: ["javascript:alert(1)"] });
+    expect(await fetchClientMetadata("https://a3.example.com/c.json")).toBeNull();
+    answer("d", {}, 302);
+    expect(await fetchClientMetadata("https://a4.example.com/c.json")).toBeNull();
+    const calls = vi.mocked(outboundRequest).mock.calls.length;
+    for (const id of ["http://a.mx/c.json", "https://a.mx/", "https://u:p@a.mx/c.json", "no-es-url"]) expect(await fetchClientMetadata(id)).toBeNull();
+    expect(vi.mocked(outboundRequest).mock.calls.length).toBe(calls);
+    for (const [, init] of vi.mocked(outboundRequest).mock.calls) expect(init.trusted).toBe(false);
+  });
+
+  it("direcciones de regreso", () => {
+    for (const ok of ["https://a.mx/cb", "http://localhost:3000/cb", "cursor://anysphere.cursor-mcp/oauth/callback"]) expect(isSafeRedirectUri(ok)).toBe(true);
+    for (const bad of ["http://a.mx/cb", "javascript://x/%0aalert(1)", "data:text/html,x", "file:///etc/passwd", "https://a.mx/cb#x"]) expect(isSafeRedirectUri(bad)).toBe(false);
+    expect(redirectUriMatches(["http://localhost/cb"], "http://localhost:9/otra")).toBe(false);
+    expect(redirectUriMatches(["https://a.mx/cb"], "https://a.mx/cb?x=1")).toBe(false);
+  });
+});
+
+describe("lo que sale y lo que se guarda", () => {
+  it("la bitácora no guarda textos, nombres ni teléfonos", () => {
+    const saved = JSON.stringify(redactInput({ conversation_id: "cv_1", text: "Hola Ana", limit: 5, args: { contactId: "ct_1", name: "Ana", phone: "526641234567", items: [{ name: "Casa" }] } }));
+    expect(saved).toContain("cv_1");
+    expect(saved).toContain("ct_1");
+    for (const secret of ["Hola", "Ana", "52664", "Casa"]) expect(saved).not.toContain(secret);
+  });
+
+  it("un fallo interno no enseña SQL, rutas ni direcciones", () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const query = Object.assign(new Error("Failed query: select * from contact"), { cause: new Error("x") });
+    const network = Object.assign(new Error("connect ECONNREFUSED 10.0.0.5:5432"), { code: "ECONNREFUSED" });
+    for (const error of [query, network, new TypeError("Cannot read /app/src/x.ts"), "texto"]) {
+      expect(publicErrorMessage(error)).toBe("No se pudo completar la operación en el CRM. Inténtalo más tarde.");
+    }
+    expect(publicErrorMessage(new Error("El nombre es obligatorio."))).toBe("El nombre es obligatorio.");
+    quiet.mockRestore();
   });
 });

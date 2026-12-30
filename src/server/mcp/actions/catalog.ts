@@ -1,5 +1,5 @@
 import { planBlock } from "@/server/saas/access";
-import { z } from "zod/v3";
+import { z } from "zod";
 import {
   createCatalogProduct,
   getCatalogProduct,

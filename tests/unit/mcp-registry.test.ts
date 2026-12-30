@@ -1,4 +1,4 @@
-import { z } from "zod/v3";
+import { z } from "zod";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { registerAllActions } from "@/server/mcp/actions";
 import type { McpPrincipal } from "@/server/mcp/oauth";
@@ -17,6 +17,7 @@ function principalWith(scopes: string[]): McpPrincipal {
     role: "owner",
   organizationId: "org_test",
     scopes: new Set(scopes),
+    tokenId: "mcpt_test",
     clientId: "https://chatgpt.com/oauth/client.json",
   };
 }
@@ -271,21 +272,21 @@ describe("zodToInputSchema", () => {
   it("describe propiedades y requeridas de un objeto", () => {
     const schema = z.object({
       name: z.string(),
-      limit: z.number().int().optional(),
+      limit: z.number().max(50).optional(),
       tags: z.array(z.string()).optional(),
     });
     expect(zodToInputSchema(schema)).toEqual({
       type: "object",
       properties: {
         name: { type: "string" },
-        limit: { type: "number" },
+        limit: { type: "number", maximum: 50 },
         tags: { type: "array", items: { type: "string" } },
       },
       required: ["name"],
     });
   });
 
-  it("desenvuelve refinamientos (.refine) y enumera enums", () => {
+  it("respeta topes, refinamientos (.refine) y enums", () => {
     const schema = z
       .object({ status: z.enum(["accepted", "rejected"]) })
       .refine((value) => value.status === "accepted");

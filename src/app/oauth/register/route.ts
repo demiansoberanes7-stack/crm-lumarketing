@@ -1,3 +1,5 @@
+import { requestClientKey } from "@/lib/http/body";
+import { checkDistributedRateLimit } from "@/lib/rate-limit";
 import {
   mcpDcrEnabled,
   mcpDisabledResponse,
@@ -26,6 +28,9 @@ export async function POST(request: Request): Promise<Response> {
       { status: 404 }
     );
   }
+
+  const limit = await checkDistributedRateLimit(`mcp:register:${requestClientKey(request)}`, { windowMs: 10 * 60_000, max: 30 });
+  if (!limit.allowed) return Response.json({ error: "temporarily_unavailable" }, { status: 429, headers: { "Retry-After": "600" } });
 
   let body: RegistrationBody;
   try {
