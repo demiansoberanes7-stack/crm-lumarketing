@@ -1,5 +1,6 @@
 "use client";
 
+import { TAX_RATE } from "@/lib/business-settings";
 import { useCallback, useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -36,16 +37,19 @@ export function NewQuoteDialog({
   onClose,
   onCreated,
   initial,
+  chargeTax = true,
 }: {
   onClose: () => void;
   onCreated: () => void;
+  /** Lo que dice Ajustes › Cotizaciones; solo cuenta al crear. */
+  chargeTax?: boolean;
   initial?: { id: string; currency: string; items: QuoteItem[]; contactId: string | null; clientPhone?: string | null; contactPhone?: string | null; discountType: string | null; discountValue: number | null; taxRate: number; validUntil: string | null; message: string | null; paymentMethod: Record<string, unknown> | null };
 }) {
   const [currency, setCurrency] = useState(initial?.currency ?? "MXN");
   const [items, setItems] = useState<QuoteItem[]>(initial ? initial.items.map((item) => ({ ...item, unitPrice: item.unitPrice / 100 })) : [{ ...EMPTY_ITEM }]);
   const [discountType, setDiscountType] = useState(initial?.discountType ?? "none");
   const [discountValue, setDiscountValue] = useState(initial?.discountValue != null ? String(initial.discountValue / (initial.discountType === "fixed" ? 100 : 1)) : "");
-  const [taxRate, setTaxRate] = useState(String(initial?.taxRate ?? 16));
+  const [taxRate, setTaxRate] = useState(String(initial?.taxRate ?? (chargeTax ? TAX_RATE : 0)));
   const [validDays, setValidDays] = useState("30");
   const [notes, setNotes] = useState(initial?.message ?? "");
   const [paymentConditions, setPaymentConditions] = useState(() => {
@@ -320,10 +324,17 @@ export function NewQuoteDialog({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <CurrencyField value={currency} onChange={setCurrency} />
             <div className="space-y-1.5">
-              <Label>IVA (%)</Label>
+              <Label htmlFor="quote-tax">IVA (%)</Label>
+              <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm sm:min-h-9">
+                <input type="checkbox" className="h-5 w-5 shrink-0" checked={Number(taxRate) > 0}
+                  onChange={(e) => setTaxRate(e.target.checked ? String(initial?.taxRate || TAX_RATE) : "0")} />
+                Cobrar IVA
+              </label>
               <Input
+                id="quote-tax"
                 type="number"
                 min="0"
+                disabled={!(Number(taxRate) > 0)}
                 value={taxRate}
                 onChange={(e) => setTaxRate(e.target.value)}
               />

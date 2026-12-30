@@ -38,7 +38,7 @@ interface Quote {
 
 type Tab = "active" | "archived";
 
-export function QuotesClient() {
+export function QuotesClient({ chargeTax }: { chargeTax: boolean }) {
     const [listFailed, setListFailed] = useState(false);
   const [showNewQuote, setShowNewQuote] = useState(false);
   const [showCatalog, setShowCatalog] = useState(false);
@@ -254,6 +254,7 @@ export function QuotesClient() {
 
       {showNewQuote && (
         <NewQuoteDialog
+          chargeTax={chargeTax}
           onClose={() => setShowNewQuote(false)}
           onCreated={() => {
             setShowNewQuote(false);

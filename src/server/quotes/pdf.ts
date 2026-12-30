@@ -419,7 +419,7 @@ export async function quotePdf(organizationId: string, id: string) {
     totalsRow(label, `-${money(quote.discountAmount, quote.currency)}`, RED);
   }
 
-  totalsRow(`IVA (${quote.taxRate}%):`, money(quote.taxAmount, quote.currency), DARK);
+  if (quote.taxAmount > 0) totalsRow(`IVA (${quote.taxRate}%):`, money(quote.taxAmount, quote.currency), DARK);
 
   // Total (dark background box)
   y -= 4;
