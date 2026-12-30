@@ -288,6 +288,18 @@ try {
 
   console.log("Pausar, reactivar, regenerar y revocar");
   const button = (name) => page.getByRole("button", { name, exact: true }).click();
+  await button("Cambiar dirección");
+  await page.getByLabel("Dirección nueva del sitio").fill("dominio-nuevo.example.test");
+  await button("Guardar");
+  await page.locator("[data-change-site]").waitFor({ state: "detached" });
+  check("cambio de dominio: la dirección anterior deja de servir", (await site()).status === 403);
+  check("cambio de dominio: sirve la nueva, también con www",
+    (await site("", { origin: "https://dominio-nuevo.example.test" })).status === 200 &&
+    (await site("", { origin: "https://www.dominio-nuevo.example.test" })).cors === "https://www.dominio-nuevo.example.test");
+  check("cambio de dominio: conserva las claves", (await channel("/global-channel/inventory", credentials)).status === 200);
+  const returned = await owner.call(`${PANEL}/${channelId}`, "PATCH", { action: "cambiar_direccion", siteUrl: "https://web.example.test/portafolio" });
+  check("se puede regresar a la anterior", returned.status === 200 && (await site()).status === 200, returned);
+  await page.reload();
   await button("Pausar");
   await page.locator('[data-channel-status="pausado"]').waitFor();
   check("pausado: 403 en inventario", (await channel("/global-channel/inventory", credentials)).status === 403);

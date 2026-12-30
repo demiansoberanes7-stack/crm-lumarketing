@@ -3,7 +3,7 @@ import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
 import { z } from "zod";
-import { siteOrigin } from "@/lib/global-channel/settings";
+import { sameSite } from "@/lib/global-channel/settings";
 import { forgetSiteContent } from "./site-cache";
 import type { SessionContext } from "@/lib/auth/session";
 import { logChannelEvent, type GlobalChannelRow } from "./authorize";
@@ -40,6 +40,12 @@ export async function getChannel(organizationId: string, id: string): Promise<Gl
   return row ?? null;
 }
 
+async function siteTaken(organizationId: string, siteUrl: string, exceptId?: string): Promise<boolean> {
+  const live = await getDb().select({ id: schema.globalChannel.id, siteUrl: schema.globalChannel.siteUrl }).from(schema.globalChannel)
+    .where(scoped(schema.globalChannel.organizationId, organizationId, isNull(schema.globalChannel.revokedAt)));
+  return live.some((row) => row.id !== exceptId && sameSite(row.siteUrl, siteUrl));
+}
+
 /** Clave y contraseña en claro salen de aquí una sola vez; la BD guarda sus huellas. */
 export async function createChannel(
   session: SessionContext,
@@ -47,9 +53,7 @@ export async function createChannel(
 ) {
   // El sitio público se reconoce por su origen: dos conexiones vivas con el mismo
   // dejarían en duda cuál manda.
-  const live = await getDb().select({ siteUrl: schema.globalChannel.siteUrl }).from(schema.globalChannel)
-    .where(scoped(schema.globalChannel.organizationId, session.organizationId, isNull(schema.globalChannel.revokedAt)));
-  if (live.some((row) => siteOrigin(row.siteUrl) === siteOrigin(input.siteUrl))) return null;
+  if (await siteTaken(session.organizationId, input.siteUrl)) return null;
   const { key, keyHash, keyPrefix } = createChannelKey();
   const password = input.password || generateChannelPassword();
   const [row] = await getDb().insert(schema.globalChannel).values({
@@ -93,6 +97,29 @@ export async function applyChannelAction(
   if (!row) return null;
   await logChannelEvent({ channel: row, action: `canal.${action}`, actorUserId: session.userId });
   return { channel: serialize(row), ...(password ? { password } : {}) };
+}
+
+/**
+ * El sitio se mudó de dominio. La conexión sigue siendo la misma: conserva
+ * claves, contacto, selección y toques; solo cambia de dónde se aceptan visitas.
+ */
+export async function changeChannelSite(
+  session: SessionContext,
+  channel: GlobalChannelRow,
+  siteUrl: string
+): Promise<{ channel: ReturnType<typeof serialize> } | "duplicate" | "revoked"> {
+  if (await siteTaken(session.organizationId, siteUrl, channel.id)) return "duplicate";
+  const [row] = await getDb().update(schema.globalChannel)
+    .set({ siteUrl, lastOrigin: null, updatedAt: new Date() })
+    .where(scoped(
+      schema.globalChannel.organizationId,
+      session.organizationId,
+      and(eq(schema.globalChannel.id, channel.id), isNull(schema.globalChannel.revokedAt))
+    ))
+    .returning();
+  if (!row) return "revoked";
+  await logChannelEvent({ channel: row, action: "canal.cambiar_direccion", detail: `${channel.siteUrl} → ${siteUrl}`.slice(0, 500), actorUserId: session.userId });
+  return { channel: serialize(row) };
 }
 
 /** Cuerpo de un cambio de selección, igual desde el panel del CRM que desde el sitio. */

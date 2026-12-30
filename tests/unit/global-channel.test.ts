@@ -7,7 +7,7 @@ import {
   toChannelProperty,
 } from "@/lib/global-channel/property";
 import { channelLeadSchema, leadFicha, leadNote } from "@/lib/global-channel/lead";
-import { siteAddress, siteOrigin, siteSettingsSchema, whatsappNumber } from "@/lib/global-channel/settings";
+import { sameSite, siteAddress, siteOrigin, siteUrlSchema, siteSettingsSchema, whatsappNumber } from "@/lib/global-channel/settings";
 import {
   createChannelKey,
   extractChannelKey,
@@ -163,6 +163,16 @@ describe("sitio estático", () => {
   ])("conserva la ruta de %s", (value, expected) => {
     expect(siteAddress(value)).toBe(expected);
     expect(siteOrigin(value)).toBe(new URL(value).origin);
+  });
+
+  it("un dominio nuevo se acepta escrito como sea, con o sin www", () => {
+    expect(siteUrlSchema.parse("mi-dominio.mx")).toBe("https://mi-dominio.mx");
+    expect(siteUrlSchema.safeParse("no es un sitio").success).toBe(false);
+    expect(siteUrlSchema.safeParse("javascript:alert(1)").success).toBe(false);
+    expect(sameSite("https://mi-dominio.mx/inicio", "https://www.mi-dominio.mx")).toBe(true);
+    expect(sameSite("https://mi-dominio.mx", "https://otro.mi-dominio.mx")).toBe(false);
+    expect(sameSite("https://mi-dominio.mx", "http://mi-dominio.mx")).toBe(false);
+    expect(sameSite("nada", "nada")).toBe(false);
   });
 
   const contacto = { telefono: "+52 443 111 2233", correo: "a@b.mx", whatsapp: "+52 443 111 2233", privacidad: "https://b.mx/aviso" };
