@@ -23,7 +23,7 @@ interruptores y una sola puerta para ejecutar.
 
 ## Datos
 
-Migración `0204_asistente_funciones`: `assistant_capability` (nivel por negocio) y
+Migración `0205_asistente_funciones`: `assistant_capability` (nivel por negocio) y
 `assistant_action` (qué se propuso o hizo, quién lo pidió y cómo terminó). Solo agrega tablas.
 Volver a la versión anterior no exige deshacerla.
 

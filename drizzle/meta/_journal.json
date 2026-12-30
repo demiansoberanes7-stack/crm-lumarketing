@@ -1364,7 +1364,14 @@
       "idx": 195,
       "version": "7",
       "when": 1798700000061,
-      "tag": "0204_asistente_funciones",
+      "tag": "0204_mcp_generico",
+      "breakpoints": true
+    },
+    {
+      "idx": 196,
+      "version": "7",
+      "when": 1798700000062,
+      "tag": "0205_asistente_funciones",
       "breakpoints": true
     }
   ]

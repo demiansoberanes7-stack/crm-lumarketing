@@ -1,4 +1,4 @@
-import { z } from "zod/v3";
+import { z } from "zod";
 import { isChannel } from "@/lib/channels";
 import { canManageTeam } from "@/lib/auth/team-roles";
 import { serializeMessage } from "@/server/inbox/ingest";
@@ -106,6 +106,7 @@ export const messagesActions = [
           conversationId: input.conversationId,
           organizationId: principal.organizationId,
           text: input.text,
+          viaAssistant: true,
         });
         return {
           text: "Mensaje enviado.",

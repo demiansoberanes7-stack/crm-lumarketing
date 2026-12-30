@@ -5,6 +5,8 @@ import {
   mcpActionAudit,
   mcpAuthorizationCode,
   mcpOauthClient,
+  mcpRefreshToken,
+  mcpSentMessage,
 } from "@/lib/db/schema";
 
 /**
@@ -71,6 +73,16 @@ export async function runMcpMaintenanceOnce(): Promise<void> {
       )
       .returning({ id: mcpAccessToken.id });
 
+    const refreshes = await db
+      .delete(mcpRefreshToken)
+      .where(lt(mcpRefreshToken.expiresAt, now))
+      .returning({ id: mcpRefreshToken.id });
+    // Las claves de envío se recuerdan lo mismo que la bitácora.
+    const sent = await db
+      .delete(mcpSentMessage)
+      .where(lt(mcpSentMessage.createdAt, sinceAudit))
+      .returning({ id: mcpSentMessage.id });
+
     // 3. Auditoría de acciones según retención configurada.
     const audits = await db
       .delete(mcpActionAudit)
@@ -95,10 +107,10 @@ export async function runMcpMaintenanceOnce(): Promise<void> {
       )
       .returning({ id: mcpOauthClient.id });
 
-    const total = codes.length + tokens.length + audits.length + clients.length;
+    const total = codes.length + tokens.length + refreshes.length + sent.length + audits.length + clients.length;
     if (total > 0) {
       console.log(
-        `[mcp] mantenimiento: ${codes.length} código(s), ${tokens.length} token(s), ` +
+        `[mcp] mantenimiento: ${codes.length} código(s), ${tokens.length + refreshes.length} token(s), ${sent.length} clave(s) de envío, ` +
           `${audits.length} auditoría(s), ${clients.length} cliente(s) podados`
       );
     }

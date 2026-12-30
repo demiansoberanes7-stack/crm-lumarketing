@@ -85,6 +85,12 @@ async function readRequest(request: Request): Promise<AuthorizationRequest | Res
   };
 }
 
+/** A dónde va la información, en palabras: una app instalada no tiene dominio. */
+function destinationName(url: URL): string {
+  if (url.protocol === "https:") return url.host;
+  return url.protocol === "http:" ? "una aplicación de esta computadora" : `la aplicación «${url.protocol.slice(0, -1)}» de este equipo`;
+}
+
 /** Pantalla de permiso: abrir el enlace ya no basta para dar acceso. */
 export async function GET(request: Request): Promise<Response> {
   if (!mcpEnabled()) return mcpDisabledResponse();
@@ -92,7 +98,7 @@ export async function GET(request: Request): Promise<Response> {
   if (input instanceof Response) return input;
   return consentPage({
     clientName: await clientDisplayName(input.clientId),
-    destination: new URL(input.redirectUri).host,
+    destination: destinationName(new URL(input.redirectUri)),
     userEmail: input.userEmail,
     scopes: input.scopes,
   });
@@ -109,7 +115,9 @@ export async function POST(request: Request): Promise<Response> {
   if (input instanceof Response) return input;
 
   const form = await request.formData().catch(() => null);
-  if (form?.get("decision") !== "allow") {
+  const chosen = new Set(form?.getAll("scope").map(String));
+  const scopes = input.scopes.filter((scope) => chosen.has(scope));
+  if (form?.get("decision") !== "allow" || scopes.length === 0) {
     return seeOther(oauthErrorRedirect(input.redirectUri, "access_denied", "The user denied the request", input.state));
   }
 
@@ -120,7 +128,7 @@ export async function POST(request: Request): Promise<Response> {
     codeChallenge: input.codeChallenge,
     userId: input.userId,
     organizationId: input.organizationId,
-    scopes: input.scopes,
+    scopes,
   });
   const callback = new URL(input.redirectUri);
   callback.searchParams.set("code", code);

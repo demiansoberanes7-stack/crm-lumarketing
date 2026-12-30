@@ -1,4 +1,4 @@
-import { mcpDcrEnabled, mcpDisabledResponse, mcpEnabled, oauthIssuer, supportedScopes } from "@/server/mcp/oauth";
+import { mcpDcrEnabled, mcpDisabledResponse, mcpEnabled, oauthIssuer, advertisedScopes } from "@/server/mcp/oauth";
 
 export const dynamic = "force-dynamic";
 
@@ -13,8 +13,8 @@ export function GET(): Response {
     token_endpoint_auth_methods_supported: ["none"],
     code_challenge_methods_supported: ["S256"],
     response_types_supported: ["code"],
-    grant_types_supported: ["authorization_code"],
-    scopes_supported: supportedScopes(),
+    grant_types_supported: ["authorization_code", "refresh_token"],
+    scopes_supported: advertisedScopes(),
   };
   if (mcpDcrEnabled()) {
     metadata.registration_endpoint = `${issuer}/register`;

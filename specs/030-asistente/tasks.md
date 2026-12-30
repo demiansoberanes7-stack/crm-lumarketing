@@ -1,7 +1,7 @@
 # Tareas
 
 - [x] Catálogo de funciones con su tope
-- [x] Migración 0204
+- [x] Migración 0205
 - [x] Ejecutor único con propuestas
 - [x] Órdenes de Inicio por el ejecutor
 - [x] Tarjeta «Hacer / Descartar» en Inicio

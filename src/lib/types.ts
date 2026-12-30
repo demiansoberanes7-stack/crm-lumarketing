@@ -94,7 +94,7 @@ export type MessageDto = {
   /** Salió de «Programar mensaje». */
   scheduled?: boolean;
   /** 008 — Origen del saliente (en entrantes viene 'operator' y se ignora). */
-  origin: "ai" | "operator" | "manual" | "template";
+  origin: "ai" | "operator" | "manual" | "template" | "mcp";
   media: MessageMediaDto | null;
   /** Presente solo en mensajes entrantes del canal Comentarios. */
   comment: MessageCommentDto | null;

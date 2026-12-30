@@ -157,7 +157,88 @@ export const mcpOauthClient = pgTable("mcp_oauth_client", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
-/** Trazabilidad de cada acción MCP no-leída (escritura/borrado/envío/admin). */
+/** Token que cada persona crea en «Mi cuenta» para asistentes sin OAuth. Solo se guarda su huella. */
+export const mcpPersonalToken = pgTable(
+  "mcp_personal_token",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    userId: varchar("user_id", { length: 255 })
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    name: varchar("name", { length: 80 }).notNull(),
+    tokenHash: varchar("token_hash", { length: 64 }).notNull().unique(),
+    /** Primeros caracteres, para reconocerlo en la lista. */
+    tokenPrefix: varchar("token_prefix", { length: 24 }).notNull(),
+    scopes: text("scopes").notNull(),
+    /** NULL = no vence; se revoca a mano. */
+    expiresAt: timestamp("expires_at"),
+    lastUsedAt: timestamp("last_used_at"),
+    revokedAt: timestamp("revoked_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("mcp_personal_token_owner_idx").on(t.organizationId, t.userId, t.createdAt)]
+);
+
+/** Renueva el acceso de una conexión OAuth sin volver a pedir permiso. Cada uno sirve una vez. */
+export const mcpRefreshToken = pgTable(
+  "mcp_refresh_token",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    userId: varchar("user_id", { length: 255 })
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    clientId: text("client_id").notNull(),
+    clientName: text("client_name"),
+    tokenHash: varchar("token_hash", { length: 64 }).notNull().unique(),
+    resource: text("resource").notNull(),
+    scopes: text("scopes").notNull(),
+    expiresAt: timestamp("expires_at").notNull(),
+    usedAt: timestamp("used_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("mcp_refresh_token_owner_idx").on(t.organizationId, t.userId),
+    index("mcp_refresh_token_expiry_idx").on(t.expiresAt),
+  ]
+);
+
+/**
+ * Mensajes que un asistente mandó: quién lo autorizó y con qué clave. La misma
+ * clave nunca manda dos veces. `sending` y `unknown` tampoco se repiten: no se
+ * sabe si llegó.
+ */
+export const mcpSentMessage = pgTable(
+  "mcp_sent_message",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    userId: varchar("user_id", { length: 255 })
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    clientId: text("client_id").notNull(),
+    idempotencyKey: varchar("idempotency_key", { length: 128 }).notNull(),
+    conversationId: varchar("conversation_id", { length: 255 }).notNull(),
+    /** SHA-256 del envío: la clave no sirve para otro texto. */
+    contentHash: varchar("content_hash", { length: 64 }).notNull(),
+    status: varchar("status", { length: 16 }).notNull(),
+    messageId: varchar("message_id", { length: 255 }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("mcp_sent_message_key_uq").on(t.organizationId, t.userId, t.idempotencyKey),
+    index("mcp_sent_message_message_idx").on(t.organizationId, t.messageId),
+  ]
+);
+
+/** Trazabilidad de cada llamada MCP, sin textos de mensajes ni datos de clientes. */
 export const mcpActionAudit = pgTable(
   "mcp_action_audit",
   {

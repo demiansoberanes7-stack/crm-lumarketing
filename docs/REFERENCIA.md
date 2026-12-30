@@ -6,11 +6,11 @@
 | Qué | Cuántas |
 | --- | --- |
 | Pantallas | 106 |
-| Direcciones de API | 415 |
-| Tablas declaradas en `schema.ts` | 194 |
-| Migraciones registradas | 195 (última: `0204_asistente_funciones`, `when` 1798700000061) |
+| Direcciones de API | 416 |
+| Tablas declaradas en `schema.ts` | 197 |
+| Migraciones registradas | 196 (última: `0205_asistente_funciones`, `when` 1798700000062) |
 | Procesos de fondo | 27 |
-| Variables de entorno | 89 |
+| Variables de entorno | 91 |
 
 ## Pantallas
 
@@ -131,6 +131,7 @@
 
 | Dirección | Métodos | Acceso |
 | --- | --- | --- |
+| `/api/account/asistentes` | GET, POST, DELETE | Sesión |
 | `/api/account/password` | POST | Sesión |
 | `/api/account/perfil-asesor` | GET, PUT | Sesión |
 | `/api/account/perfil-asesor/foto` | POST | Sesión |
@@ -1010,9 +1011,12 @@
 | `marketplace_credentials` | `marketplaceCredentials` | Credenciales OAuth de Mercado Libre (canal `mercado_libre`, mensajería post-venta). |
 | `marketplace_order` | `marketplaceOrder` | Ventas de marketplace (Mercado Libre) registradas manualmente. |
 | `mcp_access_token` | `mcpAccessToken` |  |
-| `mcp_action_audit` | `mcpActionAudit` | Trazabilidad de cada acción MCP no-leída (escritura/borrado/envío/admin). |
+| `mcp_action_audit` | `mcpActionAudit` | Trazabilidad de cada llamada MCP, sin textos de mensajes ni datos de clientes. |
 | `mcp_authorization_code` | `mcpAuthorizationCode` |  |
 | `mcp_oauth_client` | `mcpOauthClient` |  |
+| `mcp_personal_token` | `mcpPersonalToken` | Token que cada persona crea en «Mi cuenta» para asistentes sin OAuth. |
+| `mcp_refresh_token` | `mcpRefreshToken` | Renueva el acceso de una conexión OAuth sin volver a pedir permiso. |
+| `mcp_sent_message` | `mcpSentMessage` | Mensajes que un asistente mandó. |
 | `media_asset` | `mediaAsset` |  |
 | `member` | `member` |  |
 | `message` | `message` |  |
@@ -1171,6 +1175,7 @@ La guía de cada una está en `.env.example`. Los valores reales nunca se escrib
 | `MAIL_TRUSTED_HOSTS` | No |
 | `MCP_ADMIN_ENABLED` | No |
 | `MCP_ALLOWED_CLIENT_IDS` | No |
+| `MCP_ALLOWED_ORIGINS` | No |
 | `MCP_ALLOWED_REDIRECT_URIS` | No |
 | `MCP_AUDIT_RETENTION_DAYS` | No |
 | `MCP_AUTH_BASE_URL` | No |
@@ -1180,6 +1185,7 @@ La guía de cada una está en `.env.example`. Los valores reales nunca se escrib
 | `MCP_ENABLED` | No |
 | `MCP_MAINTENANCE_ENABLED` | No |
 | `MCP_OAUTH_ISSUER` | No |
+| `MCP_RATE_LIMIT_PER_MINUTE` | No |
 | `MCP_RESOURCE_URL` | No |
 | `MCP_SEND_ENABLED` | No |
 | `MCP_WRITE_ENABLED` | No |
