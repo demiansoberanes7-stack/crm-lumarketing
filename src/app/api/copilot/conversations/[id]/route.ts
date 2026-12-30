@@ -2,6 +2,7 @@ import { asc, eq } from "drizzle-orm";
 import { apiError, withAuth } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
+import { proposalsOf } from "@/server/assistant/execute";
 
 export const dynamic = "force-dynamic";
 
@@ -31,9 +32,10 @@ export const GET = withAuth(async (session, req: Request, { params }: { params: 
     .orderBy(asc(schema.copilotMessage.createdAt))
     .limit(200);
 
+  const proposals = await proposalsOf(session, messages.map((m) => m.id));
   return Response.json({
     conversation: { id: conv.id, title: conv.title },
-    messages: messages.map((m) => ({ id: m.id, role: m.role, content: m.content, sources: m.sources ?? [] })),
+    messages: messages.map((m) => ({ id: m.id, role: m.role, content: m.content, sources: m.sources ?? [], proposal: proposals.get(m.id) })),
   });
 });
 

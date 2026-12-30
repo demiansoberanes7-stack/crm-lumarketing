@@ -9,7 +9,8 @@ que se encienden y se apagan.
 | **[HOY]** | Está construido. Comprobado en el código el 30 de diciembre de 2026 (`c4274e8`) |
 | **[PROPUESTA]** | Diseño sin construir. No supongas que existe ni lo empieces sin aprobación del dueño |
 
-Las secciones 1 a 6 y la 11 son **[HOY]**. Las secciones 7 a 10 son **[PROPUESTA]**.
+Las secciones 1 a 6 y la 11 son **[HOY]**. Las secciones 7 a 10 son **[PROPUESTA]**, salvo la etapa 1
+(interruptores y ejecutor), que ya está construida tras la bandera `asistente`: lo dice cada parte.
 
 «IA de apoyo» es la que ayuda al equipo dentro del CRM, en Inicio. No es la «IA de respaldo», que
 es el segundo proveedor por si falla el primero ([integraciones](integraciones.md)).
@@ -190,18 +191,19 @@ Dos cosas que hay que saber:
 - Hay **tres** motores de seguimiento (segundo y tercer mensaje, reglas y flujos). Comparten la tabla
   `automation_execution`, pero cada uno decide por su cuenta si debe escribir.
 
-El Asistente de Inicio no tiene interruptores por función. `copilot_settings` existe, pero hoy las
-consultas usan siempre todas las fuentes.
+El Asistente de Inicio tiene un nivel por función con `asistente` en `FUNCIONES_NUEVAS`: tabla
+`assistant_capability`, Ajustes → Agente → Capacidades. Sin la bandera actúa directamente, sin
+niveles. `copilot_settings` existe, pero hoy las consultas usan siempre todas las fuentes.
 
 ## 6. Qué falta para que sea un asistente completo
 
 1. **Un solo catálogo de acciones.** Las listas del agente, de Inicio y de MCP están separadas. Una
    función nueva se escribe tres veces.
-2. **Interruptores del asistente** por función, con nivel de autonomía.
+2. **[HOY]** Interruptores del asistente por función, con nivel de autonomía.
 3. **Memoria en las órdenes.** «Muévelo a Calificado» no funciona después de hablar de Juan.
 4. **Varios pasos.** «Agenda a Juan mañana a las 4 y recuérdame llamarle antes» son dos acciones y
    hoy solo se entiende una.
-5. **Confirmación.** Lo delicado debe enseñarse antes de ejecutarse.
+5. **[HOY] Confirmación.** Lo delicado se enseña antes de ejecutarse.
 6. **Más funciones:** citas, tareas con fecha, recordatorios, resultados de citas, reparto,
    seguimientos y motivo de pérdida.
 7. **Iniciativa.** Hoy solo contesta. No avisa «tres prospectos llevan cinco días sin respuesta».
@@ -211,6 +213,12 @@ consultas usan siempre todas las fuentes.
 ---
 
 ## 7. [PROPUESTA] El asistente completo
+
+> **[HOY], etapa 1** (`specs/030-asistente`): el catálogo, los niveles, los nueve pasos del ejecutor,
+> las dos tablas y la pantalla. Funciones construidas: `consultar`, `contactos`, `notas_ficha`,
+> `tareas`, `mover_etapa`, `cerrar_oportunidad` (solo ganar), `mensajes` y `cotizaciones`. Las demás
+> de la tabla no existen todavía. Solo Inicio usa el ejecutor; el agente de la Bandeja y MCP siguen
+> con sus propias listas. En pantalla, «Propone» se llama «Pide permiso» y «Sola», «Lo hace sola».
 
 ### Idea
 
@@ -223,7 +231,8 @@ Bandeja, Inicio y MCP usan el mismo catálogo, con distinta lista permitida.
 | **Propone** | Prepara la acción y muestra una tarjeta con «Hacer» y «Descartar» |
 | **Sola** | La ejecuta, lo dice y queda en la actividad |
 
-Todo lo nuevo nace **Apagado**. Lo que ya funciona conserva su comportamiento al actualizar.
+Todo lo nuevo nace **Apagado**. Lo que ya funcionaba en Inicio sigue haciéndose solo, salvo escribir
+a clientes, cotizar y ganar una oportunidad, que piden permiso.
 
 ### Capacidades
 
@@ -273,22 +282,23 @@ Un único ejecutor recorre estos pasos. Si uno falla, no se ejecuta nada y se ex
 
 | Pieza | Dónde | Nota |
 | --- | --- | --- |
-| Catálogo | `src/lib/assistant/capabilities.ts` | Nombre, descripción, nivel máximo, permiso, límites. Sin acceso a la base |
-| Acciones | `src/server/assistant/actions/` | Parte del registro de MCP: moverlo a un lugar común, no crear otro |
-| Ejecutor | `src/server/assistant/execute.ts` | Los nueve pasos. Única puerta |
+| Catálogo | `src/lib/assistant/capabilities.ts` | **[HOY]** Nombre, descripción, nivel máximo, permiso, límites. Sin acceso a la base |
+| Acciones | `src/server/assistant/actions.ts` | **[HOY]** las de Inicio. En la etapa 5 se une con el registro de MCP; no crear un tercero |
+| Ejecutor | `src/server/assistant/execute.ts` | **[HOY]** Los nueve pasos. Única puerta |
 | Conversación | `src/server/assistant/turn.ts` | Hasta cuatro pasos por mensaje, con historial |
 | Mapa del negocio | `src/server/assistant/business-map.ts` | Sección 4, tableros con sus ids y tipos, equipo y módulos encendidos |
 | Iniciativa | Eventos de `src/lib/notifications/catalog.ts` | Ver sección 8 |
-| Pantalla | Ajustes → Agente → «Qué puede hacer la IA» | Lista de capacidades con su nivel |
+| Pantalla | Ajustes → Agente → Capacidades → «Qué puede hacer la IA de Inicio» | **[HOY]** Lista de capacidades con su nivel |
 
 Las acciones que hoy cambian algo por MCP exigen ser propietario. Al compartirlas con el resto del
 equipo, cada una debe comprobar permiso y registro propio.
 
-Dos tablas nuevas, con `organization_id NOT NULL`:
+**[HOY]** Dos tablas, con `organization_id NOT NULL`:
 
-- `assistant_capability`: capacidad, nivel, límites, quién la cambió y cuándo.
-- `assistant_action`: propuesta, datos, resumen legible, estado (`propuesta`, `hecha`, `descartada`,
-  `vencida`, `fallida`), clave única, vencimiento y resultado.
+- `assistant_capability`: capacidad, nivel, quién la cambió y cuándo.
+- `assistant_action`: propuesta, datos, resumen legible, estado (`propuesta`, `ejecutando`, `hecha`,
+  `descartada`, `fallida`), vencimiento y resultado. «Vencida» se calcula con la fecha. El paso de
+  `propuesta` a `ejecutando` es atómico: por eso no se repite.
 
 Bandera: `asistente` dentro de `FUNCIONES_NUEVAS`. Como cambia el modelo de datos, lleva su spec
 completa en `specs/` ([constitución](../.specify/memory/constitution.md), principio VI).
@@ -352,8 +362,8 @@ Cada una se publica por separado y sirve por sí sola.
 
 | Etapa | Qué queda | Migración | Cómo se prueba |
 | --- | --- | --- | --- |
-| **1. Interruptores y ejecutor** | Catálogo, niveles, pantalla y las seis acciones actuales de Inicio por la misma puerta | Sí | Apagar una función la bloquea aunque el modelo la pida |
-| **2. Conversación con memoria** | Historial, varios pasos, preguntas y tarjetas «Hacer / Descartar» | No | «Muévelo a Calificado» después de hablar de Juan; confirmar dos veces no duplica |
+| **1. Interruptores y ejecutor [HOY]** | Catálogo, niveles, pantalla, tarjetas «Hacer / Descartar» y las órdenes actuales de Inicio por la misma puerta | Sí | Apagar una función la bloquea aunque el modelo la pida |
+| **2. Conversación con memoria** | Historial, varios pasos y preguntas | No | «Muévelo a Calificado» después de hablar de Juan; confirmar dos veces no duplica |
 | **3. Más funciones** | Citas, tareas con fecha, recordatorios, resultados, cierre con motivo y reparto | No | Un asesor no logra tocar lo ajeno |
 | **4. Iniciativa** | Propuestas en Inicio y seguimientos coordinados | No | Dos motores no escriben a la misma persona |
 | **5. Un solo catálogo** | El agente de la Bandeja y MCP usan el mismo catálogo | No | Las pruebas actuales del agente y de MCP siguen en verde |
@@ -386,7 +396,8 @@ Orden recomendado: 1, 2, 3, 4 y 5. Sin la primera, cada función nueva agrega ri
 4. Un texto en el prompt no es una medida de seguridad. Lo que importe se comprueba en código.
 5. Pruebas que ya cubren esta parte: `tests/unit/agent-*.test.ts`, `inicio-commands`, `copilot-*`,
    `follow-ups`, `mcp-*`; recorridos `scripts/e2e-copiloto.mjs` y `scripts/e2e-inicio-asistente.mjs`
-   (el segundo se corre a mano con `pnpm test:e2e:inicio`; no está en GitHub).
+   (el segundo se corre a mano con `pnpm test:e2e:inicio`; no está en GitHub). Los niveles y las
+   propuestas: `assistant-capabilities` y `scripts/e2e-asistente-funciones.mjs`.
 6. Si construyes una parte de la propuesta, cambia aquí su marca a **[HOY]** en la misma propuesta de
    código. Un documento que promete lo que no existe hace que la siguiente IA se equivoque.
 

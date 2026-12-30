@@ -6,6 +6,7 @@ import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
 import { chatJson, type ChatMessage } from "@/lib/ai";
 import { COPILOT_DATA_SOURCES } from "@/lib/copilot-config";
+import { consultingOff } from "@/server/assistant/settings";
 import { buildCopilotContext } from "@/server/copilot-context";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +19,8 @@ const chatSchema = z.object({
 export const POST = withAuth(async (session, req: Request) => {
   const body = await chatSchema.safeParse(await req.json().catch(() => null));
   if (!body.success) return apiError(422, "invalid_body", "Mensaje inválido");
+  const off = await consultingOff(session.organizationId);
+  if (off) return apiError(403, "assistant_off", off);
 
   const db = getDb();
   const { message, conversationId } = body.data;
@@ -88,6 +91,7 @@ export const POST = withAuth(async (session, req: Request) => {
     "Si una fuente aparece como no disponible o no está habilitada, dilo con claridad y no infieras sus datos. Credenciales guardadas no significan que un proveedor haya sido probado en vivo.",
     "No muestres teléfonos, correos ni otros datos personales salvo que la pregunta los necesite y la fuente correspondiente esté habilitada.",
     "Cuando te pidan un número, da el número exacto. No redondees ni inventes.",
+    "Si un mensaje tuyo anterior dice «Falta tu permiso para esto», eso NO se ha hecho: la persona lo acepta con el botón «Hacer» de ese mensaje. Nunca digas que ya quedó.",
     "Puedes hacer comparaciones, resúmenes y tendencias basándote en los datos disponibles.",
     "",
     "ESTADO DE FUENTES AUTORIZADAS:",

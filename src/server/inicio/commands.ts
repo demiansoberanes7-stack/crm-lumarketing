@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { and, count, desc, eq, isNull, ne, or } from "drizzle-orm";
+import { count, eq, isNull, ne, or } from "drizzle-orm";
 import { chatJson, type ChatMessage } from "@/lib/ai";
 import { COPILOT_DATA_SOURCES } from "@/lib/copilot-config";
 import { getDb, schema } from "@/lib/db";
@@ -8,12 +8,9 @@ import { canManageTeam } from "@/lib/auth/team-roles";
 import { digitsOnly, normalizeForSearch } from "@/lib/search";
 import { buildCopilotContext, type CopilotViewer } from "@/server/copilot-context";
 import { queryDashboard } from "@/server/dashboard/query";
-import { addContactNote, createContact, updateContact } from "@/server/contacts";
-import { moveLeadToStage } from "@/server/leads/stage-history";
-import { sendText } from "@/server/inbox/send";
-import { sendProductToConversation } from "@/server/catalog/send";
-import { createQuote, sendQuote } from "@/server/quotes/service";
-import { createStandaloneTask } from "@/server/projects/tasks";
+import type { Proposal } from "@/lib/assistant/capabilities";
+import { requestAction } from "@/server/assistant/execute";
+import { consultingOff } from "@/server/assistant/settings";
 import { listVisiblePipelines } from "@/server/pipelines";
 
 export type InicioMode = "preguntar" | "crear" | "analizar" | "actuar";
@@ -21,6 +18,8 @@ export type InicioMode = "preguntar" | "crear" | "analizar" | "actuar";
 export type InicioCommandResult = {
   response: string;
   action?: string;
+  /** Falta que la persona lo acepte. */
+  proposal?: Proposal;
 };
 
 const askSchema = z.object({ response: z.string().trim().min(1) });
@@ -252,29 +251,13 @@ async function findStage(organizationId: string, viewer: CopilotViewer, contactI
   return own.kind === "none" ? pickByName(rows, name) : own;
 }
 
-async function findConversation(organizationId: string, contactId: string) {
-  const db = getDb();
-  const rows = await db
-    .select({ id: schema.conversation.id })
-    .from(schema.conversation)
-    .where(scoped(
-      schema.conversation.organizationId,
-      organizationId,
-      eq(schema.conversation.contactId, contactId),
-      eq(schema.conversation.isTest, false)
-    ))
-    .orderBy(desc(schema.conversation.lastInboundAt))
-    .limit(1);
-  return rows[0] ?? null;
-}
-
 async function findProduct(organizationId: string, viewer: CopilotViewer, name: string) {
   const rows = await getDb()
     .select({
       id: schema.catalogProduct.id,
       name: schema.catalogProduct.name,
       price: schema.catalogProduct.price,
-      description: schema.catalogProduct.shortDescription,
+      currency: schema.catalogProduct.currency,
     })
     .from(schema.catalogProduct)
     .where(scoped(
@@ -294,7 +277,7 @@ function sinProducto(match: Match<{ name: string }>, name: string): InicioComman
 }
 
 async function act(organizationId: string, viewer: CopilotViewer, message: string): Promise<InicioCommandResult> {
-  const userId = viewer.userId;
+  const actor = { organizationId, ...viewer };
   const system = [
     "Interpreta UNA acción de escritura sobre el CRM a partir del pedido del usuario.",
     "acciones permitidas: mover_etapa, cambiar_estatus (activo|pausado|cerrado|perdido), agregar_nota, enviar_mensaje, enviar_ficha, crear_cotizacion (crea y envía una cotización con un producto o inmueble del inventario).",
@@ -322,76 +305,30 @@ async function act(organizationId: string, viewer: CopilotViewer, message: strin
   }
   const contact = match.row;
 
-  if (intent.action === "crear_cotizacion") {
-    if (!intent.producto) return { response: "Dime qué producto o inmueble quieres cotizar." };
+  const { action } = intent;
+  if (action === "enviar_mensaje") {
+    if (!intent.mensaje) return { response: "Dime qué mensaje quieres enviar." };
+    return requestAction(actor, action, { contactId: contact.id, mensaje: intent.mensaje }, `Mensaje para ${contact.name}:\n«${intent.mensaje}»`);
+  }
+  if (action === "enviar_ficha" || action === "crear_cotizacion") {
+    if (!intent.producto) return { response: `Dime qué producto o inmueble quieres ${action === "enviar_ficha" ? "enviar" : "cotizar"}.` };
     const found = await findProduct(organizationId, viewer, intent.producto);
     if (found.kind !== "one") return sinProducto(found, intent.producto);
     const product = found.row;
-    const quoteId = await createQuote(organizationId, {
-      contactId: contact.id,
-      items: [{
-        productId: product.id,
-        name: product.name,
-        description: product.description ?? undefined,
-        quantity: intent.cantidad ?? 1,
-        unitPrice: product.price,
-      }],
-    }, userId);
-    const conversation = await findConversation(organizationId, contact.id);
-    if (conversation) {
-      try {
-        await sendQuote(organizationId, quoteId, { channel: "whatsapp", conversationId: conversation.id });
-        return { response: `Cotización de ${product.name} creada y enviada a ${contact.name}.`, action: `quote:${quoteId}` };
-      } catch {
-        return { response: `Cotización de ${product.name} creada, pero no se pudo enviar al chat.`, action: `quote:${quoteId}` };
-      }
+    if (action === "enviar_ficha") {
+      return requestAction(actor, action, { contactId: contact.id, productId: product.id }, `Enviar a ${contact.name} la ficha de ${product.name}.`);
     }
-    return { response: `Cotización de ${product.name} creada.`, action: `quote:${quoteId}` };
+    const cantidad = intent.cantidad ?? 1;
+    return requestAction(actor, action, { contactId: contact.id, productId: product.id, cantidad, precio: product.price },
+      `Crear y enviar a ${contact.name} una cotización de ${cantidad} × ${product.name}, a ${pesos(product.price, product.currency)} cada uno más impuestos.`);
   }
-
-  if (intent.action === "enviar_mensaje" || intent.action === "enviar_ficha") {
-    const conversation = await findConversation(organizationId, contact.id);
-    if (!conversation) return { response: `${contact.name} no tiene conversación en la Bandeja.` };
-    if (intent.action === "enviar_mensaje") {
-      if (!intent.mensaje) return { response: "Dime qué mensaje quieres enviar." };
-      const sent = await sendText({
-        organizationId,
-        conversationId: conversation.id,
-        text: intent.mensaje,
-        humanAgentTagAllowed: true,
-      });
-      return { response: `Mensaje enviado a ${contact.name}.`, action: `message:${sent.messageId}` };
-    }
-    if (!intent.producto) return { response: "Dime qué producto o inmueble quieres enviar." };
-    const found = await findProduct(organizationId, viewer, intent.producto);
-    if (found.kind !== "one") return sinProducto(found, intent.producto);
-    const product = found.row;
-    const sent = await sendProductToConversation(organizationId, product.id, conversation.id);
-    return {
-      response: sent.warning ?? `Ficha de ${product.name} enviada a ${contact.name}.`,
-      action: `message:${sent.messageId ?? ""}`,
-    };
+  if (action === "agregar_nota") {
+    const nota = (intent.nota || message).slice(0, 1000);
+    return requestAction(actor, action, { contactId: contact.id, nota }, `Nota para ${contact.name}:\n«${nota}»`);
   }
-
-  if (intent.action === "agregar_nota") {
-    const body = (intent.nota ?? message).slice(0, 1000);
-    const saved = await addContactNote({ organizationId, actorUserId: userId, contactId: contact.id, body });
-    return saved.ok
-      ? { response: `Nota agregada a ${contact.name}.`, action: `note:${saved.noteId}` }
-      : { response: `No pude agregar la nota: ${saved.message}` };
-  }
-
-  if (intent.action === "cambiar_estatus") {
+  if (action === "cambiar_estatus") {
     if (!intent.estatus) return { response: "Dime el estatus: activo, pausado, cerrado o perdido." };
-    const updated = await updateContact({
-      organizationId,
-      actorUserId: userId,
-      contactId: contact.id,
-      customerStatus: intent.estatus,
-    });
-    return updated.ok
-      ? { response: `${contact.name} quedó como ${intent.estatus}.`, action: `contact:${contact.id}` }
-      : { response: `No pude actualizar el estatus: ${updated.message}` };
+    return requestAction(actor, action, { contactId: contact.id, estatus: intent.estatus }, `Marcar a ${contact.name} como ${intent.estatus}.`);
   }
 
   if (!intent.etapa) return { response: "Dime a qué etapa del pipeline quieres moverlo." };
@@ -401,27 +338,7 @@ async function act(organizationId: string, viewer: CopilotViewer, message: strin
   }
   if (stageMatch.kind === "none") return { response: `No encontré la etapa «${intent.etapa}» en el pipeline.` };
   const stage = stageMatch.row;
-  const db = getDb();
-  const [lead] = await db
-    .select({ id: schema.lead.id })
-    .from(schema.lead)
-    .where(and(
-      eq(schema.lead.organizationId, organizationId),
-      eq(schema.lead.contactId, contact.id),
-      eq(schema.lead.isPrimary, true)
-    ))
-    .limit(1);
-  if (!lead) return { response: `${contact.name} no tiene un lead activo en el pipeline.` };
-  const moved = await moveLeadToStage({
-    organizationId,
-    leadId: lead.id,
-    toStageId: stage.id,
-    actorUserId: userId,
-    source: "sistema",
-  });
-  return moved.ok
-    ? { response: `${contact.name} se movió a ${stage.name}.`, action: `lead:${lead.id}` }
-    : { response: `No se pudo mover la etapa: ${moved.reason}` };
+  return requestAction(actor, "mover_etapa", { contactId: contact.id, stageId: stage.id }, `Mover a ${contact.name} a ${stage.name}.`);
 }
 
 async function ask(organizationId: string, viewer: CopilotViewer, message: string): Promise<InicioCommandResult> {
@@ -449,7 +366,6 @@ async function ask(organizationId: string, viewer: CopilotViewer, message: strin
 }
 
 async function create(organizationId: string, viewer: CopilotViewer, message: string): Promise<InicioCommandResult> {
-  const userId = viewer.userId;
   const system = [
     "Extrae una sola acción de creación del pedido del usuario.",
     "tipo debe ser contacto o tarea.",
@@ -468,26 +384,13 @@ async function create(organizationId: string, viewer: CopilotViewer, message: st
   const intent = limpiarCrear(extraido);
   if (!intent.nombre) return { response: "No entendí el nombre. Escribe, por ejemplo, «crear contacto Juan Pérez»." };
 
+  const actor = { organizationId, ...viewer };
   if (intent.tipo === "contacto") {
-    const created = await createContact({
-      organizationId,
-      actorUserId: userId,
-      name: intent.nombre,
-      phone: intent.telefono ?? "",
-      countsForPlan: true,
-      // Igual que en Clientes: lo que crea un asesor queda a su cargo.
-      assignedUserId: canManageTeam(viewer.role) ? undefined : userId,
-    });
-    if (!created.ok) return { response: `No pude crear el contacto: ${created.message}` };
-    return { response: `Contacto ${created.contact.name} creado.`, action: `contact:${created.contact.id}` };
+    return requestAction(actor, "crear_contacto", { nombre: intent.nombre, telefono: intent.telefono },
+      `Crear el contacto ${intent.nombre}${intent.telefono ? `, teléfono ${intent.telefono}` : ""}.`);
   }
-
-  const id = await createStandaloneTask(organizationId, {
-    title: (intent.titulo ?? intent.nombre).slice(0, 160),
-    description: intent.nombre,
-    assigneeId: userId,
-  });
-  return { response: `Tarea "${(intent.titulo ?? intent.nombre).slice(0, 160)}" creada.`, action: `task:${id}` };
+  const titulo = (intent.titulo ?? intent.nombre).slice(0, 160);
+  return requestAction(actor, "crear_tarea", { titulo, detalle: intent.nombre }, `Crear la tarea «${titulo}» a tu nombre.`);
 }
 
 const pesos = (cents: number, currency: string) =>
@@ -548,8 +451,10 @@ export async function runInicioCommand(
   mode: InicioMode,
   message: string
 ): Promise<InicioCommandResult> {
-  if (mode === "preguntar") return ask(organizationId, viewer, message);
   if (mode === "crear") return create(organizationId, viewer, message);
   if (mode === "actuar") return act(organizationId, viewer, message);
+  const off = await consultingOff(organizationId);
+  if (off) return { response: off };
+  if (mode === "preguntar") return ask(organizationId, viewer, message);
   return analyze(organizationId, viewer, message);
 }

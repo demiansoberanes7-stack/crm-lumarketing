@@ -4164,6 +4164,51 @@ export const copilotSettings = pgTable("copilot_settings", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
+/** Qué puede hacer la IA de apoyo en este negocio. Sin fila vale lo de `lib/assistant/capabilities.ts`. */
+export const assistantCapability = pgTable(
+  "assistant_capability",
+  {
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    capability: varchar("capability", { length: 40 }).notNull(),
+    level: varchar("level", { length: 16 }).notNull(),
+    updatedBy: varchar("updated_by", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.organizationId, t.capability] })]
+);
+
+/** Lo que la IA de apoyo propuso o hizo, a petición de quién y cómo terminó. */
+export const assistantAction = pgTable(
+  "assistant_action",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    userId: varchar("user_id", { length: 255 })
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    messageId: varchar("message_id", { length: 255 }).references(() => copilotMessage.id, { onDelete: "set null" }),
+    capability: varchar("capability", { length: 40 }).notNull(),
+    action: varchar("action", { length: 40 }).notNull(),
+    args: jsonb("args").notNull(),
+    summary: text("summary").notNull(),
+    status: varchar("status", { length: 16 }).notNull(),
+    result: text("result"),
+    resultRef: varchar("result_ref", { length: 255 }),
+    expiresAt: timestamp("expires_at").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("assistant_action_org_capability_idx").on(t.organizationId, t.capability, t.updatedAt),
+    index("assistant_action_message_idx").on(t.messageId),
+    index("assistant_action_user_idx").on(t.userId),
+  ]
+);
+
 /**
  * Insights diarios de campañas de anuncios (Meta Ads), sincronizados por el
  * poller. Guarda componentes atómicos (gasto, impresiones, alcance, clics,
