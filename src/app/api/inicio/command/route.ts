@@ -4,6 +4,7 @@ import { apiError, withAuth } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
+import { attachToMessage } from "@/server/assistant/execute";
 import { runInicioCommand, type InicioMode } from "@/server/inicio/commands";
 
 export const dynamic = "force-dynamic";
@@ -17,13 +18,6 @@ const schemaBody = z.object({
 export const POST = withAuth(async (session, req: Request) => {
   const body = await schemaBody.safeParseAsync(await req.json().catch(() => null));
   if (!body.success) return apiError(422, "invalid_body", "Consulta inválida");
-  const result = await runInicioCommand(
-    session.organizationId,
-    session,
-    body.data.mode as InicioMode,
-    body.data.message
-  );
-
   const db = getDb();
   let conversationId = body.data.conversationId;
   if (conversationId) {
@@ -38,7 +32,17 @@ export const POST = withAuth(async (session, req: Request) => {
       ))
       .limit(1);
     if (!existing) return apiError(404, "not_found", "Conversación no encontrada");
-  } else {
+  }
+
+  // Después de comprobar la conversación: un 404 no puede dejar la orden hecha.
+  const result = await runInicioCommand(
+    session.organizationId,
+    session,
+    body.data.mode as InicioMode,
+    body.data.message
+  );
+
+  if (!conversationId) {
     conversationId = newId("copilotConversation");
     await db.insert(schema.copilotConversation).values({
       id: conversationId,
@@ -48,6 +52,7 @@ export const POST = withAuth(async (session, req: Request) => {
     });
   }
 
+  const replyId = newId("copilotMessage");
   await db.insert(schema.copilotMessage).values([
     {
       id: newId("copilotMessage"),
@@ -57,13 +62,14 @@ export const POST = withAuth(async (session, req: Request) => {
       content: body.data.message,
     },
     {
-      id: newId("copilotMessage"),
+      id: replyId,
       organizationId: session.organizationId,
       conversationId,
       role: "assistant",
       content: result.response,
     },
   ]);
+  if (result.proposal) await attachToMessage(session, result.proposal.id, replyId);
   await db
     .update(schema.copilotConversation)
     .set({ updatedAt: new Date() })

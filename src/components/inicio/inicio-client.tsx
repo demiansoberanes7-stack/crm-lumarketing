@@ -10,6 +10,8 @@ import { cn } from "@/lib/utils";
 import { confirmAction } from "@/components/ui/confirm";
 import { KnowledgeDialog } from "@/components/inicio/knowledge-dialog";
 import { PendingList } from "@/components/inicio/pending-list";
+import { ProposalCard } from "@/components/inicio/proposal-card";
+import type { Proposal } from "@/lib/assistant/capabilities";
 
 type Mode = "preguntar" | "crear" | "analizar" | "actuar";
 
@@ -32,7 +34,7 @@ export function detectMode(text: string): Mode {
 
 type Conversation = { id: string; title: string; updatedAt: string };
 type Source = { key: string; label: string; status: "available" | "empty" | "unavailable" };
-type Message = { id: string; role: "user" | "assistant"; content: string; sources?: Source[] };
+type Message = { id: string; role: "user" | "assistant"; content: string; sources?: Source[]; proposal?: Proposal };
 
 /** Solo llenan el campo: nada se consulta ni se crea hasta pulsar Enviar. */
 const SUGERENCIAS = ["¿Qué tareas vencen esta semana?", "¿Qué clientes llevan más tiempo sin respuesta?", "Crear una tarea nueva"];
@@ -115,13 +117,14 @@ export function InicioClient({ displayName, canTeach = false }: { displayName: s
         conversationId?: string;
         response?: string;
         sources?: Source[];
+        proposal?: Proposal;
         error?: { message?: string };
       } | null;
       if (!res.ok) {
         setMessages((prev) => [...prev, { id: `err-${Date.now()}`, role: "assistant", content: data?.error?.message ?? "No pude procesar la solicitud." }]);
         return;
       }
-      setMessages((prev) => [...prev, { id: `resp-${Date.now()}`, role: "assistant", content: data?.response ?? "Listo.", sources: data?.sources }]);
+      setMessages((prev) => [...prev, { id: `resp-${Date.now()}`, role: "assistant", content: data?.response ?? "Listo.", sources: data?.sources, proposal: data?.proposal }]);
       if (!activeId && data?.conversationId) {
         setActiveId(data.conversationId);
         void loadConversations();
@@ -217,7 +220,7 @@ export function InicioClient({ displayName, canTeach = false }: { displayName: s
               </div>
             ) : (
               <div className="mx-auto max-w-3xl space-y-4">
-                {messages.map((item) => (
+                {messages.map((item) => item.proposal ? <ProposalCard key={item.id} initial={item.proposal} /> : (
                   <div key={item.id} className={cn("flex", item.role === "user" ? "justify-end" : "justify-start")}>
                     <div className={cn("max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-2.5 text-sm", item.role === "user" ? "bg-brand text-brand-fg" : "bg-muted")}>
                       <p>{item.content}</p>

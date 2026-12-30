@@ -1,5 +1,6 @@
 "use client";
 
+import { AssistantCard } from "@/components/agent/assistant-card";
 import { FollowUpsCard } from "@/components/agent/follow-ups-card";
 import type { FollowUp } from "@/lib/follow-ups";
 import { useCallback, useEffect, useState } from "react";
@@ -362,6 +363,7 @@ export function AgentClient() {
                   profile={profile}
                   onSave={saveProfile}
                 />
+                <AssistantCard />
                 <FollowUpsCard value={profile.followUps} onSave={(followUps) => saveProfile({ followUps })} />
                 <AgentRulesSection rules={profile.rules} onSave={saveProfile} />
                 <FichaFieldsSection fields={profile.fichaFields} onSave={saveProfile} />

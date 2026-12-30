@@ -6,6 +6,7 @@ import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
 import { chatTextStream, type ChatMessage } from "@/lib/ai";
 import { COPILOT_DATA_SOURCES } from "@/lib/copilot-config";
+import { consultingOff } from "@/server/assistant/settings";
 import { buildCopilotContext } from "@/server/copilot-context";
 import { currentDiagnosticCorrelationId } from "@/server/diagnostics/context";
 
@@ -24,6 +25,8 @@ function sse(event: string, data: unknown): string {
 export const POST = withAuth(async (session, req: Request) => {
   const body = await chatSchema.safeParse(await req.json().catch(() => null));
   if (!body.success) return apiError(422, "invalid_body", "Mensaje inválido");
+  const off = await consultingOff(session.organizationId);
+  if (off) return apiError(403, "assistant_off", off);
 
   const db = getDb();
   const { message, conversationId } = body.data;

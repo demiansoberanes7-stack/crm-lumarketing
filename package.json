@@ -70,6 +70,7 @@
     "test:e2e:citas-ia": "node scripts/e2e-citas-ia.mjs",
     "test:e2e:agent-config": "node --env-file=.env scripts/e2e-agent-config.mjs",
     "test:e2e:dashboard": "node --env-file=.env scripts/e2e-dashboard-asesor.mjs",
+    "test:e2e:asistente": "node scripts/e2e-asistente-funciones.mjs",
     "test:e2e:inicio": "node --env-file=.env scripts/e2e-inicio-asistente.mjs",
     "test:e2e:prospectos": "node --env-file=.env scripts/e2e-prospectos.mjs",
     "test:e2e:formularios-web": "node --env-file=.env scripts/e2e-formularios-web.mjs",

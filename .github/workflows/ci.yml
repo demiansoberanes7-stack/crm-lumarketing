@@ -236,6 +236,9 @@ jobs:
       - name: Copiloto con cifras exactas
         if: ${{ !cancelled() }}
         run: $RECORRIDO scripts/e2e-copiloto.mjs
+      - name: funciones de la IA de Inicio y permiso antes de actuar
+        if: ${{ !cancelled() }}
+        run: $RECORRIDO scripts/e2e-asistente-funciones.mjs
       - name: entrar y contestar en la Bandeja
         if: ${{ !cancelled() }}
         run: $RECORRIDO scripts/e2e-bandeja.mjs

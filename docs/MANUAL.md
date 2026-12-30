@@ -43,7 +43,7 @@ o renombrar módulos en Ajustes.
 
 | Módulo | Dirección | Qué hace |
 | --- | --- | --- |
-| Inicio | `/inicio` | Pendientes del día y asistente que entiende frases como «agrega nota a Juan: pidió informes». Si el nombre no existe o está repetido, pregunta antes de cambiar algo. Con «Conocimiento», administración carga hasta 10 archivos .md que la IA de consultas usa para contestar a todo el equipo |
+| Inicio | `/inicio` | Pendientes del día y asistente que entiende frases como «agrega nota a Juan: pidió informes». Si el nombre no existe o está repetido, pregunta antes de cambiar algo. Con `asistente`, escribir a un cliente, cotizar o ganar una oportunidad espera el «Hacer» de quien lo pidió, y el propietario elige en Ajustes → Agente → Capacidades qué puede hacer la IA. Con «Conocimiento», administración carga hasta 10 archivos .md que la IA de consultas usa para contestar a todo el equipo |
 | Notificaciones | `/notificaciones` | Avisos del CRM con sus preferencias por persona. Se abre desde la campana. Un asesor solo recibe lo de sus clientes. Guía: [notificaciones.md](notificaciones.md) |
 | Dashboard | `/dashboard` | Cifras del negocio con filtro por asesor y gráfica de evolución. «Captación de prospectos» dice por canal, campaña y asesor cuántos entraron, con seguimiento, calificados, con cita y cerrados, y filtra por inmueble y segmento. El asesor ve solo lo suyo. Con `reportes`, administración tiene «Reporte»: comparación con el periodo anterior, costo y ganancia por campaña, descarga para Excel y envío por correo diario, semanal o mensual. «Del anuncio a la venta» sigue cada campaña hasta el cobro, con embudo, vendedores, rentabilidad de proyectos y calidad de datos; cada número abre sus registros. Reglas en [trazabilidad.md](trazabilidad.md). «Inmobiliario» reúne cierres, precio de lista contra cierre, precio por m², propiedades sin movimiento, rentas por vencer, metas del mes y opciones para prospectos. Reglas en [inmobiliario.md](inmobiliario.md) |
 
@@ -313,7 +313,7 @@ responden 404 si están apagados. Hay que reiniciar para que un cambio surta efe
 | `NOTIFICATIONS` | Centro de notificaciones. Viene encendido; `off` lo apaga |
 | `DEVICE_CACHE` | Copia en el navegador para seguir viendo el CRM durante una caída. Guía: [copia-en-el-dispositivo.md](copia-en-el-dispositivo.md) |
 | `LEGAL_PAGES` | Publica los documentos legales, si ya no tienen nada entre corchetes |
-| `FUNCIONES_NUEVAS` | `todas`, o una lista: `auditoria` (actividad y sesiones), `proyectos` (subtareas, horas, presupuesto, entregas y encuesta), `copiloto` (cifras exactas), `salud` (calificación de clientes), `push` (avisos en el celular), `reportes` (reporte por correo y Excel), `fotos` (limpiar fotos en el propio aparato), `saas` (planes, límites, pagos y suspensión de los negocios de la instancia), `ads` (publicar y programar en Facebook e Instagram) |
+| `FUNCIONES_NUEVAS` | `todas`, o una lista: `auditoria` (actividad y sesiones), `proyectos` (subtareas, horas, presupuesto, entregas y encuesta), `copiloto` (cifras exactas), `salud` (calificación de clientes), `push` (avisos en el celular), `reportes` (reporte por correo y Excel), `fotos` (limpiar fotos en el propio aparato), `saas` (planes, límites, pagos y suspensión de los negocios de la instancia), `ads` (publicar y programar en Facebook e Instagram), `asistente` (niveles por función de la IA de Inicio y permiso antes de lo delicado) |
 | `KEEP_AWAKE` | El servidor se visita a sí mismo para no dormirse |
 
 ## 9. Desarrollo y pruebas
