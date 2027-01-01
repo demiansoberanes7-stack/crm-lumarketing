@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/components/effects/signals";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ExternalLink, Share2 } from "lucide-react";
@@ -68,6 +69,7 @@ export function ShareInventory({ landing: initial, mine: initialMine = null, can
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
+      toast("Enlace copiado");
     } catch {
       // Sin permiso de portapapeles queda seleccionado para copiarlo a mano.
       input.current?.select();

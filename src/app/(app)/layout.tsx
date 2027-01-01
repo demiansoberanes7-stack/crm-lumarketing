@@ -74,6 +74,7 @@ export default async function AppLayout({
       deviceOwner={`${session.organizationId}:${session.userId}`}
       visiting={session.visiting ?? null}
       landingEnabled={landingEnabled}
+      effects={featureOn("efectos")}
     >
       <ModuleAccessGate role={session.role} navPreferences={navPreferences} agenda={agendaEnabled()}>
         {children}

@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/components/effects/signals";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RotateCw, X } from "lucide-react";
 import { UploadError } from "@/lib/upload";
@@ -13,7 +14,7 @@ type Job = (options: { signal: AbortSignal; onProgress: (fraction: number) => vo
  */
 export function useUploadQueue(parallel = 1) {
   const [items, setItems] = useState<UploadItem[]>([]);
-  const jobs = useRef(new Map<number, { run: Job; abort: AbortController }>());
+  const jobs = useRef(new Map<number, { run: Job; name: string; abort: AbortController }>());
   const waiting = useRef<number[]>([]);
   const active = useRef(0);
   const nextId = useRef(1);
@@ -29,7 +30,7 @@ export function useUploadQueue(parallel = 1) {
       active.current += 1;
       change(id, { status: "sending", progress: 0, error: "" });
       job.run({ signal: job.abort.signal, onProgress: (progress) => change(id, { progress }) })
-        .then(() => drop(id), (cause: unknown) => {
+        .then(() => { drop(id); toast(`${job.name} se subió`); }, (cause: unknown) => {
           if (cause instanceof UploadError && cause.kind === "cancelled") return drop(id);
           change(id, { status: "failed", error: cause instanceof Error ? cause.message : "No se pudo subir.", canRetry: !(cause instanceof UploadError) || cause.kind === "retry" });
         })
@@ -39,7 +40,7 @@ export function useUploadQueue(parallel = 1) {
 
   const add = useCallback((name: string, run: Job) => {
     const id = nextId.current++;
-    jobs.current.set(id, { run, abort: new AbortController() });
+    jobs.current.set(id, { run, name, abort: new AbortController() });
     waiting.current.push(id);
     setItems((current) => [...current, { id, name, status: "waiting", progress: 0, error: "", canRetry: false }]);
     pump();

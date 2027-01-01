@@ -1,5 +1,6 @@
 "use client";
 
+import { TabGlider } from "@/components/effects/parts";
 import { AssistantCard } from "@/components/agent/assistant-card";
 import { FollowUpsCard } from "@/components/agent/follow-ups-card";
 import type { FollowUp } from "@/lib/follow-ups";
@@ -279,6 +280,7 @@ export function AgentClient() {
           aria-label="Secciones del agente"
           className="mt-3 flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
+          <TabGlider />
           {AGENT_TABS.map((item) => (
             <button
               key={item.id}

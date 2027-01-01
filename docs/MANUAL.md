@@ -313,7 +313,7 @@ responden 404 si están apagados. Hay que reiniciar para que un cambio surta efe
 | `NOTIFICATIONS` | Centro de notificaciones. Viene encendido; `off` lo apaga |
 | `DEVICE_CACHE` | Copia en el navegador para seguir viendo el CRM durante una caída. Guía: [copia-en-el-dispositivo.md](copia-en-el-dispositivo.md) |
 | `LEGAL_PAGES` | Publica los documentos legales, si ya no tienen nada entre corchetes |
-| `FUNCIONES_NUEVAS` | `todas`, o una lista: `auditoria` (actividad y sesiones), `proyectos` (subtareas, horas, presupuesto, entregas y encuesta), `copiloto` (cifras exactas), `salud` (calificación de clientes), `push` (avisos en el celular), `reportes` (reporte por correo y Excel), `fotos` (limpiar fotos en el propio aparato), `saas` (planes, límites, pagos y suspensión de los negocios de la instancia), `ads` (publicar y programar en Facebook e Instagram), `asistente` (niveles por función de la IA de Inicio y permiso antes de lo delicado) |
+| `FUNCIONES_NUEVAS` | `todas`, o una lista: `auditoria` (actividad y sesiones), `proyectos` (subtareas, horas, presupuesto, entregas y encuesta), `copiloto` (cifras exactas), `salud` (calificación de clientes), `push` (avisos en el celular), `reportes` (reporte por correo y Excel), `fotos` (limpiar fotos en el propio aparato), `saas` (planes, límites, pagos y suspensión de los negocios de la instancia), `ads` (publicar y programar en Facebook e Instagram), `asistente` (niveles por función de la IA de Inicio y permiso antes de lo delicado), `efectos` (microinteracciones; ver [efectos.md](efectos.md)) |
 | `KEEP_AWAKE` | El servidor se visita a sí mismo para no dormirse |
 
 ## 9. Desarrollo y pruebas
@@ -457,6 +457,7 @@ revisiones y únela. Si traía una migración, lee antes
 | [ia-y-sistema](ia-y-sistema.md) | Cómo se comunica cada IA con el CRM y diseño del asistente completo | Vigente; las secciones 7 a 10 son propuesta |
 | [infraestructura](infraestructura.md) | Tareas de fondo, flujos, vigilancia y recuperación | Vigente |
 | [permisos](permisos.md) | Roles | Vigente |
+| [efectos](efectos.md) | Microinteracciones: qué hace cada una y dónde está | Vigente |
 | [publicar-y-regresar](publicar-y-regresar.md) | Publicar y volver atrás | Vigente |
 | [respaldos](respaldos.md) | Copias y recuperación | Vigente |
 | [copia-en-el-dispositivo](copia-en-el-dispositivo.md) | Uso durante una caída | Vigente |

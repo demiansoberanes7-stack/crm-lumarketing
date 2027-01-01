@@ -541,7 +541,7 @@ export function BranchesClient() {
 
   async function deleteBranch(branch: BranchDto) {
     if (
-      !(await confirmAction({ title: `¿Eliminar la sucursal «${branch.name}» y todo su inventario?`, description: "Esta acción no se puede deshacer.", confirmLabel: "Eliminar sucursal", tone: "danger" }))
+      !(await confirmAction({ title: `¿Eliminar la sucursal «${branch.name}» y todo su inventario?`, description: "Esta acción no se puede deshacer.", confirmLabel: "Eliminar sucursal", tone: "danger", slide: true }))
     ) {
       return;
     }

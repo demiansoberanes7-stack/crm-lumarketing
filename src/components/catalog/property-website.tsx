@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/components/effects/signals";
 import { useState } from "react";
 import { InlineField } from "@/components/ui/inline-field";
 import type { PropertyPage } from "@/lib/inventory-landing";
@@ -29,6 +30,7 @@ export function PropertyWebsite({ written, page, onSave }: {
     try {
       await navigator.clipboard.writeText(link);
       setCopied(link);
+      toast("Enlace copiado");
     } catch {
       setCopied("error");
     }

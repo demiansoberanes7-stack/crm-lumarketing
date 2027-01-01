@@ -1,5 +1,6 @@
 "use client";
 
+import { BatteryLevel, TabGlider } from "@/components/effects/parts";
 import { useRemembered } from "@/lib/remembered";
 import { Loading } from "@/components/ui/loading";
 import { useTapAway } from "@/lib/use-tap-away";
@@ -524,6 +525,7 @@ export function ModuloInsumosClient({ canDeleteInstructions }: { canDeleteInstru
       >
         {tab === "insumos" && <ModuleSearch className="mt-3" value={search} onChange={setSearch} placeholder="Buscar insumo…" />}
         <div role="tablist" aria-label="Secciones de Insumos" className="-mb-3 mt-2 flex gap-1 overflow-x-auto sm:-mb-3.5">
+          <TabGlider />
           {TABS.map((item) => (
             <button key={item.id} type="button" role="tab" aria-selected={tab === item.id} onClick={() => setTab(item.id)} className={`min-h-11 shrink-0 whitespace-nowrap border-b-2 px-3 text-sm font-semibold ${tab === item.id ? "border-brand text-foreground" : "border-transparent text-text-2 hover:text-foreground"}`}>{item.label}</button>
           ))}
@@ -774,11 +776,7 @@ function MaterialCard({ material, usedIn, disabled, onOpen, onDelete }: { materi
             {stock === null ? "Sin capturar" : `${numberText(stock, 2)} ${material.unit}`}
           </span>
         </span>
-        {level !== null && (
-          <span aria-hidden className="mt-2 block h-1.5 overflow-hidden rounded-full bg-subtle">
-            <span className={`block h-full rounded-full ${low ? "bg-danger" : "bg-success"}`} style={{ width: `${level}%` }} />
-          </span>
-        )}
+        {level !== null && <BatteryLevel percent={level} low={low} />}
         {low && <strong className="mt-2 block text-xs text-danger-text">Reabastecer</strong>}
         <DataFields className="mt-2" columns={3} items={[
           { label: "Mínimo", value: minimum === null ? "Sin mínimo" : `${numberText(minimum, 2)} ${material.unit}` },

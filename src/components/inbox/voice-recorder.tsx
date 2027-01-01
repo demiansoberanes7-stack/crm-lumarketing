@@ -1,5 +1,6 @@
 "use client";
 
+import { VoiceBars } from "@/components/effects/parts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, Send, Square, Trash2 } from "lucide-react";
 import { encodeWav, webmOpusToOgg } from "@/lib/voice-note/encode";
@@ -62,6 +63,7 @@ export function VoiceRecorder({
   const [stage, setStage] = useState<Stage>("starting");
   const [error, setError] = useState<string | null>(null);
   const [elapsed, setElapsed] = useState(0);
+  const [listening, setListening] = useState<MediaStream | null>(null);
   const [note, setNote] = useState<{ file: File; url: string } | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const sendWhenReady = useRef(false);
@@ -104,6 +106,7 @@ export function VoiceRecorder({
         recorder.onstart = () => {
           startedAt = Date.now();
           setStage("recording");
+          setListening(stream);
           timer = setInterval(() => {
             setElapsed(Date.now() - startedAt);
             if (Date.now() - startedAt >= MAX_MS && recorder.state === "recording") recorder.stop();
@@ -112,6 +115,7 @@ export function VoiceRecorder({
         recorder.onstop = () => {
           release();
           if (gone) return;
+          setListening(null);
           if (Date.now() - startedAt < MIN_MS) {
             setError("La grabación quedó muy corta.");
             setStage("failed");
@@ -180,6 +184,7 @@ export function VoiceRecorder({
               <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-destructive motion-reduce:animate-none" />
               <span className="truncate">Grabando</span>
               <span className="font-mono text-xs tabular-nums text-text-3">{clock(elapsed)} / {clock(MAX_MS)}</span>
+              <VoiceBars stream={listening} />
             </>
           )}
           {busy && (

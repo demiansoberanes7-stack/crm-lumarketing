@@ -9,6 +9,7 @@ import {
   Plus,
   Search,
   Send,
+  Smile,
   UserRound,
   X,
 } from "lucide-react";
@@ -17,6 +18,8 @@ import { cn } from "@/lib/utils";
 import { formatMoneyCents } from "@/lib/money";
 import { supportsVoiceNotes } from "@/lib/voice-note/encode";
 import { formatBytes, formatRemaining } from "./helpers";
+import { EmojiRow } from "@/components/effects/parts";
+import { useEffectsOn } from "@/components/effects/context";
 import { VoiceRecorder } from "./voice-recorder";
 
 type AttachPanel = "product" | "contact" | null;
@@ -94,6 +97,17 @@ export function Composer({
   }, [filePreview]);
 
   useEffect(() => setVoiceFor(null), [conversation.id]);
+
+  const effects = useEffectsOn();
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  /** Lo escribe donde estaba el cursor; no envía nada. */
+  function addEmoji(emoji: string) {
+    const at = taRef.current?.selectionStart ?? text.length;
+    setText(text.slice(0, at) + emoji + text.slice(taRef.current?.selectionEnd ?? at));
+    setEmojiOpen(false);
+    setSheetOpen(false);
+    requestAnimationFrame(() => { taRef.current?.focus(); taRef.current?.setSelectionRange(at + emoji.length, at + emoji.length); autogrow(); });
+  }
 
   function autogrow() {
     const el = taRef.current;
@@ -446,6 +460,7 @@ export function Composer({
             onClick={(event) => event.stopPropagation()}
           >
             <div className="mx-auto mb-2 h-1 w-9 rounded-full bg-border-strong" />
+            {effects && <div className="flex justify-center px-2 pb-1"><EmojiRow onPick={addEmoji} /></div>}
             {canAttach && (
               <button
                 onClick={() => {
@@ -493,6 +508,11 @@ export function Composer({
         </div>
       )}
 
+      {emojiOpen && (
+        <div className="mb-2 hidden w-fit rounded-2xl border bg-popover px-1.5 shadow-pop sm:block" onKeyDown={(event) => { if (event.key === "Escape") { setEmojiOpen(false); taRef.current?.focus(); } }}>
+          <EmojiRow onPick={addEmoji} />
+        </div>
+      )}
       {/* La caja de escritura en píldora, como la del mockup de la landing */}
       {recording && (
         <VoiceRecorder
@@ -529,6 +549,19 @@ export function Composer({
         )}
         {/* Tablet y escritorio: los tres accesos directos en línea. */}
         <div className="hidden shrink-0 items-center gap-0.5 sm:flex">
+          {/* Con la ficha abierta en una pantalla angosta quitaría lugar para escribir. */}
+          {effects && (
+            <button
+              type="button"
+              onClick={() => setEmojiOpen((value) => !value)}
+              aria-label="Agregar emoji"
+              aria-expanded={emojiOpen}
+              title="Agregar emoji"
+              className={cn("hidden min-h-11 min-w-11 items-center justify-center rounded text-text-3 transition-colors hover:bg-secondary hover:text-foreground min-[1400px]:flex", emojiOpen && "bg-secondary text-brand")}
+            >
+              <Smile className="h-[18px] w-[18px]" strokeWidth={1.7} />
+            </button>
+          )}
           {canAttach && (
             <button
               onClick={() => fileRef.current?.click()}

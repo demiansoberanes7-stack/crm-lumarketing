@@ -19,6 +19,8 @@ import { PushBridge } from "@/components/notifications/push-bridge";
 import { ReminderAlarm } from "@/components/reminders/reminder-alarm";
 import { VisitingBanner } from "@/components/visiting-banner";
 import { CommandPalette, useCommandPaletteShortcut } from "@/components/command-palette";
+import { EffectsContext } from "@/components/effects/context";
+import { EffectsHost } from "@/components/effects/effects-host";
 import { useUnreadCount } from "@/components/use-unread-count";
 import { useProjectTaskCounts } from "@/components/use-project-task-counts";
 import { installSoftFocus } from "@/lib/soft-focus";
@@ -58,6 +60,7 @@ export function AppShell({
   deviceOwner,
   visiting = null,
   landingEnabled,
+  effects = false,
   children,
 }: {
   branding: Branding;
@@ -79,6 +82,8 @@ export function AppShell({
   visiting?: string | null;
   /** La página pública del inventario está encendida; administración puede encenderla. */
   landingEnabled: boolean;
+  /** Microinteracciones (`FUNCIONES_NUEVAS=efectos`). */
+  effects?: boolean;
   navPreferences: NavPreferences;
   /** Copia en el dispositivo para seguir trabajando si el servidor se cae. */
   deviceCache: boolean;
@@ -227,6 +232,7 @@ export function AppShell({
   }, [navOpen, searchOpen]);
 
   return (
+    <EffectsContext.Provider value={effects}>
     <div
       className="app-shell group/shell fixed inset-x-0 top-0 flex h-dvh overflow-hidden bg-app"
       ref={shellRef}
@@ -288,7 +294,9 @@ export function AppShell({
       <SelectMenu />
       <ConfirmHost />
       {notifications && <ReminderAlarm />}
-      <CommandPalette open={searchOpen} agenda={agenda} navPreferences={navPreferences} role={role} onOpenChange={setSearchOpen} />
+      <CommandPalette open={searchOpen} agenda={agenda} navPreferences={navPreferences} role={role} landingEnabled={landingEnabled} onOpenChange={setSearchOpen} />
+      {effects && <EffectsHost />}
     </div>
+    </EffectsContext.Provider>
   );
 }

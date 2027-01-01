@@ -224,6 +224,9 @@ jobs:
       - name: Nada cortado ni encimado en el celular
         if: ${{ !cancelled() }}
         run: $RECORRIDO scripts/e2e-encimados.mjs
+      - name: efectos y gestos
+        if: ${{ !cancelled() }}
+        run: $RECORRIDO scripts/e2e-efectos.mjs
       - name: proveedores, insumos y categorías
         if: ${{ !cancelled() }}
         run: $RECORRIDO scripts/e2e-proveedores.mjs

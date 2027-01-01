@@ -5,6 +5,9 @@ import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Bell } from "lucide-react";
 import { NOTIFICATION_SIGNAL } from "@/components/use-unread-count";
+import { useEffectsOn } from "@/components/effects/context";
+import { UndoRing } from "@/components/effects/parts";
+import { showIsland } from "@/components/effects/signals";
 import { request, type NotificationItem } from "./api";
 import { NotificationRow } from "./notification-row";
 
@@ -18,6 +21,10 @@ export function NotificationCenter() {
   const [error, setError] = useState("");
   const [removed, setRemoved] = useState<NotificationItem | null>(null);
   const [open, setOpen] = useState(false);
+  const effects = useEffectsOn();
+  const [ring, setRing] = useState(0);
+  /** Último contador visto; null = todavía no carga. */
+  const seen = useRef<number | null>(null);
   const container = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -28,7 +35,16 @@ export function NotificationCenter() {
     setError("");
     setUnread(result.data.unread);
     if (result.data.notifications) setItems(result.data.notifications);
-  }, [open]);
+    const before = seen.current;
+    seen.current = result.data.unread;
+    if (!effects || before === null || result.data.unread <= before) return;
+    setRing((value) => value + 1);
+    // Con la lista abierta el aviso ya se ve.
+    if (open || document.visibilityState !== "visible") return;
+    const latest = await request<{ notifications?: NotificationItem[] }>("/api/notifications?limit=1&unread=1");
+    const item = latest.ok ? latest.data.notifications?.at(0) : undefined;
+    if (item) showIsland({ title: item.title, href: item.href });
+  }, [open, effects]);
 
   useEffect(() => {
     void load();
@@ -71,13 +87,14 @@ export function NotificationCenter() {
     const result = await request<{ unread: number }>("/api/notifications/read", "POST", body);
     if (!result.ok) { setError(result.message); return; }
     setUnread(result.data.unread);
+    seen.current = result.data.unread;
     void load();
   }
 
   async function remove(item: NotificationItem, dismissed: boolean) {
     if (dismissed) setItems((current) => current?.filter((other) => other.id !== item.id) ?? null);
     const result = await request<{ unread: number }>("/api/notifications/dismiss", "POST", { ids: [item.id], dismissed });
-    if (result.ok) setUnread(result.data.unread);
+    if (result.ok) { setUnread(result.data.unread); seen.current = result.data.unread; }
     setRemoved(result.ok && dismissed ? item : null);
     // La lectura limpia el error: se muestra después de recargar la lista.
     await load();
@@ -100,7 +117,7 @@ export function NotificationCenter() {
         title="Notificaciones"
         className="relative flex min-h-9 min-w-9 items-center justify-center rounded-lg text-text-2 hover:bg-accent hover:text-foreground"
       >
-        <Bell className="h-[18px] w-[18px]" strokeWidth={1.8} />
+        <Bell key={ring} className={ring ? "fx-ring h-[18px] w-[18px]" : "h-[18px] w-[18px]"} strokeWidth={1.8} />
         {unread ? (
           <span className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-white ring-2 ring-background">
             {unread > 9 ? "9+" : unread}
@@ -124,7 +141,7 @@ export function NotificationCenter() {
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto">
             {error && <p role="alert" className="p-3 text-sm text-destructive">{error}</p>}
-            {removed && <p role="status" className="flex items-center justify-between gap-2 border-b bg-subtle px-3 text-sm">Notificación borrada<button type="button" className="min-h-11 rounded-md px-2 font-semibold underline underline-offset-4" onClick={() => void remove(removed, false)}>Deshacer</button></p>}
+            {removed && <p role="status" className="flex items-center justify-between gap-2 border-b bg-subtle px-3 text-sm"><span className="flex items-center gap-2"><UndoRing key={removed.id} onEnd={() => setRemoved(null)} />Notificación borrada</span><button type="button" className="min-h-11 rounded-md px-2 font-semibold underline underline-offset-4" onClick={() => void remove(removed, false)}>Deshacer</button></p>}
             {items === null ? !error && <p className="p-4 text-sm text-text-2">Cargando…</p>
               : items.length === 0 ? <p className="p-6 text-center text-sm text-text-2">Sin notificaciones. Aquí verás lo que necesite tu atención.</p>
               : <ul>{items.map((item) => (
