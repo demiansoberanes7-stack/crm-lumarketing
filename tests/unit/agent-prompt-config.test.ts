@@ -211,10 +211,12 @@ describe("prompt del agente según la configuración guardada", () => {
     expect(text).not.toContain("offer_slots");
   });
 
-  it("la cotización sin IVA es una acción explícita, nunca un favor", () => {
+  it("el IVA sigue Ajustes, y cambia por el cliente o por las instrucciones, nunca por capricho", () => {
     const text = built(profile());
     expect(text).toContain('"iva":false');
-    expect(text).toContain("Si el cliente pide la cotización SIN IVA");
+    expect(text).toContain("van CON IVA");
+    expect(text).toContain("no lo cambies por tu cuenta");
+    expect(built(profile(), { chargeTax: false })).toContain("van SIN IVA");
   });
 
   it("la agenda nunca encima citas y no cede ante la insistencia", () => {

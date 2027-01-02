@@ -59,7 +59,7 @@ export const DEFAULT_RULES: DefaultRule[] = [
   { type: "post.failed", name: "Publicación con error", recipients: BOTH, cooldownMinutes: 0 },
   { type: "team.joined", name: "Persona nueva en el equipo", recipients: ADMINS, cooldownMinutes: 0 },
   { type: "conversation.unanswered", name: "Cliente esperando respuesta", recipients: RESPONSIBLE },
-  { type: "conversation.handoff", name: "Markitos pide una persona", recipients: RESPONSIBLE },
+  { type: "conversation.handoff", name: "Seguimiento humano", recipients: RESPONSIBLE, cooldownMinutes: 0, maxPerDay: 200 },
   { type: "message.failed", name: "Mensaje sin enviar", recipients: RESPONSIBLE },
   { type: "quote.accepted", name: "Cotización aceptada", recipients: BOTH, cooldownMinutes: 0 },
   { type: "quote.rejected", name: "Cotización rechazada", recipients: BOTH, cooldownMinutes: 0 },

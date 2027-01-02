@@ -42,6 +42,7 @@ const db = {
   }),
 };
 
+vi.mock("@/server/business-settings", () => ({ getBusinessSettings: async () => ({ chargeTax: true }) }));
 vi.mock("@/lib/db", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/db")>(),
   getDb: mocks.getDb,

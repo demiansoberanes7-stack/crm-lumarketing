@@ -6,7 +6,7 @@
  * respondiendo dentro de su hilo, por correo.
  */
 import { mine } from "@/server/auth/advisor-scope";
-import { eq, and, desc, inArray, sql } from "drizzle-orm";
+import { eq, and, desc, inArray, isNull, ne, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
@@ -16,6 +16,8 @@ import { emailParticipantOf, sendEmail } from "@/server/email/service";
 import { primaryImageSnapshots } from "@/server/catalog/images";
 import { acceptQuoteIntoProjectTx } from "@/server/projects/from-quote";
 import { syncTaskById } from "@/server/agenda/tasks-sync";
+import { TAX_RATE } from "@/lib/business-settings";
+import { getBusinessSettings } from "@/server/business-settings";
 import { quotePdfFileName } from "./filename";
 import { ProjectError } from "@/server/projects/errors";
 import { openLeadOf, registerSale } from "@/server/leads/sale";
@@ -51,6 +53,7 @@ export type QuoteInput = {
   }>;
   discountType?: "fixed" | "percentage" | null;
   discountValue?: number | null;
+  /** Sin indicarlo: con IVA o sin él según Ajustes › Cotizaciones. */
   taxRate?: number;
   validDays?: number;
   notes?: string;
@@ -105,7 +108,7 @@ const MAX_QUOTE_CENTS = 10_000_000_000_000;
 function calculateTotals(items: QuoteInput["items"], input: {
   discountType?: "fixed" | "percentage" | null;
   discountValue?: number | null;
-  taxRate?: number;
+  taxRate: number;
 }): { subtotal: number; discountAmount: number; taxAmount: number; total: number } {
   const subtotal = items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
   if (input.discountType === "percentage" && (input.discountValue ?? 0) > 100) throw new Error("El descuento no puede superar el 100%");
@@ -119,8 +122,7 @@ function calculateTotals(items: QuoteInput["items"], input: {
   }
 
   const afterDiscount = subtotal - discountAmount;
-  const taxRate = input.taxRate ?? 16;
-  const taxAmount = Math.round((afterDiscount * taxRate) / 100);
+  const taxAmount = Math.round((afterDiscount * input.taxRate) / 100);
   const total = afterDiscount + taxAmount;
 
   return { subtotal, discountAmount, taxAmount, total };
@@ -211,6 +213,8 @@ export async function createQuote(
   // Leído antes del candado: son filas ya confirmadas del catálogo, y en el
   // camino idempotente (`agentSourceMessageId` repetido) el resultado no se usa.
   const covers = await coversForItems(organizationId, input.items);
+  // Sin indicarlo, lo que el negocio eligió en Ajustes › Cotizaciones.
+  const taxRate = input.taxRate ?? ((await getBusinessSettings(organizationId)).chargeTax ? TAX_RATE : 0);
   const created = await getDb().transaction(async (db) => {
   await db.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${organizationId + ':quotes'}))`);
   if (options?.agentSourceMessageId) {
@@ -244,7 +248,7 @@ export async function createQuote(
   const totals = calculateTotals(input.items, {
     discountType: input.discountType,
     discountValue: input.discountValue,
-    taxRate: input.taxRate,
+    taxRate,
   });
 
   const validUntil = new Date();
@@ -263,7 +267,7 @@ export async function createQuote(
     subtotal: totals.subtotal,
     ...discountPair(input),
     discountAmount: totals.discountAmount,
-    taxRate: input.taxRate ?? 16,
+    taxRate,
     taxAmount: totals.taxAmount,
     total: totals.total,
     paymentMethod: input.paymentConditions
@@ -376,7 +380,7 @@ export async function updateQuote(
   const totals = calculateTotals(input.items!, {
     discountType: input.discountType,
     discountValue: input.discountValue,
-    taxRate: input.taxRate,
+    taxRate: input.taxRate ?? quote.taxRate,
   });
 
   await db
@@ -390,7 +394,7 @@ export async function updateQuote(
       subtotal: totals.subtotal,
       ...discountPair(input),
       discountAmount: totals.discountAmount,
-      taxRate: input.taxRate ?? 16,
+      taxRate: input.taxRate ?? quote.taxRate,
       taxAmount: totals.taxAmount,
       total: totals.total,
       currency,
@@ -440,24 +444,46 @@ export type QuoteSendTarget =
   | { channel: QuoteChatChannel; conversationId?: string }
   | { channel: "email"; emailAccountId: string; emailMessageId: string };
 
-/** Resumen de la cotización en texto: cuerpo del correo y degradado de chat. */
-async function quoteSummaryLines(
-  organizationId: string,
-  quote: typeof schema.quote.$inferSelect
-): Promise<string[]> {
-  const full = await getQuote(organizationId, quote.id);
-  if (!full) throw new Error("Cotización no encontrada");
+/**
+ * El detalle de una cotización como se lo diría una persona: correo, chats que no
+ * admiten archivos y clientes que piden aclaración. Solo nombra lo que cambia el
+ * total: nada de «Descuento: $0.00» ni «IVA: $0.00».
+ */
+export async function quoteDetailText(organizationId: string, quoteId: string): Promise<string> {
+  const quote = await getQuote(organizationId, quoteId);
+  if (!quote) throw new Error("Cotización no encontrada");
   const { money } = await import("@/server/documents/pdf");
+  const amount = (cents: number) => money(cents, quote.currency);
+  const adjusted = quote.discountAmount > 0 || quote.taxAmount > 0;
   return [
     `Cotización ${quote.quoteNumber}`,
-    ...full.items.map((item) => `${item.quantity} x ${item.name}: ${money(item.unitPrice * item.quantity, quote.currency)}`),
-    `Subtotal: ${money(quote.subtotal, quote.currency)}`,
-    `Descuento: ${money(quote.discountAmount, quote.currency)}`,
-    `IVA: ${money(quote.taxAmount, quote.currency)}`,
-    `Total: ${money(quote.total, quote.currency)} ${quote.currency}`,
-    `Vigencia: ${quote.validUntil?.toLocaleDateString("es-MX") ?? "Sin fecha"}`,
-    ...(quote.message ? [quote.message] : []),
-  ];
+    "",
+    ...quote.items.map((item) => `- ${item.quantity} ${item.name}: ${amount(item.unitPrice * item.quantity)}`),
+    "",
+    ...(adjusted ? [`Subtotal: ${amount(quote.subtotal)}`] : []),
+    ...(quote.discountAmount > 0 ? [`Descuento: -${amount(quote.discountAmount)}`] : []),
+    ...(quote.taxAmount > 0 ? [`IVA: ${amount(quote.taxAmount)}`] : []),
+    `Total: ${amount(quote.total)} ${quote.currency}`,
+    ...(quote.validUntil ? [`Este precio es válido hasta el ${quote.validUntil.toLocaleDateString("es-MX", { day: "numeric", month: "long", year: "numeric" })}.`] : []),
+    ...(quote.message ? ["", quote.message] : []),
+  ].join("\n");
+}
+
+/** La última cotización que se le compartió a este contacto. */
+export async function latestSharedQuote(organizationId: string, contactId: string): Promise<{ id: string; quoteNumber: string } | null> {
+  const [row] = await getDb()
+    .select({ id: schema.quote.id, quoteNumber: schema.quote.quoteNumber })
+    .from(schema.quote)
+    .where(scoped(
+      schema.quote.organizationId,
+      organizationId,
+      eq(schema.quote.contactId, contactId),
+      ne(schema.quote.status, "draft"),
+      isNull(schema.quote.archivedAt)
+    ))
+    .orderBy(desc(schema.quote.createdAt))
+    .limit(1);
+  return row ?? null;
 }
 
 /**
@@ -501,7 +527,7 @@ async function sendQuoteByEmail(
   const pdf = await quotePdf(organizationId, quote.id);
   if (!pdf) throw new Error("No se pudo generar el PDF de la cotización");
 
-  const lines = await quoteSummaryLines(organizationId, quote);
+  const detail = await quoteDetailText(organizationId, quote.id);
   await sendEmail(organizationId, target.emailAccountId, {
     to: participant.email,
     subject: /^re:\s/i.test(anchor.subject ?? "")
@@ -510,7 +536,7 @@ async function sendQuoteByEmail(
     text: [
       `Hola ${contactName}, te envío la cotización ${quote.quoteNumber}. Adjunto el PDF con el detalle.`,
       "",
-      ...lines,
+      detail,
     ].join("\n"),
     inReplyTo: anchor.messageId,
     contactId: quote.contactId,
@@ -529,7 +555,11 @@ export async function sendQuote(
   organizationId: string,
   quoteId: string,
   target: QuoteSendTarget,
-  options?: { humanAgentTagAllowed?: boolean }
+  options?: {
+    humanAgentTagAllowed?: boolean;
+    /** En un chat que no admite archivos, manda esto en vez del detalle completo. */
+    chatMessage?: () => Promise<void>;
+  }
 ): Promise<{ waMessageId?: string; total: number }> {
   const channel = target.channel;
   const sent = await getDb().transaction(async (db) => {
@@ -599,8 +629,8 @@ export async function sendQuote(
       const contactName = contactRow?.name?.trim() || quote.quoteNumber;
       await sendMediaMessage({ organizationId, conversationId: conversation.id, file: { data: Buffer.from(pdf.bytes), mimeType: "application/pdf", fileName: quotePdfFileName(productName, contactName) }, humanAgentTagAllowed: options?.humanAgentTagAllowed === true });
     } else {
-      const lines = await quoteSummaryLines(organizationId, quote);
-      await sendText({ organizationId, conversationId: conversation.id, text: lines.join("\n"), humanAgentTagAllowed: options?.humanAgentTagAllowed === true });
+      if (options?.chatMessage) await options.chatMessage();
+      else await sendText({ organizationId, conversationId: conversation.id, text: await quoteDetailText(organizationId, quote.id), humanAgentTagAllowed: options?.humanAgentTagAllowed === true });
     }
   }
 

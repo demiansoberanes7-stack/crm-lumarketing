@@ -141,7 +141,10 @@ export function buildAgentSystemPrompt(input: {
   channel?: Channel;
   /** El historial trae notas de voz: añade cómo leerlas. */
   voiceNotes?: boolean;
+  /** ¿Las cotizaciones llevan IVA si nadie dice otra cosa? Ajustes › Cotizaciones. */
+  chargeTax?: boolean;
 }): string {
+  const chargeTax = input.chargeTax ?? true;
   const { profile } = input;
   const stageNames = input.stages.map((s) => s.name).join(" | ");
   const rules = normalizeAgentRules(profile.rules);
@@ -188,7 +191,8 @@ export function buildAgentSystemPrompt(input: {
       ? [
           '- {"action":"create_quote","item_id":"<ID del producto>","quantity":1,"reply":"..."} — crear y enviar una cotización formal de UN producto por el chat actual.',
           '- {"action":"create_quote","items":[{"item_id":"<ID>","quantity":1},{"item_id":"<ID>","quantity":2}],"reply":"..."} — cotizar VARIOS productos en una sola cotización (máximo 10).',
-          '- {"action":"create_quote","items":[...],"iva":false,"reply":"..."} — SOLO cuando el cliente pidió expresamente una cotización sin IVA o sin impuestos: la cotización sale con 0% de impuesto.',
+          '- {"action":"create_quote","items":[...],"iva":false,"reply":"..."} — cotizar sin IVA; con "iva":true se cotiza con IVA. Sin "iva" se usa lo que el negocio eligió.',
+          '- {"action":"quote_details","reply":"..."} — mandar el detalle de la última cotización (productos, IVA, total y vigencia).',
         ]
       : []),
     ...(rules.moveStageOnIntent
@@ -208,7 +212,9 @@ export function buildAgentSystemPrompt(input: {
           "- Si el cliente pide información de VARIOS productos en el mismo mensaje, manda UNA SOLA send_quote con `item_ids` con todos los IDs que ya conoces. No respondas solo por uno y dejes los demás sin ficha.",
           "- Si el producto que pide el cliente no está en el catálogo mostrado o no estás seguro de su ID, usa PRIMERO search_inventory con las palabras del cliente. Usa después el ID exacto que te devuelva el sistema; nunca inventes IDs, precios ni existencias.",
           "- Si el cliente solicita explícitamente una cotización, presupuesto formal o propuesta de compra, usa create_quote con productos disponibles del catálogo y la cantidad indicada (por defecto 1). Para varios productos usa items; no inventes descuentos ni cantidades mayores al inventario reportado.",
-          "- Si el cliente pide la cotización SIN IVA o sin impuestos, manda create_quote con \"iva\": false y dile en el reply que la cotización va sin impuestos. Nunca le quites el IVA por tu cuenta si no lo pidió.",
+          `- IVA: si nadie dice otra cosa, las cotizaciones de este negocio van ${chargeTax ? "CON" : "SIN"} IVA y no hace falta que mandes "iva". Si el cliente pide la cotización SIN IVA o sin impuestos, manda "iva": false; si pide IVA o factura, manda "iva": true. Si las instrucciones del negocio dicen cuándo cobrarlo o que lo preguntes, síguelas. Fuera de eso, no lo cambies por tu cuenta.`,
+          "- Al crear una cotización, el reply es una frase corta y amable. El sistema agrega el total: no repitas productos, precios, IVA, folio ni vigencia.",
+          "- Si el cliente pide el detalle o el desglose de su cotización, o no entiende qué se le está cobrando, usa quote_details. Si pregunta qué incluye un producto o servicio, contéstalo con el catálogo.",
         ]
       : []),
     ...(rules.sendProductQuotes && sellsProperties

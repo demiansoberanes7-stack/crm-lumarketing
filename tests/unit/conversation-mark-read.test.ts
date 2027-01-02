@@ -14,7 +14,9 @@ import { updateConversation } from "@/server/inbox/queries";
 
 const mocks = vi.hoisted(() => ({
   getDb: vi.fn(),
+  recordEvent: vi.fn(),
 }));
+vi.mock("@/server/notifications/events", () => ({ recordEvent: mocks.recordEvent }));
 
 vi.mock("@/lib/db", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/db")>(),
@@ -25,6 +27,7 @@ let selectQueue: unknown[][] = [];
 let selectCount = 0;
 let sets: unknown[] = [];
 let whereCalls: unknown[] = [];
+let turnedOff: { id: string }[] = [];
 
 function render(condition: unknown) {
   return new PgDialect().sqlToQuery(condition as never);
@@ -54,6 +57,7 @@ beforeEach(() => {
   selectCount = 0;
   sets = [];
   whereCalls = [];
+  turnedOff = [];
   mocks.getDb.mockReturnValue({
     select: () => {
       selectCount++;
@@ -65,7 +69,7 @@ beforeEach(() => {
         return {
           where: (condition: unknown) => {
             whereCalls.push(condition);
-            return Promise.resolve([]);
+            return Object.assign(Promise.resolve([]), { returning: async () => turnedOff });
           },
         };
       },
@@ -128,8 +132,33 @@ describe("updateConversation · marcar leído", () => {
     selectQueue.push([conversationRow]);
     await updateConversation("org_1", "cv_1", { aiEnabled: false });
 
-    expect(sets).toEqual([{ updatedAt: expect.any(Date), aiEnabled: false }]);
-    expect(render(whereCalls[0]).sql).not.toContain("in (");
+    for (const set of sets) expect(set).toEqual({ updatedAt: expect.any(Date), aiEnabled: false });
+    for (const where of whereCalls) expect(render(where).sql).not.toContain("in (");
+  });
+
+  it("apagar la IA que estaba contestando avisa una vez, también a quien la apagó", async () => {
+    turnedOff = [{ id: "cv_1" }];
+    selectQueue.push([conversationRow]);
+    await updateConversation("org_1", "cv_1", { aiEnabled: false });
+
+    // Solo cuenta la conversación del negocio que estaba encendida y sin traspaso.
+    const { sql: text, params } = render(whereCalls[0]);
+    expect(text).toContain('"conversation"."organization_id"');
+    expect(text).toContain('"conversation"."ai_enabled"');
+    expect(text).toContain('"conversation"."handoff_at" is null');
+    expect(params).toEqual(expect.arrayContaining(["org_1", "cv_1", true]));
+    expect(mocks.recordEvent).toHaveBeenCalledTimes(1);
+    expect(mocks.recordEvent).toHaveBeenCalledWith({
+      organizationId: "org_1", type: "conversation.handoff",
+      subject: { type: "conversation", id: "cv_1" }, data: { reason: "manual" }, actorUserId: null,
+    });
+  });
+
+  it("si ya estaba apagada, o si se enciende, no avisa", async () => {
+    selectQueue.push([conversationRow], [conversationRow]);
+    await updateConversation("org_1", "cv_1", { aiEnabled: false });
+    await updateConversation("org_1", "cv_1", { aiEnabled: true });
+    expect(mocks.recordEvent).not.toHaveBeenCalled();
   });
 
   it("reactivar borra el traspaso y prende la IA", async () => {
