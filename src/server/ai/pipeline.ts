@@ -40,6 +40,8 @@ import { agendaContext, bookSlot, BOOKING_FAILED, offerSlots, type AgendaTurn } 
 import { dayIsoInTz, dayLabelInTz, timeInTz } from "@/lib/time/slots";
 import { getOffers, mapaDeHuecosParaModelo } from "@/server/agenda/offers";
 import { getBusinessSettings } from "@/server/business-settings";
+import { TAX_RATE } from "@/lib/business-settings";
+import type { QuoteSendTarget } from "@/server/quotes/service";
 import { upsertFicha } from "@/server/bot/ficha";
 
 /**
@@ -318,6 +320,13 @@ export async function runAgentTurn(conversationId: string): Promise<void> {
     .filter((field) => String(knownFicha[field.key] ?? "").trim())
     .map((field) => `${field.key}: ${String(knownFicha[field.key]).slice(0, 120)}`);
   if (knownFacts.length) nowContext.push(`DATOS QUE YA TIENES DE ESTE CLIENTE (no los vuelvas a preguntar): ${knownFacts.join(" · ")}`);
+  // Al cliente solo se le manda el total: el modelo necesita saber qué llevaba la
+  // cotización para sumarle algo o aclararla. Se busca solo si en el chat hubo una.
+  if (agentRules.sendProductQuotes && history.some((m) => m.direction === "out" && /COT-\d+/.test(m.text ?? ""))) {
+    const { latestSharedQuote, quoteDetailText } = await import("@/server/quotes/service");
+    const last = await latestSharedQuote(organizationId, conversation.contactId);
+    if (last) nowContext.push(`ÚLTIMA COTIZACIÓN QUE SE LE COMPARTIÓ (si pide agregar algo, haz una nueva con todo):\n${await quoteDetailText(organizationId, last.id)}`);
+  }
   if (agenda) {
     try {
       nowContext.push(await agendaContext(organizationId, conversationId, timezone, now));
@@ -340,6 +349,7 @@ export async function runAgentTurn(conversationId: string): Promise<void> {
         businessHours,
         businessName: business.companyName,
         channel: conversation.channel as Channel,
+        chargeTax: business.chargeTax,
         voiceNotes: history.some((m) => m.direction === "in" && isVoiceText(m.text)),
       }),
     },
@@ -445,7 +455,7 @@ export async function runAgentTurn(conversationId: string): Promise<void> {
 
   // El servidor hace cumplir las preferencias aunque el modelo devuelva una
   // acción desactivada por configuración.
-  if (!agentRules.sendProductQuotes && (action.action === "send_quote" || action.action === "create_quote")) {
+  if (!agentRules.sendProductQuotes && (action.action === "send_quote" || action.action === "create_quote" || action.action === "quote_details")) {
     action = action.reply ? { action: "reply", text: action.reply } : { action: "none" };
   }
   if (!agentRules.moveStageOnIntent && action.action === "move_stage") {
@@ -765,9 +775,6 @@ export async function runAgentTurn(conversationId: string): Promise<void> {
 
       const { createQuote, getQuote, sendQuote } = await import("@/server/quotes/service");
       try {
-        // «Sin IVA» es una petición del cliente, no un antojo del modelo: solo
-        // se baja el impuesto cuando la acción lo trae explícitamente en false.
-        const sinIva = action.iva === false;
         const quoteId = await createQuote(organizationId, {
           contactId: conversation.contactId,
           items: ids.map((id) => {
@@ -780,28 +787,41 @@ export async function runAgentTurn(conversationId: string): Promise<void> {
               unitPrice: product.price,
             };
           }),
-          taxRate: sinIva ? 0 : undefined,
+          taxRate: action.iva === undefined ? undefined : action.iva ? TAX_RATE : 0,
         }, undefined, { agentSourceMessageId: lastInbound.id });
         const quote = await getQuote(organizationId, quoteId);
         if (!quote) throw new Error("La cotización no quedó disponible después de crearla");
 
-        if (quote.status === "draft") {
-          await sendQuote(organizationId, quoteId, {
-            channel: quoteChannel,
-            conversationId: conversation.id,
-          });
-        }
-
         const total = new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" }).format(quote.total / 100);
-        const impuesto = quote.taxRate === 0 ? " sin IVA" : "";
-        const reply = quote.status === "draft"
-          ? `Te comparto la cotización ${quote.quoteNumber} por ${total} MXN${impuesto}.`
-          : `La cotización ${quote.quoteNumber} ya está registrada${impuesto} con estado ${quote.status}.`;
-        await deliverReply(conversation, action.reply ? `${action.reply}\n\n${reply}` : reply);
+        const tax = quote.taxAmount > 0 ? ", IVA incluido" : action.iva === false ? ", sin IVA" : "";
+        const sendsFile = capabilitiesFor(quoteChannel).outboundMedia;
+        const summary = quote.status === "draft"
+          ? `Tu cotización ${quote.quoteNumber} es por ${total} MXN${tax}. ${sendsFile ? "En el archivo viene el detalle." : "Si quieres ver el detalle, dímelo y te lo mando."}`
+          : `Ya te había compartido la cotización ${quote.quoteNumber} por ${total} MXN${tax}. ¿Te ayudo con algo más de ella?`;
+        // Un solo mensaje para el cliente. Donde se puede mandar el PDF, va antes.
+        const tellCustomer = () => deliverReply(conversation, action.reply ? `${action.reply}\n\n${summary}` : summary);
+        const target: QuoteSendTarget = { channel: quoteChannel, conversationId: conversation.id };
+        if (quote.status === "draft") {
+          if (!sendsFile) {
+            await sendQuote(organizationId, quoteId, target, { chatMessage: tellCustomer });
+            return;
+          }
+          await sendQuote(organizationId, quoteId, target);
+        }
+        await tellCustomer();
       } catch (error) {
         console.error(`[agente] no se pudo enviar la cotización: ${error}`);
         await deliverReply(conversation, "No pude completar el envío de la cotización desde este chat. Un asesor puede retomarla desde el cotizador.");
       }
+      return;
+    }
+    case "quote_details": {
+      const { latestSharedQuote, quoteDetailText } = await import("@/server/quotes/service");
+      const last = await latestSharedQuote(organizationId, conversation.contactId);
+      const detail = last
+        ? await quoteDetailText(organizationId, last.id)
+        : "Todavía no te he compartido una cotización. ¿Qué te gustaría cotizar?";
+      await deliverReply(conversation, last && action.reply ? `${action.reply}\n\n${detail}` : detail);
       return;
     }
     case "handoff": {

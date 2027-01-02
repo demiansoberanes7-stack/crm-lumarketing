@@ -28,6 +28,7 @@ export function BusinessSettingsClient() {
     website: "",
     timezone: "America/Tijuana",
     commissionRateBps: 400,
+    chargeTax: true,
     usdMxnRate: null,
     fichaDesign: DEFAULT_FICHA_DESIGN,
     contactTypeLabels: DEFAULT_CONTACT_TYPE_LABELS,
@@ -101,7 +102,8 @@ export function BusinessSettingsClient() {
     const res = await fetch("/api/settings/business", {
       method: "PUT",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(settings),
+      // El IVA se guarda en su propia pantalla: desde aquí iría una copia vieja.
+      body: JSON.stringify({ ...settings, chargeTax: undefined }),
     }).catch(() => null);
     setSaving(false);
     if (!res?.ok) {

@@ -76,12 +76,17 @@ export type BusinessSettings = {
   timezone: string;
   /** Honorario comercial general, en puntos base (400 = 4%). */
   commissionRateBps: number;
+  /** ¿Las cotizaciones nuevas llevan IVA? En cada una se puede cambiar. */
+  chargeTax: boolean;
   /** Pesos mexicanos por dólar estadounidense para conversiones del dashboard. */
   usdMxnRate: number | null;
   fichaDesign: FichaDesign;
   /** Etiquetas configurables; las claves `cliente`/`prospecto` siguen internas. */
   contactTypeLabels: ContactTypeLabels;
 };
+
+/** IVA general, en porcentaje. */
+export const TAX_RATE = 16;
 
 export const DEFAULT_BUSINESS_SETTINGS: BusinessSettings = {
   companyName: "",
@@ -94,6 +99,7 @@ export const DEFAULT_BUSINESS_SETTINGS: BusinessSettings = {
   website: "",
   timezone: "America/Tijuana",
   commissionRateBps: 400,
+  chargeTax: true,
   usdMxnRate: null,
   fichaDesign: DEFAULT_FICHA_DESIGN,
   contactTypeLabels: DEFAULT_CONTACT_TYPE_LABELS,
@@ -159,6 +165,7 @@ export function normalizeBusinessSettings(
     commissionRateBps: Number.isFinite(input?.commissionRateBps)
       ? Math.max(0, Math.min(10000, Math.round(Number(input?.commissionRateBps))))
       : DEFAULT_BUSINESS_SETTINGS.commissionRateBps,
+    chargeTax: typeof input?.chargeTax === "boolean" ? input.chargeTax : DEFAULT_BUSINESS_SETTINGS.chargeTax,
     usdMxnRate: typeof input?.usdMxnRate === "number" && Number.isFinite(input.usdMxnRate) && input.usdMxnRate > 0 && input.usdMxnRate <= 100000
       ? input.usdMxnRate
       : null,

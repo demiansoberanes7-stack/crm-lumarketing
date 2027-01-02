@@ -5,7 +5,7 @@
 
 | Qué | Cuántas |
 | --- | --- |
-| Pantallas | 106 |
+| Pantallas | 107 |
 | Direcciones de API | 416 |
 | Tablas declaradas en `schema.ts` | 197 |
 | Migraciones registradas | 196 (última: `0205_asistente_funciones`, `when` 1798700000062) |
@@ -80,6 +80,7 @@
 | `/settings/connections` | `src/app/(app)/settings/connections/page.tsx` |
 | `/settings/consents` | `src/app/(app)/settings/consents/page.tsx` |
 | `/settings/copiloto` | `src/app/(app)/settings/copiloto/page.tsx` |
+| `/settings/cotizaciones` | `src/app/(app)/settings/cotizaciones/page.tsx` |
 | `/settings/cuenta` | `src/app/(app)/settings/cuenta/page.tsx` |
 | `/settings/data-cleanup` | `src/app/(app)/settings/data-cleanup/page.tsx` |
 | `/settings/diagnostics` | `src/app/(app)/settings/diagnostics/page.tsx` |

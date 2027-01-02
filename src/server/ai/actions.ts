@@ -48,6 +48,11 @@ const baseActions = [
     reply: z.string().optional(),
   }),
   z.object({
+    /** El detalle de la última cotización, cuando el cliente pide aclararla. */
+    action: z.literal("quote_details"),
+    reply: z.string().optional(),
+  }),
+  z.object({
     action: z.literal("create_quote"),
     item_id: z.string().min(1).optional(),
     quantity: z.number().int().positive().max(100).optional(),
@@ -62,9 +67,9 @@ const baseActions = [
       .max(10)
       .optional(),
     /**
-     * `false` solo cuando el cliente lo pidió con palabras («sin IVA»,
-     * «sin impuestos»). Se exige el valor explícito porque el default del
-     * cotizador es 16% y bajarlo por iniciativa del modelo sería inventar.
+     * Prende o apaga el IVA solo en esta cotización: porque el cliente lo pidió
+     * («sin IVA», «con factura») o porque así lo dicen las instrucciones del
+     * negocio. Sin indicarlo vale lo de Ajustes › Cotizaciones.
      */
     iva: z.boolean().optional(),
     reply: z.string().optional(),
@@ -135,6 +140,7 @@ export function degradeAction(action: AgentActionType): AgentActionType {
   if (
     action.action === "move_stage" ||
     action.action === "create_quote" ||
+    action.action === "quote_details" ||
     action.action === "search_inventory" ||
     action.action === "offer_slots" ||
     action.action === "book_slot"
