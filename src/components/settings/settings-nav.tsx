@@ -53,6 +53,7 @@ export function settingsSections({ role, agenda, notifications, audit, globalCha
       { href: "/settings/business", label: "Datos" },
       { href: "/settings/branding", label: "Marca" },
       { href: "/settings/ficha", label: "Fichas" },
+      { href: "/settings/cotizaciones", label: "Cotizaciones" },
       ...when(owner && plan, "/settings/plan", "Mi plan"),
     ] },
     { label: "Mi panel", tabs: [
