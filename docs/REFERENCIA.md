@@ -8,7 +8,7 @@
 | Pantallas | 107 |
 | Direcciones de API | 416 |
 | Tablas declaradas en `schema.ts` | 197 |
-| Migraciones registradas | 196 (última: `0205_asistente_funciones`, `when` 1798700000062) |
+| Migraciones registradas | 197 (última: `0206_seguimiento_humano`, `when` 1798700000063) |
 | Procesos de fondo | 27 |
 | Variables de entorno | 91 |
 

@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, inArray, isNotNull, or, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { isHumanAgentWindowOpen, isWindowOpenFor, windowRemainingMsFor } from "@/server/inbox/window";
@@ -10,6 +10,7 @@ import { isPersonalSend } from "@/lib/scheduled-send";
 import type { ConversationCountsDto, ConversationDto } from "@/lib/types";
 import { digitsOnly, normalizeText } from "@/lib/search";
 import { unaccented } from "@/server/name-search";
+import { recordEvent } from "@/server/notifications/events";
 import { ensureReadSchema } from "@/server/read-schema";
 
 // Toda subconsulta de `message` filtra también por negocio: el índice es
@@ -624,6 +625,21 @@ export async function updateConversation(
   patch: { aiEnabled?: boolean; reactivate?: boolean; markRead?: boolean }
 ) {
   const db = getDb();
+  // Apagar la IA deja al cliente en manos de una persona: se avisa. Solo cuenta
+  // si estaba contestando; apagarla dos veces no avisa dos veces.
+  if (patch.aiEnabled === false) {
+    const turnedOff = await db
+      .update(schema.conversation)
+      .set({ aiEnabled: false, updatedAt: new Date() })
+      .where(scoped(
+        schema.conversation.organizationId,
+        organizationId,
+        and(eq(schema.conversation.id, conversationId), eq(schema.conversation.aiEnabled, true), isNull(schema.conversation.handoffAt))
+      ))
+      .returning({ id: schema.conversation.id });
+    // Sin autor: también le llega a quien la apagó, que muchas veces es el único del equipo.
+    if (turnedOff.length > 0) void recordEvent({ organizationId, type: "conversation.handoff", subject: { type: "conversation", id: conversationId }, data: { reason: "manual" }, actorUserId: null });
+  }
   const set: Record<string, unknown> = { updatedAt: new Date() };
   if (patch.aiEnabled !== undefined) set.aiEnabled = patch.aiEnabled;
   if (patch.reactivate) {

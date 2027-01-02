@@ -116,6 +116,48 @@ try {
   check(`si la IA no contesta, avisa a una persona (${Date.now() - before} ms)`, (await alerts()).includes(second) && Date.now() - before < 38_000, await alerts());
   await wait(3_000);
   check("nadie recibe el mismo aviso dos veces", new Set(await alerts()).size === (await alerts()).length, await alerts());
+
+  // ── La IA se apaga en una conversación: «Seguimiento humano a …» cada vez ──
+  const followUps = async () => sql`select title, href, subject_id from notification where organization_id = ${org} and event_type = 'conversation.handoff' order by created_at`;
+  const soon = (total) => timed(async () => (await followUps()).length >= total, SOON_MS);
+  await sql`delete from alert_rule_state where organization_id = ${org}`;
+  pushes.length = 0;
+  await page.goto("/inbox");
+  await page.getByText("Cliente 5214620000001").first().click();
+  const toggle = page.getByRole("switch", { name: "IA en esta conversación" });
+  await toggle.waitFor();
+  const flip = async (on) => { await toggle.click(); return timed(async () => (await toggle.getAttribute("aria-checked")) === String(on), SOON_MS); };
+  await flip(false);
+  const manual = await soon(1);
+  check(`apagar la IA avisa «Seguimiento humano a …» (${manual} ms)`, manual !== null && (await followUps())[0].title === "Seguimiento humano a Cliente 5214620000001" && (await followUps())[0].subject_id === first, await followUps());
+  check("también suena en el celular", (await timed(async () => pushes.length > 0, SOON_MS)) !== null, pushes);
+  await api(`/api/conversations/${first}`, "PATCH", { aiEnabled: false });
+  await wait(4_000);
+  check("si ya estaba apagada no se repite", (await followUps()).length === 1, await followUps());
+  await flip(true);
+  await flip(false);
+  check("apagarla otra vez vuelve a avisar, sin espera", (await soon(2)) !== null, await followUps());
+
+  // El dueño responde desde su teléfono: la IA se pausa sola y también avisa.
+  await flip(true);
+  const echo = await fetch(`${BASE}/api/webhooks/wa/${VERIFY}`, {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ object: "whatsapp_business_account", entry: [{ id: `WABA-${run}`, changes: [{ field: "smb_message_echoes", value: {
+      messaging_product: "whatsapp", metadata: { display_phone_number: "5550000000", phone_number_id: PHONE_ID },
+      message_echoes: [{ from: "5550000000", to: "5214620000001", id: `wamid.${run}.eco`, timestamp: String(Math.floor(Date.now() / 1000)), type: "text", text: { body: "Yo te atiendo" } }],
+    } }] }] }),
+  });
+  check("responder desde el teléfono también avisa", echo.ok && (await soon(3)) !== null, await followUps());
+  const [paused] = await sql`select ai_enabled, handoff_reason from conversation where id = ${first}`;
+  check("y la IA queda en pausa", paused.ai_enabled === false && paused.handoff_reason === "manual_reply", paused);
+  // Se espera a ver la pausa en pantalla: si no, el clic apagaría en vez de encender.
+  check("la pantalla muestra la pausa sola", (await timed(async () => (await toggle.getAttribute("aria-checked")) === "false", SOON_MS)) !== null, await toggle.getAttribute("aria-checked"));
+  await flip(true);
+  await wait(3_000);
+  const [resumed] = await sql`select ai_enabled, handoff_at from conversation where id = ${first}`;
+  check("un solo movimiento del interruptor la vuelve a encender", resumed.ai_enabled === true && resumed.handoff_at === null && (await toggle.getAttribute("aria-checked")) === "true", resumed);
+  check("encenderla no avisa", (await followUps()).length === 3, await followUps());
+  await page.screenshot({ path: `${process.env.SHOTS ?? "/tmp"}/seguimiento-humano.png` });
 } catch (error) {
   failures += 1;
   console.log("FAIL el recorrido se detuvo:", error instanceof Error ? error.message : error);
