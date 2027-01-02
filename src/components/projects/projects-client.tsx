@@ -132,7 +132,7 @@ export function ProjectsClient() {
   };
 
   const handleDelete = async (projectId: string) => {
-    if (!(await confirmAction({ title: "¿Eliminar este proyecto archivado?", description: "Esta acción no se puede deshacer.", confirmLabel: "Eliminar proyecto", tone: "danger" }))) return;
+    if (!(await confirmAction({ title: "¿Eliminar este proyecto archivado?", description: "Esta acción no se puede deshacer.", confirmLabel: "Eliminar proyecto", tone: "danger", slide: true }))) return;
     const response = await fetch(`/api/projects/${projectId}`, { method: "DELETE" }).catch(() => null);
     if (!response?.ok) await showProblem("No se pudo eliminar el proyecto", "Sigue en Archivados. Revisa tu conexión e intenta de nuevo.");
     void refetch();

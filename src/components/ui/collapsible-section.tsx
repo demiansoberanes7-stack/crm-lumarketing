@@ -63,7 +63,7 @@ export function CollapsibleSection({
         </span>
         <ChevronDown className={cn("h-5 w-5 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} aria-hidden="true" />
       </button>
-      {open ? <div id={contentId} className={cn("border-t px-4 py-3 sm:px-5", contentClassName)}>{children}</div> : null}
+      {open ? <div className="fx-open"><div id={contentId} className={cn("border-t px-4 py-3 sm:px-5", contentClassName)}>{children}</div></div> : null}
     </section>
   );
 }

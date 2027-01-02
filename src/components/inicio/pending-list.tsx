@@ -1,5 +1,6 @@
 "use client";
 
+import { StreakFlame } from "@/components/effects/parts";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { CalendarDays, ChevronRight, CircleDollarSign, ListTodo, MessagesSquare } from "lucide-react";
@@ -21,13 +22,15 @@ function describe(item: PendingItem, now: Date): { title: string; note: string }
 /** Lo que toca hoy, antes del asistente. Si no hay nada o no cargó, no estorba. */
 export function PendingList() {
   const [items, setItems] = useState<PendingItem[] | null>(null);
+  const [streak, setStreak] = useState(0);
   const [all, setAll] = useState(false);
 
   useEffect(() => {
     const load = async () => {
       const res = await fetch("/api/inicio/pendientes").catch(() => null);
-      const data = res?.ok ? ((await res.json().catch(() => null)) as { items?: PendingItem[] } | null) : null;
+      const data = res?.ok ? ((await res.json().catch(() => null)) as { items?: PendingItem[]; streak?: number } | null) : null;
       if (Array.isArray(data?.items)) setItems(data.items);
+      setStreak(data?.streak ?? 0);
     };
     void load();
     const refresh = () => void load();
@@ -36,11 +39,12 @@ export function PendingList() {
   }, []);
 
   if (!items) return null;
-  if (!items.length) return <p data-pending-empty className="mb-6 text-sm text-text-2">No tienes pendientes para hoy.</p>;
+  if (!items.length) return <><StreakFlame days={streak} /><p data-pending-empty className="mb-6 text-sm text-text-2">No tienes pendientes para hoy.</p></>;
   const now = new Date();
   const shown = all ? items : items.slice(0, 6);
   return (
     <section data-pending className="mb-6 w-full max-w-3xl text-left">
+      <StreakFlame days={streak} />
       <h2 className="mb-2 text-sm font-semibold">Para hoy <span className="font-medium text-text-2">{items.length}</span></h2>
       <ul className="divide-y overflow-hidden rounded-2xl border bg-card shadow-xs">
         {shown.map((item) => {

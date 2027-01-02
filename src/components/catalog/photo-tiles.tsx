@@ -118,6 +118,7 @@ function PendingTile({ file, index, cover, onRemove }: { file: File; index: numb
         {...attributes}
         aria-label={`Mover ${file.name}`}
         style={transform ? { transform: `translate(${transform.x}px, ${transform.y}px)` } : undefined}
+        data-lifted={isDragging || undefined}
         className={cn("grid aspect-square cursor-grab select-none place-items-center overflow-hidden rounded-xl border bg-subtle [-webkit-touch-callout:none]", isDragging && "relative z-10 cursor-grabbing opacity-80 shadow-xl")}
       >
         {broken || !url

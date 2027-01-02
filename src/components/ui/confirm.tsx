@@ -1,5 +1,7 @@
 "use client";
 
+import { SlideToConfirm } from "@/components/effects/parts";
+import { useEffectsOn } from "@/components/effects/context";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AlertTriangle, HelpCircle } from "lucide-react";
@@ -18,6 +20,8 @@ export type ConfirmOptions = {
   tone?: "danger" | "default";
   /** Solo informa: un botón y ninguna decisión. */
   noticeOnly?: boolean;
+  /** Se pierde mucho de una vez: en el teléfono se confirma deslizando, no de un toque. */
+  slide?: boolean;
 };
 
 type Pending = ConfirmOptions & { resolve: (accepted: boolean) => void };
@@ -51,6 +55,7 @@ export async function showProblem(title: string, description?: string): Promise<
 /** Único dibujante de confirmaciones; lo monta el cascarón de la app. */
 export function ConfirmHost() {
   const [pending, setPending] = useState<Pending | null>(null);
+  const effects = useEffectsOn();
   const cancelRef = useRef<HTMLButtonElement>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
 
@@ -90,6 +95,7 @@ export function ConfirmHost() {
   if (!pending) return null;
   const danger = pending.tone === "danger";
   const Icon = danger || pending.noticeOnly ? AlertTriangle : HelpCircle;
+  const slide = pending.slide && effects && window.matchMedia("(pointer: coarse)").matches;
   const answer = (accepted: boolean) => {
     pending.resolve(accepted);
     setPending(null);
@@ -135,9 +141,14 @@ export function ConfirmHost() {
               {pending.cancelLabel ?? "Cancelar"}
             </Button>
           )}
-          <Button ref={confirmRef} data-confirm-accept type="button" variant={danger ? "destructive" : "default"} onClick={() => answer(true)}>
-            {pending.confirmLabel}
-          </Button>
+          {(() => {
+            const accept = (
+              <Button ref={confirmRef} data-confirm-accept type="button" variant={danger ? "destructive" : "default"} onClick={() => answer(true)}>
+                {pending.confirmLabel}
+              </Button>
+            );
+            return slide ? <div className="order-first flex w-full max-sm:[&>button]:min-h-11 [&>button]:flex-1"><SlideToConfirm label={pending.confirmLabel} onConfirm={() => answer(true)} fallback={accept} /></div> : accept;
+          })()}
         </div>
       </div>
     </div>,

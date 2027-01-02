@@ -315,7 +315,7 @@ export function ExpedientesClient() {
   }
 
   async function eliminarExpediente(id: string) {
-    if (!(await confirmAction({ title: "¿Eliminar este expediente y sus documentos?", description: "Esta acción no se puede deshacer.", confirmLabel: "Eliminar expediente", tone: "danger" }))) return;
+    if (!(await confirmAction({ title: "¿Eliminar este expediente y sus documentos?", description: "Esta acción no se puede deshacer.", confirmLabel: "Eliminar expediente", tone: "danger", slide: true }))) return;
     const res = await fetch(`/api/expedientes/${id}`, { method: "DELETE" }).catch(() => null);
     if (!res?.ok) {
       const data = await res?.json().catch(() => null) as { error?: { message?: string } } | null;

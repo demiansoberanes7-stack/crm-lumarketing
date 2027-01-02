@@ -2,13 +2,21 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Search } from "lucide-react";
+import { Loader2, Package, Search, Share2, UserPlus } from "lucide-react";
 import { NAV_FOOTER, navItemsFor, type NavItem, type NavPreferences } from "@/config/nav";
+import { quickActionsFor, type QuickActionId } from "@/lib/quick-start";
+import { useEffectsOn } from "@/components/effects/context";
 import { useIsPhone } from "@/components/use-is-phone";
 import { cn } from "@/lib/utils";
 
 type DataResult = { id: string; kind: string; module?: string; title: string; detail: string; href: string };
-type PaletteResult = { id: string; kind: "module" | "data"; label: string; detail: string; href: string; icon?: NavItem["icon"]; module?: string };
+type PaletteResult = { id: string; kind: "module" | "data" | "action"; label: string; detail: string; href: string; icon?: NavItem["icon"]; module?: string };
+
+const ACTIONS: Record<QuickActionId, { label: string; icon: NavItem["icon"] }> = {
+  inventario: { label: "Agregar a inventario", icon: Package },
+  prospecto: { label: "Agregar prospecto", icon: UserPlus },
+  compartir: { label: "Compartir inventario", icon: Share2 },
+};
 
 function normalize(value: string) {
   return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -24,7 +32,7 @@ function matchesLetters(query: string, value: string) {
 }
 
 /** Búsqueda global de módulos y registros de negocio, con coincidencias parciales. */
-export function CommandPalette({ open, agenda, navPreferences, role, onOpenChange }: { open: boolean; agenda: boolean; navPreferences: NavPreferences; role: string; onOpenChange: (open: boolean) => void }) {
+export function CommandPalette({ open, agenda, navPreferences, role, landingEnabled = false, onOpenChange }: { open: boolean; agenda: boolean; navPreferences: NavPreferences; role: string; landingEnabled?: boolean; onOpenChange: (open: boolean) => void }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
@@ -45,10 +53,18 @@ export function CommandPalette({ open, agenda, navPreferences, role, onOpenChang
     () => items.filter((item) => matchesLetters(query, `${item.label} ${item.href}`)),
     [items, query]
   );
+  const effects = useEffectsOn();
+  const actionResults = useMemo(
+    () => (effects ? quickActionsFor({ role, navPreferences, agenda, landingEnabled }) : [])
+      .map((action) => ({ ...action, ...ACTIONS[action.id] }))
+      .filter((action) => matchesLetters(query, action.label)),
+    [agenda, effects, landingEnabled, navPreferences, query, role]
+  );
   const paletteResults = useMemo<PaletteResult[]>(() => [
     ...moduleResults.map((item) => ({ id: item.href, kind: "module" as const, label: item.label, detail: item.href, href: item.href, icon: item.icon })),
     ...dataResults.map((item) => ({ id: `${item.kind}:${item.id}`, kind: "data" as const, label: item.title, detail: item.detail, href: item.href, module: item.module ?? item.kind })),
-  ], [dataResults, moduleResults]);
+    ...actionResults.map((item) => ({ id: `accion:${item.id}`, kind: "action" as const, label: item.label, detail: "Abrir y empezar", href: item.href, icon: item.icon, module: "Acción" })),
+  ], [actionResults, dataResults, moduleResults]);
 
   const close = useCallback(() => {
     onOpenChange(false);
@@ -107,7 +123,7 @@ export function CommandPalette({ open, agenda, navPreferences, role, onOpenChang
 
   return (
     <div className="fixed inset-0 z-[70] flex items-start justify-center bg-overlay pt-[18vh]" onClick={close} role="presentation">
-      <div ref={panelRef} tabIndex={-1} className="w-[min(92vw,38rem)] overflow-hidden rounded-xl border border-border bg-card shadow-pop outline-none" onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true" aria-label="Búsqueda global">
+      <div ref={panelRef} tabIndex={-1} className="fx-palette w-[min(92vw,38rem)] overflow-hidden rounded-xl border border-border bg-card shadow-pop outline-none" onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true" aria-label="Búsqueda global">
         <div className="flex items-center gap-2 border-b border-border px-3">
           <Search className="h-4 w-4 shrink-0 text-text-3" strokeWidth={1.8} />
           <input
@@ -153,7 +169,7 @@ export function CommandPalette({ open, agenda, navPreferences, role, onOpenChang
                   <span className="block truncate">{item.label}</span>
                   <span className="block truncate text-[10.5px] text-text-3">{item.detail}</span>
                 </span>
-                {item.kind === "data" && <span className="shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">{item.module}</span>}
+                {item.kind !== "module" && <span className="shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">{item.module}</span>}
               </button>
             );
           })}

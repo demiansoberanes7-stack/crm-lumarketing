@@ -1,5 +1,6 @@
 "use client";
 
+import { TypingBubble } from "@/components/effects/parts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { BookOpen, MessageCircle, Plus, Send, Trash2 } from "lucide-react";
@@ -227,7 +228,7 @@ export function InicioClient({ displayName, canTeach = false }: { displayName: s
                     </div>
                   </div>
                 ))}
-                {sending && <p className="text-sm text-text-3">El agente está escribiendo…</p>}
+                {sending && <TypingBubble label="El agente está escribiendo…" />}
               </div>
             )}
           </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/components/effects/signals";
 import { useState } from "react";
 import { Copy, ExternalLink, Link2, Link2Off, Share2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -19,7 +20,7 @@ export function ProjectShare({ share, manager, busy, run }: { share: ProjectShar
   const { url } = share;
 
   async function copy(link: string) {
-    try { await navigator.clipboard.writeText(link); setCopied(true); } catch { setShowUrl(true); }
+    try { await navigator.clipboard.writeText(link); setCopied(true); toast("Enlace copiado"); } catch { setShowUrl(true); }
   }
   async function send(link: string) {
     if (!navigator.share) return copy(link);

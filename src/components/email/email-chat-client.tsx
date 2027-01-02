@@ -1,5 +1,6 @@
 "use client";
 
+import { UndoRing } from "@/components/effects/parts";
 import { PhoneOptions } from "@/components/phone-options";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -627,7 +628,7 @@ export function EmailChatClient({ channels }: { channels: readonly Channel[] }) 
 
         {archiveNote && (
           <p role="status" className="flex items-center justify-between gap-2 border-b px-4 py-1 text-[13px]">
-            {archiveNote.text}
+            <span className="flex items-center gap-2">{archiveNote.undoAt && <UndoRing key={archiveNote.undoAt} onEnd={() => setArchiveNote(null)} />}{archiveNote.text}</span>
             {archiveNote.undoAt && (
               <button type="button" className="min-h-11 shrink-0 font-semibold underline underline-offset-4" onClick={() => void moveMail({ at: archiveNote.undoAt }, false)}>Deshacer</button>
             )}

@@ -1286,6 +1286,7 @@ export function CatalogClient({
             {cards.visible.map((p) => (
               <li
                 key={p.id}
+                data-hold-menu
                 role="button"
                 tabIndex={0}
                 aria-label={`Ver ficha de ${p.name}`}
@@ -1298,7 +1299,7 @@ export function CatalogClient({
                 }}
                 className="group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border bg-card shadow-sm transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <ProductGallery product={p} />
+                <div data-tilt><ProductGallery product={p} /></div>
                 <div
                   data-inventario-tipo={p.tipo}
                   data-inventario-estado={p.estado}

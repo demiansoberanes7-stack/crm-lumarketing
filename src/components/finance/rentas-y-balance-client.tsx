@@ -1,5 +1,6 @@
 "use client";
 
+import { TabGlider } from "@/components/effects/parts";
 import { useEffect, useState, type ReactNode } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/page-header";
@@ -111,6 +112,7 @@ function ModuleTabs({
       data-rentas-tabs
       className="mt-3 flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
+          <TabGlider />
       {TABS.map((item) => (
         <button
           key={item.id}

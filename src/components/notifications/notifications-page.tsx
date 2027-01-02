@@ -1,5 +1,6 @@
 "use client";
 
+import { UndoRing } from "@/components/effects/parts";
 import { Loading } from "@/components/ui/loading";
 import { useTapAway } from "@/lib/use-tap-away";
 import Link from "next/link";
@@ -116,7 +117,7 @@ function NotificationList() {
         <Button size="lg" variant="outline" onClick={() => void mark({ all: true, read: true })} disabled={!items?.length}>Marcar todo como leído</Button>
       </div>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      {removed && <p role="status" className="flex items-center justify-between gap-2 rounded-lg bg-subtle px-3 text-sm">Notificación borrada<button type="button" className="min-h-11 rounded-md px-2 font-semibold underline underline-offset-4" onClick={() => void remove(removed, false)}>Deshacer</button></p>}
+      {removed && <p role="status" className="flex items-center justify-between gap-2 rounded-lg bg-subtle px-3 text-sm"><span className="flex items-center gap-2"><UndoRing key={removed.id} onEnd={() => setRemoved(null)} />Notificación borrada</span><button type="button" className="min-h-11 rounded-md px-2 font-semibold underline underline-offset-4" onClick={() => void remove(removed, false)}>Deshacer</button></p>}
       {items === null ? <Loading label="Cargando avisos…" />
         : items.length === 0 ? (
           <div className="rounded-lg border border-dashed p-8 text-center text-sm text-text-2">

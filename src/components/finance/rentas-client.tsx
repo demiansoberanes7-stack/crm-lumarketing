@@ -56,7 +56,7 @@ export function RentasClient() {
     const cancel = item.paid > 0;
     if (!(await confirmAction(cancel
       ? { title: `¿Cancelar el crédito de ${item.client}?`, description: `Ya no se le cobrará lo que falta. Los ${pesos(item.paid, item.currency)} que cobraste se quedan en tu Balance.`, confirmLabel: "Cancelar crédito", tone: "danger" }
-      : { title: `¿Eliminar el crédito de ${item.client} y todos sus cobros?`, description: "Esta acción no se puede deshacer.", confirmLabel: "Eliminar crédito", tone: "danger" }))) return;
+      : { title: `¿Eliminar el crédito de ${item.client} y todos sus cobros?`, description: "Esta acción no se puede deshacer.", confirmLabel: "Eliminar crédito", tone: "danger", slide: true }))) return;
     setDeletingId(item.id);
     const failure = await sendJson(`/api/rentas/contratos/${item.id}`, cancel ? "PATCH" : "DELETE", cancel ? { status: "cancelado" } : undefined);
     setDeletingId(null);
